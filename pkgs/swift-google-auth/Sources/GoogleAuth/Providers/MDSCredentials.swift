@@ -16,10 +16,10 @@ import Foundation
 
 /// Thread-safe actor caching the metadata server's universe domain response.
 actor MDSUniverseDomainCache {
-  private var cached: String?
+  private var cached: _UniverseDomain?
   private var permanentError: (any Error)?
   private var activeTask: (id: UInt64, task: Task<Void, Never>)?
-  private var waiters: [UInt64: CheckedContinuation<String, any Error>] = [:]
+  private var waiters: [UInt64: CheckedContinuation<_UniverseDomain, any Error>] = [:]
   private var nextID: UInt64 = 0
 
   /// Whether an in-flight metadata server universe domain fetch task is currently stored.
@@ -40,7 +40,7 @@ actor MDSUniverseDomainCache {
     activeTask?.task.cancel()
   }
 
-  func get(using provider: MDSAccessTokenProvider) async throws -> String {
+  func get(using provider: MDSAccessTokenProvider) async throws -> _UniverseDomain {
     try Task.checkCancellation()
     if let cached = self.cached {
       return cached
@@ -52,7 +52,7 @@ actor MDSUniverseDomainCache {
       self.nextID &+= 1
       let taskID = self.nextID
       let newTask = Task { [weak self] in
-        let result: Result<String, any Error>
+        let result: Result<_UniverseDomain, any Error>
         do {
           result = .success(try await provider.fetchUniverseDomain())
         } catch {
@@ -82,7 +82,7 @@ actor MDSUniverseDomainCache {
     self.waiters.removeValue(forKey: id)?.resume(throwing: CancellationError())
   }
 
-  private func recordCompletion(taskID: UInt64, result: Result<String, any Error>) {
+  private func recordCompletion(taskID: UInt64, result: Result<_UniverseDomain, any Error>) {
     guard self.activeTask?.id == taskID else {
       return
     }
@@ -135,7 +135,7 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
   let cache: TokenCache<ContinuousClock>
 
   /// An optional explicit universe domain override. When `nil`, the metadata server is queried.
-  private let universeDomainOverride: String?
+  private let universeDomainOverride: _UniverseDomain?
 
   /// Lazily populated cache for the metadata server universe domain query.
   let universeDomainCache = MDSUniverseDomainCache()
@@ -168,6 +168,30 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
     environment: [String: String] = ProcessInfo.processInfo.environment,
     jitter: TokenCache<ContinuousClock>.JitterGenerator? = TokenCache<ContinuousClock>.defaultJitter
   ) {
+    self.init(
+      endpoint: endpoint,
+      quotaProjectID: quotaProjectID,
+      universeDomainOverride: nonEmpty(universeDomain).map(_UniverseDomain.init),
+      scopes: scopes,
+      retryConfiguration: retryConfiguration,
+      client: client,
+      fromADC: fromADC,
+      environment: environment,
+      jitter: jitter
+    )
+  }
+
+  init(
+    endpoint: URL? = nil,
+    quotaProjectID: String? = nil,
+    universeDomainOverride: _UniverseDomain?,
+    scopes: [String] = [],
+    retryConfiguration: RetryConfiguration? = nil,
+    client: AuthHTTPClient = AuthHTTPClient(),
+    fromADC: Bool = false,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    jitter: TokenCache<ContinuousClock>.JitterGenerator? = TokenCache<ContinuousClock>.defaultJitter
+  ) {
     let provider = MDSAccessTokenProvider(
       endpoint: endpoint,
       quotaProjectID: nonEmpty(quotaProjectID),
@@ -178,7 +202,7 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
       environment: environment
     )
     self.provider = provider
-    self.universeDomainOverride = nonEmpty(universeDomain)
+    self.universeDomainOverride = universeDomainOverride
 
     self.cache = TokenCache(
       provider: provider,
@@ -198,7 +222,7 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
   ///
   /// Returns the explicit `universeDomain` override if one was configured, or queries and caches
   /// `/computeMetadata/v1/universe/universe-domain` on the metadata server.
-  func universeDomain() async throws -> String {
+  func universeDomain() async throws -> _UniverseDomain {
     if let override = self.universeDomainOverride {
       return override
     }

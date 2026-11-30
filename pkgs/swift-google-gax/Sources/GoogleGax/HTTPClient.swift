@@ -25,7 +25,7 @@ public import Foundation
   let inner: any _HTTPClientProtocol
   let defaultEndpoint: String
   let hostHeader: String
-  let universeDomain: String
+  let universeDomain: _UniverseDomain
   public let clientHeader: _ApiClientHeader
 
   // Creates a new client.
@@ -48,22 +48,25 @@ public import Foundation
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
-    let universeDomain = _Host.resolveUniverseDomain(options: from, environment: environment)
+    let universeDomain = _UniverseDomain.resolve(
+      configured: from.universeDomain,
+      environment: environment
+    )
     self.universeDomain = universeDomain
     self.defaultEndpoint = withDefaultEndpoint
-    self.credentials = try from.credentials ?? GoogleAuth.Credentials()
+    self.credentials = try from.credentials ?? GoogleAuth.Credentials(environment: environment)
     self.logger = from.logger
     self.quotaProject = from.quotaProject
     let endpoint = try _Host.endpoint(
       endpoint: from.endpoint,
       defaultEndpoint: withDefaultEndpoint,
-      universeDomain: universeDomain
+      universeDomain: universeDomain.rawValue
     )
     self.baseURL = try Self.validateEndpoint(endpoint)
     self.hostHeader = try _Host.header(
       endpoint: from.endpoint,
       defaultEndpoint: withDefaultEndpoint,
-      universeDomain: universeDomain
+      universeDomain: universeDomain.rawValue
     )
     self.inner = from._httpClient ?? HTTPClientHolder()
     var header = clientHeader
@@ -104,7 +107,8 @@ public import Foundation
     clientHeader: _ApiClientHeader = .init()
   ) throws {
     let effectiveDefaultEndpoint = defaultEndpoint ?? endpoint
-    self.universeDomain = universeDomain
+    let resolvedUniverse = _UniverseDomain.resolve(universeDomain)
+    self.universeDomain = resolvedUniverse
     self.defaultEndpoint = effectiveDefaultEndpoint
     self.baseURL = try Self.validateEndpoint(endpoint)
     self.credentials = credentials
@@ -114,7 +118,7 @@ public import Foundation
     self.hostHeader = try _Host.header(
       endpoint: endpoint,
       defaultEndpoint: effectiveDefaultEndpoint,
-      universeDomain: universeDomain
+      universeDomain: resolvedUniverse.rawValue
     )
     var header = clientHeader
     header.setToken(.rest, version: gaxVersion())
@@ -145,7 +149,7 @@ public import Foundation
   ) async throws {
     let authHeaders: AuthHeaders
     do {
-      try await self.credentials.validateUniverseDomain(self.universeDomain)
+      try await self.credentials._validateUniverseDomain(self.universeDomain)
       authHeaders = try await self.credentials.headers()
     } catch is CancellationError {
       throw CancellationError()
@@ -176,7 +180,7 @@ public import Foundation
       uri,
       baseURL: self.baseURL,
       defaultEndpoint: self.defaultEndpoint,
-      universeDomain: self.universeDomain,
+      universeDomain: self.universeDomain.rawValue,
       defaultHostHeader: self.hostHeader
     )
   }
@@ -223,7 +227,7 @@ public import Foundation
       uri,
       baseURL: self.baseURL,
       defaultEndpoint: self.defaultEndpoint,
-      universeDomain: self.universeDomain,
+      universeDomain: self.universeDomain.rawValue,
       defaultHostHeader: self.hostHeader
     )
     var request = _HTTPClientRequest(self.inner, url: resolved.components)

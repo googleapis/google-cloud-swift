@@ -13,11 +13,12 @@
 // limitations under the License.
 
 import Foundation
+@_spi(GoogleCloudInternal) import GoogleAuth
 
 /// Helper to calculate the host header and gRPC authority given an endpoint and default endpoint.
 @_spi(GoogleCloudInternal)
 public enum _Host {
-  public static let defaultUniverseDomain = "googleapis.com"
+  public static let defaultUniverseDomain = _UniverseDomain.defaultRawValue
   private static let defaultSuffix = ".\(defaultUniverseDomain)"
 
   /// Resolves the universe domain from `ClientOptions` or `GOOGLE_CLOUD_UNIVERSE_DOMAIN`.
@@ -37,13 +38,10 @@ public enum _Host {
     options: ClientOptions,
     environment: [String: String]
   ) -> String {
-    if let configured = options.universeDomain, !configured.isEmpty {
-      return configured
-    }
-    if let envDomain = environment["GOOGLE_CLOUD_UNIVERSE_DOMAIN"], !envDomain.isEmpty {
-      return envDomain
-    }
-    return defaultUniverseDomain
+    _UniverseDomain.resolve(
+      configured: options.universeDomain,
+      environment: environment
+    ).rawValue
   }
 
   /// Resolves the effective endpoint string given an optional custom `endpoint`, the service's
