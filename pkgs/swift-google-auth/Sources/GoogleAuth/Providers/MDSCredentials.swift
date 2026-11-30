@@ -168,30 +168,6 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
     environment: [String: String] = ProcessInfo.processInfo.environment,
     jitter: TokenCache<ContinuousClock>.JitterGenerator? = TokenCache<ContinuousClock>.defaultJitter
   ) {
-    self.init(
-      endpoint: endpoint,
-      quotaProjectID: quotaProjectID,
-      universeDomainOverride: nonEmpty(universeDomain).map(_UniverseDomain.init),
-      scopes: scopes,
-      retryConfiguration: retryConfiguration,
-      client: client,
-      fromADC: fromADC,
-      environment: environment,
-      jitter: jitter
-    )
-  }
-
-  init(
-    endpoint: URL? = nil,
-    quotaProjectID: String? = nil,
-    universeDomainOverride: _UniverseDomain?,
-    scopes: [String] = [],
-    retryConfiguration: RetryConfiguration? = nil,
-    client: AuthHTTPClient = AuthHTTPClient(),
-    fromADC: Bool = false,
-    environment: [String: String] = ProcessInfo.processInfo.environment,
-    jitter: TokenCache<ContinuousClock>.JitterGenerator? = TokenCache<ContinuousClock>.defaultJitter
-  ) {
     let provider = MDSAccessTokenProvider(
       endpoint: endpoint,
       quotaProjectID: nonEmpty(quotaProjectID),
@@ -202,7 +178,7 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
       environment: environment
     )
     self.provider = provider
-    self.universeDomainOverride = universeDomainOverride
+    self.universeDomainOverride = nonEmpty(universeDomain).map(_UniverseDomain.init)
 
     self.cache = TokenCache(
       provider: provider,

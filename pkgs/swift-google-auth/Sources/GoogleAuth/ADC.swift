@@ -80,7 +80,7 @@ enum ADC: Sendable {
       }
       return MDSCredentials(
         quotaProjectID: quotaProject,
-        universeDomainOverride: resolvedUniverseDomain,
+        universeDomain: resolvedUniverseDomain?.rawValue,
         scopes: scopes,
         fromADC: true,
         environment: environment
