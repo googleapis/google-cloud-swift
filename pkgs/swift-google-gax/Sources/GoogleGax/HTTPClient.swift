@@ -18,14 +18,11 @@ public import Foundation
 
 /// Implements a HTTP-only client for the Swift SDK client libraries.
 @_spi(GoogleCloudInternal) public final class _HTTPClient: Sendable {
-  let baseURL: URLComponents
+  let endpoint: _ResolvedEndpoint
   let credentials: any CredentialsProtocol
   let logger: Logger?
   let quotaProject: String?
   let inner: any _HTTPClientProtocol
-  let defaultEndpoint: String
-  let hostHeader: String
-  let universeDomain: _UniverseDomain
   public let clientHeader: _ApiClientHeader
 
   // Creates a new client.
@@ -42,7 +39,7 @@ public import Foundation
     )
   }
 
-  init(
+  convenience init(
     from: ClientOptions,
     withDefaultEndpoint: String,
     clientHeader: _ApiClientHeader = .init(),
@@ -52,97 +49,89 @@ public import Foundation
       configured: from.universeDomain,
       environment: environment
     )
-    self.universeDomain = universeDomain
-    self.defaultEndpoint = withDefaultEndpoint
-    self.credentials = try from.credentials ?? GoogleAuth.Credentials(environment: environment)
-    self.logger = from.logger
-    self.quotaProject = from.quotaProject
-    let endpoint = try _Host.endpoint(
+    let resolvedEndpoint = try _ResolvedEndpoint.resolve(
       endpoint: from.endpoint,
       defaultEndpoint: withDefaultEndpoint,
-      universeDomain: universeDomain.rawValue
+      universeDomain: universeDomain
     )
-    self.baseURL = try Self.validateEndpoint(endpoint)
-    self.hostHeader = try _Host.header(
-      endpoint: from.endpoint,
-      defaultEndpoint: withDefaultEndpoint,
-      universeDomain: universeDomain.rawValue
+    let credentials = try from.credentials ?? GoogleAuth.Credentials(environment: environment)
+    self.init(
+      from._httpClient ?? HTTPClientHolder(),
+      endpoint: resolvedEndpoint,
+      credentials: credentials,
+      logger: from.logger,
+      quotaProject: from.quotaProject,
+      clientHeader: clientHeader
     )
-    self.inner = from._httpClient ?? HTTPClientHolder()
-    var header = clientHeader
-    header.setToken(.rest, version: gaxVersion())
-    self.clientHeader = header
   }
 
-  // Creates a new testing client.
   @_spi(GoogleCloudInternal) public convenience init(
-    _ inner: any _HTTPClientProtocol, endpoint: String,
+    _ inner: any _HTTPClientProtocol,
+    endpoint: _ResolvedEndpoint,
     credentials: GoogleAuth.Credentials? = nil,
     logger: Logging.Logger? = nil,
     quotaProject: String? = nil,
-    defaultEndpoint: String? = nil,
-    universeDomain: String = _Host.defaultUniverseDomain,
     clientHeader: _ApiClientHeader = .init()
   ) throws {
     let resolvedCredentials = try credentials ?? GoogleAuth.Credentials(configuration: .anonymous)
-    try self.init(
+    self.init(
       inner,
       endpoint: endpoint,
       credentials: resolvedCredentials as any CredentialsProtocol,
       logger: logger,
       quotaProject: quotaProject,
-      defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain,
+      clientHeader: clientHeader
+    )
+  }
+
+  // Creates a new testing client.
+  convenience init(
+    _ inner: any _HTTPClientProtocol,
+    endpoint: String,
+    credentials: (any CredentialsProtocol)? = nil,
+    logger: Logging.Logger? = nil,
+    quotaProject: String? = nil,
+    defaultEndpoint: String? = nil,
+    universeDomain: String = _UniverseDomain.defaultRawValue,
+    clientHeader: _ApiClientHeader = .init()
+  ) throws {
+    let resolvedCredentials: any CredentialsProtocol =
+      try credentials ?? GoogleAuth.Credentials(configuration: .anonymous)
+    let resolvedUniverse = _UniverseDomain.resolveClient(
+      configured: universeDomain,
+      environment: [:]
+    )
+    let resolvedEndpoint = try _ResolvedEndpoint.resolve(
+      endpoint: endpoint,
+      defaultEndpoint: defaultEndpoint ?? endpoint,
+      universeDomain: resolvedUniverse
+    )
+    self.init(
+      inner,
+      endpoint: resolvedEndpoint,
+      credentials: resolvedCredentials,
+      logger: logger,
+      quotaProject: quotaProject,
       clientHeader: clientHeader
     )
   }
 
   init(
-    _ inner: any _HTTPClientProtocol, endpoint: String,
+    _ inner: any _HTTPClientProtocol,
+    endpoint: _ResolvedEndpoint,
     credentials: any CredentialsProtocol,
     logger: Logging.Logger? = nil,
     quotaProject: String? = nil,
-    defaultEndpoint: String? = nil,
-    universeDomain: String = _Host.defaultUniverseDomain,
     clientHeader: _ApiClientHeader = .init()
-  ) throws {
-    let effectiveDefaultEndpoint = defaultEndpoint ?? endpoint
-    let resolvedUniverse = _UniverseDomain.resolveClient(
-      configured: universeDomain,
-      environment: [:]
-    )
-    self.universeDomain = resolvedUniverse
-    self.defaultEndpoint = effectiveDefaultEndpoint
-    self.baseURL = try Self.validateEndpoint(endpoint)
+  ) {
+    self.endpoint = endpoint
     self.credentials = credentials
     self.logger = logger
     self.quotaProject = quotaProject
     self.inner = inner
-    self.hostHeader = try _Host.header(
-      endpoint: endpoint,
-      defaultEndpoint: effectiveDefaultEndpoint,
-      universeDomain: resolvedUniverse.rawValue
-    )
     var header = clientHeader
     header.setToken(.rest, version: gaxVersion())
     self.clientHeader = header
-  }
-
-  @_spi(GoogleCloudInternal) public static func validateEndpoint(_ endpoint: String) throws
-    -> URLComponents
-  {
-    guard var parsed = URLComponents(string: endpoint) else {
-      throw ClientError.invalidEndpoint(endpoint)
-    }
-    parsed.queryItems = nil
-    parsed.path = ""
-    guard let scheme = parsed.scheme, (scheme == "http" || scheme == "https") else {
-      throw ClientError.invalidEndpoint(endpoint)
-    }
-    guard let host = parsed.host, !host.isEmpty else {
-      throw ClientError.invalidEndpoint(endpoint)
-    }
-    return parsed
   }
 
   private func configureHeaders(
@@ -152,7 +141,7 @@ public import Foundation
   ) async throws {
     let authHeaders: AuthHeaders
     do {
-      try await self.credentials._validateUniverseDomain(self.universeDomain)
+      try await self.credentials._validateUniverseDomain(self.endpoint.universeDomain)
       authHeaders = try await self.credentials.headers()
     } catch is CancellationError {
       throw CancellationError()
@@ -169,7 +158,7 @@ public import Foundation
     if let effectiveQuotaProject = options.quotaProject ?? self.quotaProject {
       request.setHeader(name: _HeaderNames.userProject, value: effectiveQuotaProject)
     }
-    request.setHeader(name: _HeaderNames.host, value: hostHeader ?? self.hostHeader)
+    request.setHeader(name: _HeaderNames.host, value: hostHeader ?? self.endpoint.hostHeader)
     request.setHeader(name: _HeaderNames.apiClient, value: self.clientHeader.build())
   }
 
@@ -179,13 +168,7 @@ public import Foundation
   /// - Throws: `RequestError.badURL(uri)` if `uri` fails scheme, port, host, or universe domain
   ///   validation.
   public func validateRequestURI(_ uri: String) throws {
-    _ = try _Host.resolveRequestURI(
-      uri,
-      baseURL: self.baseURL,
-      defaultEndpoint: self.defaultEndpoint,
-      universeDomain: self.universeDomain.rawValue,
-      defaultHostHeader: self.hostHeader
-    )
+    _ = try self.endpoint.resolveRequestURI(uri)
   }
 
   public func newRequest(
@@ -193,7 +176,7 @@ public import Foundation
     query: [URLQueryItem],
     options: RequestOptions = .init()
   ) async throws -> _HTTPClientRequest {
-    var components = self.baseURL
+    var components = self.endpoint.baseURL
     components.path = path
     components.encodeQuery(query)
     var request = _HTTPClientRequest(self.inner, url: components)
@@ -208,7 +191,7 @@ public import Foundation
   ) async throws
     -> _HTTPClientRequest
   {
-    var components = self.baseURL
+    var components = self.endpoint.baseURL
     components.encodeQuery(query)
     components.percentEncodedPath = percentEncodedPath
     var request = _HTTPClientRequest(self.inner, url: components)
@@ -226,13 +209,7 @@ public import Foundation
     uri: String,
     options: RequestOptions = .init()
   ) async throws -> _HTTPClientRequest {
-    let resolved = try _Host.resolveRequestURI(
-      uri,
-      baseURL: self.baseURL,
-      defaultEndpoint: self.defaultEndpoint,
-      universeDomain: self.universeDomain.rawValue,
-      defaultHostHeader: self.hostHeader
-    )
+    let resolved = try self.endpoint.resolveRequestURI(uri)
     var request = _HTTPClientRequest(self.inner, url: resolved.components)
     try await self.configureHeaders(
       on: &request,

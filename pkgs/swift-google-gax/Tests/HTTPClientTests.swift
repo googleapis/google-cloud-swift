@@ -1735,8 +1735,8 @@ import NIOHTTP1
         "GOOGLE_CLOUD_UNIVERSE_DOMAIN": "apis-tpclp.goog",
       ]
     )
-    #expect(client.universeDomain.rawValue == "apis-tpclp.goog")
-    #expect(client.baseURL.host == "example.apis-tpclp.goog")
+    #expect(client.endpoint.universeDomain.rawValue == "apis-tpclp.goog")
+    #expect(client.endpoint.host == "example.apis-tpclp.goog")
 
     let error = await #expect(throws: RequestError.self) {
       _ = try await client.newRequest(path: "/v1/test", query: [])

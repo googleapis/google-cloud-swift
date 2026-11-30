@@ -98,16 +98,15 @@ public final class StorageClient: StorageProtocol, Sendable {
     environment: [String: String] = ProcessInfo.processInfo.environment,
     makeClients: (Int) -> [any _HTTPClientProtocol]
   ) throws {
-    let universeDomain = GoogleGax._Host.resolveUniverseDomain(
-      options: options.client,
+    let universeDomain = GoogleAuth._UniverseDomain.resolveClient(
+      configured: options.client.universeDomain,
       environment: environment
     )
-    let endpoint = try GoogleGax._Host.endpoint(
+    let resolvedEndpoint = try GoogleGax._ResolvedEndpoint.resolve(
       endpoint: options.client.endpoint,
       defaultEndpoint: Self.defaultEndpoint,
       universeDomain: universeDomain
     )
-    _ = try GoogleGax._HTTPClient.validateEndpoint(endpoint)
     let resolvedCredentials: GoogleAuth.Credentials?
     if let credentials {
       resolvedCredentials = credentials
@@ -124,12 +123,10 @@ public final class StorageClient: StorageProtocol, Sendable {
     )
     let client = try GoogleGax._HTTPClient(
       transport,
-      endpoint: endpoint,
+      endpoint: resolvedEndpoint,
       credentials: resolvedCredentials,
       logger: options.client.logger,
       quotaProject: options.client.quotaProject,
-      defaultEndpoint: Self.defaultEndpoint,
-      universeDomain: universeDomain,
       clientHeader: .veneer(packageVersion: PackageVersion.version)
     )
     self.init(options, client: client)

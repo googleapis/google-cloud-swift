@@ -14,9 +14,11 @@
 
 import Foundation
 import Testing
+
+@_spi(GoogleCloudInternal) import GoogleAuth
 @_spi(GoogleCloudInternal) @testable import GoogleGax
 
-@Suite struct HostTests {
+@Suite struct ResolvedEndpointTests {
   @Test(arguments: [
     ("http://www.googleapis.com", "test.googleapis.com"),
     ("http://private.googleapis.com", "test.googleapis.com"),
@@ -31,24 +33,29 @@ import Testing
     ("localhost:5678", "localhost"),
     ("https://localhost:5678", "localhost"),
   ]) func headerSuccess(input: String, want: String) throws {
-    let got = try _Host.header(
+    let resolved = try _ResolvedEndpoint.resolve(
       endpoint: input,
-      defaultEndpoint: "https://test.googleapis.com"
+      defaultEndpoint: "https://test.googleapis.com",
+      allowsBareHost: true
     )
-    #expect(got == want)
+    #expect(resolved.hostHeader == want)
   }
 
   @Test(arguments: [
     ("https://service.googleapis.com", "service.googleapis.com"),
     ("http://service.googleapis.com", "service.googleapis.com"),
-    ("https://storage.googleapis.com/", "storage.googleapis.com"),
-    ("http://storage.googleapis.com/", "storage.googleapis.com"),
+    ("https://example.googleapis.com/", "example.googleapis.com"),
+    ("http://example.googleapis.com/", "example.googleapis.com"),
     ("test.googleapis.com", "test.googleapis.com"),
     ("localhost:5678", "localhost"),
     ("https://localhost:5678", "localhost"),
   ]) func headerDefault(input: String, want: String) throws {
-    let got = try _Host.header(endpoint: nil, defaultEndpoint: input)
-    #expect(got == want)
+    let resolved = try _ResolvedEndpoint.resolve(
+      endpoint: nil,
+      defaultEndpoint: input,
+      allowsBareHost: true
+    )
+    #expect(resolved.hostHeader == want)
   }
 
   @Test(arguments: [
@@ -68,12 +75,13 @@ import Testing
     ("https://test.googleapis.com", "test.googleapis.com"),
     ("https://us-central1-test.googleapis.com", "us-central1-test.googleapis.com"),
   ]) func headerUniverseDomain(input: String, want: String) throws {
-    let got = try _Host.header(
+    let resolved = try _ResolvedEndpoint.resolve(
       endpoint: input,
       defaultEndpoint: "https://test.googleapis.com",
-      universeDomain: "my-custom-universe.com"
+      universeDomain: _UniverseDomain("my-custom-universe.com"),
+      allowsBareHost: true
     )
-    #expect(got == want)
+    #expect(resolved.hostHeader == want)
   }
 
   @Test(arguments: [
@@ -90,24 +98,29 @@ import Testing
     ("localhost:5678", "localhost:5678"),
     ("http://localhost:5678", "localhost:5678"),
   ]) func authoritySuccess(input: String, want: String) throws {
-    let got = try _Host.authority(
+    let resolved = try _ResolvedEndpoint.resolve(
       endpoint: input,
-      defaultEndpoint: "https://test.googleapis.com"
+      defaultEndpoint: "https://test.googleapis.com",
+      allowsBareHost: true
     )
-    #expect(got == want)
+    #expect(resolved.authority == want)
   }
 
   @Test(arguments: [
     ("https://service.googleapis.com", "service.googleapis.com"),
     ("http://service.googleapis.com", "service.googleapis.com"),
-    ("https://storage.googleapis.com/", "storage.googleapis.com"),
-    ("http://storage.googleapis.com/", "storage.googleapis.com"),
+    ("https://example.googleapis.com/", "example.googleapis.com"),
+    ("http://example.googleapis.com/", "example.googleapis.com"),
     ("test.googleapis.com", "test.googleapis.com"),
     ("https://localhost:5678", "localhost:5678"),
     ("http://localhost:5678", "localhost:5678"),
   ]) func authorityDefault(input: String, want: String) throws {
-    let got = try _Host.authority(endpoint: nil, defaultEndpoint: input)
-    #expect(got == want)
+    let resolved = try _ResolvedEndpoint.resolve(
+      endpoint: nil,
+      defaultEndpoint: input,
+      allowsBareHost: true
+    )
+    #expect(resolved.authority == want)
   }
 
   @Test(arguments: [
@@ -121,109 +134,130 @@ import Testing
       "test.us-central1.rep.my-custom-universe.com"
     ),
   ]) func authorityUniverseDomain(input: String, want: String) throws {
-    let got = try _Host.authority(
+    let resolved = try _ResolvedEndpoint.resolve(
       endpoint: input,
       defaultEndpoint: "https://test.googleapis.com",
-      universeDomain: "my-custom-universe.com"
+      universeDomain: _UniverseDomain("my-custom-universe.com"),
+      allowsBareHost: true
     )
-    #expect(got == want)
+    #expect(resolved.authority == want)
   }
 
   @Test func errors() {
     #expect(throws: ClientError.self) {
-      _ = try _Host.header(
+      _ = try _ResolvedEndpoint.resolve(
         endpoint: "https:///a/b/c",
         defaultEndpoint: "https://test.googleapis.com"
       )
     }
 
     #expect(throws: ClientError.self) {
-      _ = try _Host.header(
+      _ = try _ResolvedEndpoint.resolve(
         endpoint: "/a/b/c",
-        defaultEndpoint: "https://test.googleapis.com"
+        defaultEndpoint: "https://test.googleapis.com",
+        allowsBareHost: true
       )
     }
 
     #expect(throws: ClientError.self) {
-      _ = try _Host.header(
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: "localhost:5678",
+        defaultEndpoint: "https://test.googleapis.com",
+        allowsBareHost: false
+      )
+    }
+
+    #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
         endpoint: nil,
         defaultEndpoint: "https:///"
       )
     }
   }
 
-  @Test func resolveUniverseDomainPrecedence() {
-    let defaults = _Host.resolveUniverseDomain(options: ClientOptions(), environment: [:])
-    #expect(defaults == "googleapis.com")
-
-    let emptyFallback = _Host.resolveUniverseDomain(
-      options: ClientOptions().with { $0.universeDomain = "" },
-      environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": ""]
-    )
-    #expect(emptyFallback == "googleapis.com")
-
-    let fromEnv = _Host.resolveUniverseDomain(
-      options: ClientOptions(),
-      environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
-    )
-    #expect(fromEnv == "env.universe.com")
-
-    let options = ClientOptions().with { $0.universeDomain = "options.universe.com" }
-    let fromOptions = _Host.resolveUniverseDomain(
-      options: options,
-      environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
-    )
-    #expect(fromOptions == "options.universe.com")
-  }
-
   @Test func endpointResolutionWithUniverseDomain() throws {
-    #expect(
-      try _Host.endpoint(
-        endpoint: nil,
-        defaultEndpoint: "https://storage.googleapis.com",
-        universeDomain: "googleapis.com"
-      ) == "https://storage.googleapis.com"
+    let defaultUniverse = try _ResolvedEndpoint.resolve(
+      endpoint: nil,
+      defaultEndpoint: "https://example.googleapis.com",
+      universeDomain: .default
     )
-    #expect(
-      try _Host.endpoint(
-        endpoint: nil,
-        defaultEndpoint: "https://storage.googleapis.com",
-        universeDomain: "my-universe.com"
-      ) == "https://storage.my-universe.com"
+    #expect(defaultUniverse.universeDomain == .default)
+    #expect(defaultUniverse.baseURL.string == "https://example.googleapis.com")
+    #expect(defaultUniverse.service == "example")
+    #expect(defaultUniverse.isSecure == true)
+    #expect(defaultUniverse.port == 443)
+
+    let customUniverse = try _ResolvedEndpoint.resolve(
+      endpoint: nil,
+      defaultEndpoint: "https://example.googleapis.com",
+      universeDomain: _UniverseDomain("my-universe.com")
     )
-    #expect(
-      try _Host.endpoint(
-        endpoint: nil,
-        defaultEndpoint: "storage.googleapis.com",
-        universeDomain: "my-universe.com"
-      ) == "storage.my-universe.com"
+    #expect(customUniverse.universeDomain == _UniverseDomain("my-universe.com"))
+    #expect(customUniverse.baseURL.string == "https://example.my-universe.com")
+    #expect(customUniverse.host == "example.my-universe.com")
+    #expect(customUniverse.hostHeader == "example.my-universe.com")
+    #expect(customUniverse.authority == "example.my-universe.com")
+
+    let bareHostUniverse = try _ResolvedEndpoint.resolve(
+      endpoint: nil,
+      defaultEndpoint: "example.googleapis.com",
+      universeDomain: _UniverseDomain("my-universe.com"),
+      allowsBareHost: true
     )
-    #expect(
-      try _Host.endpoint(
-        endpoint: "https://custom.endpoint.com",
-        defaultEndpoint: "https://storage.googleapis.com",
-        universeDomain: "my-universe.com"
-      ) == "https://custom.endpoint.com"
+    #expect(bareHostUniverse.baseURL.string == "https://example.my-universe.com")
+    #expect(bareHostUniverse.authority == "example.my-universe.com")
+
+    let customOverride = try _ResolvedEndpoint.resolve(
+      endpoint: "http://custom.endpoint.com",
+      defaultEndpoint: "https://example.googleapis.com",
+      universeDomain: _UniverseDomain("my-universe.com")
     )
-    #expect(
-      try _Host.endpoint(
-        endpoint: nil,
-        defaultEndpoint: "http://localhost:8080",
-        universeDomain: "my-universe.com"
-      ) == "http://localhost:8080"
+    #expect(customOverride.baseURL.string == "http://custom.endpoint.com")
+    #expect(customOverride.isSecure == false)
+    #expect(customOverride.port == 80)
+
+    let localhostDefault = try _ResolvedEndpoint.resolve(
+      endpoint: nil,
+      defaultEndpoint: "http://localhost:8080",
+      universeDomain: _UniverseDomain("my-universe.com")
     )
+    #expect(localhostDefault.baseURL.string == "http://localhost:8080")
+    #expect(localhostDefault.service == nil)
+
     let error = #expect(throws: ClientError.self) {
-      _ = try _Host.endpoint(
+      _ = try _ResolvedEndpoint.resolve(
         endpoint: nil,
-        defaultEndpoint: "https://storage.googleapis.com",
-        universeDomain: "invalid/domain"
+        defaultEndpoint: "https://example.googleapis.com",
+        universeDomain: _UniverseDomain("invalid/domain")
       )
     }
     guard case .invalidEndpoint(let msg) = error else {
       Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: error))")
       return
     }
-    #expect(msg == "storage.invalid/domain")
+    #expect(msg == "example.invalid/domain")
+  }
+
+  @Test(arguments: [
+    "",
+    "evil.com:8443",
+    "evil.com/extra",
+    "user@evil.com",
+    "evil.com?x=1",
+    "evil.com#frag",
+    "evil.com%0D%0AX-Injected%3A%201",
+    "evil.com%2Fextra",
+    "evil.com%3A8443",
+    "user%40evil.com",
+  ])
+  func rejectsInvalidUniverseDomain(badUniverse: String) {
+    #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: nil,
+        defaultEndpoint: "https://example.googleapis.com",
+        universeDomain: _UniverseDomain(badUniverse)
+      )
+    }
   }
 
   @Test(arguments: [
@@ -346,25 +380,12 @@ import Testing
     wantURL: String,
     wantHost: String
   ) throws {
-    let defaultEndpoint = "https://example.googleapis.com"
-    let resolvedEndpoint = try _Host.endpoint(
+    let resolved = try _ResolvedEndpoint.resolve(
       endpoint: endpoint,
-      defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain
+      defaultEndpoint: "https://example.googleapis.com",
+      universeDomain: _UniverseDomain(universeDomain)
     )
-    let baseURL = try _HTTPClient.validateEndpoint(resolvedEndpoint)
-    let defaultHostHeader = try _Host.header(
-      endpoint: endpoint,
-      defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain
-    )
-    let result = try _Host.resolveRequestURI(
-      uri,
-      baseURL: baseURL,
-      defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain,
-      defaultHostHeader: defaultHostHeader
-    )
+    let result = try resolved.resolveRequestURI(uri)
     #expect(result.components.url?.absoluteString == wantURL)
     #expect(result.hostHeader == wantHost)
   }
@@ -506,26 +527,13 @@ import Testing
     universeDomain: String,
     uri: String
   ) throws {
-    let defaultEndpoint = "https://example.googleapis.com"
-    let resolvedEndpoint = try _Host.endpoint(
+    let resolved = try _ResolvedEndpoint.resolve(
       endpoint: endpoint,
-      defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain
-    )
-    let baseURL = try _HTTPClient.validateEndpoint(resolvedEndpoint)
-    let defaultHostHeader = try _Host.header(
-      endpoint: endpoint,
-      defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain
+      defaultEndpoint: "https://example.googleapis.com",
+      universeDomain: _UniverseDomain(universeDomain)
     )
     let error = #expect(throws: RequestError.self) {
-      _ = try _Host.resolveRequestURI(
-        uri,
-        baseURL: baseURL,
-        defaultEndpoint: defaultEndpoint,
-        universeDomain: universeDomain,
-        defaultHostHeader: defaultHostHeader
-      )
+      _ = try resolved.resolveRequestURI(uri)
     }
     guard case .badURL(let bad) = error else {
       Issue.record("Expected RequestError.badURL, got \(String(describing: error))")
@@ -535,14 +543,11 @@ import Testing
   }
 
   @Test func resolveRequestURIClearsBaseURLQueryWhenSessionHasNoQuery() throws {
-    let baseURL = try #require(URLComponents(string: "https://example.googleapis.com?leaked=1"))
-    let result = try _Host.resolveRequestURI(
-      "https://example.googleapis.com/upload/v1/items",
-      baseURL: baseURL,
-      defaultEndpoint: "https://example.googleapis.com",
-      universeDomain: "googleapis.com",
-      defaultHostHeader: "example.googleapis.com"
+    let resolved = try _ResolvedEndpoint.resolve(
+      endpoint: "https://example.googleapis.com?leaked=1",
+      defaultEndpoint: "https://example.googleapis.com"
     )
+    let result = try resolved.resolveRequestURI("https://example.googleapis.com/upload/v1/items")
     #expect(result.components.percentEncodedQuery == nil)
     #expect(
       result.components.url?.absoluteString == "https://example.googleapis.com/upload/v1/items"
