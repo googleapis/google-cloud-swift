@@ -22,8 +22,18 @@ actor MDSUniverseDomainCache {
   private var waiters: [UInt64: CheckedContinuation<String, any Error>] = [:]
   private var nextID: UInt64 = 0
 
+  /// Whether an in-flight metadata server universe domain fetch task is currently stored.
+  ///
+  /// Used by unit tests to observe the fetch task lifecycle.
   var hasActiveTask: Bool {
     activeTask != nil
+  }
+
+  /// The number of callers currently suspended waiting on the active fetch task.
+  ///
+  /// Used by unit tests to synchronize on waiter registration before testing cancellation.
+  var waiterCount: Int {
+    waiters.count
   }
 
   deinit {
