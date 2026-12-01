@@ -189,6 +189,7 @@ private actor MockFailingSubjectTokenProvider: SubjectTokenProvider {
       "locations:global/workforcePools/pool/providers/provider",
       "locations/global/workforcePools/pool/providers/prov?foo=bar",
       "locations/global/workforcePools/pool/providers/prov#frag",
+      "//iam.googleapis.com/locations/global/workforcePools/p%2Fproviders/prov",
     ]
   )
   func rejectsInvalidWorkforcePoolAudiences(audience: String) {

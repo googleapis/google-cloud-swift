@@ -188,6 +188,9 @@ import Testing
       "www.apis-s3ns.fr",
       "my-psc.p.apis-s3ns.fr",
       ".p.apis-tpclp.goog",
+      "..p.apis-tpclp.goog",
+      "a..p.apis-tpclp.goog",
+      ".a.p.apis-tpclp.goog",
       "sts.mtls.apis-s3ns.fr",
     ] {
       #expect(throws: CredentialsError.self) {
@@ -270,54 +273,122 @@ import Testing
     }
   }
 
-  @Test func resolveAndValidateServiceEndpointCoversOverridesAndStructuralChecks() throws {
-    let tpc = _UniverseDomain("apis-tpclp.goog")
-
+  @Test(arguments: [
     // `nil` override falls back to `serviceURL` with no `Host` override.
-    let fallbackEndpoint = try tpc.resolveServiceEndpoint(
-      override: nil,
+    (
+      universe: "apis-tpclp.goog",
+      override: nil as String?,
       service: "sts",
       defaultPath: "/v1/token",
-      settingName: "tokenURL"
-    )
-    #expect(fallbackEndpoint.url.absoluteString == "https://sts.apis-tpclp.goog/v1/token")
-    #expect(fallbackEndpoint.hostHeader == nil)
-
+      allowCustomHosts: true,
+      wantURL: "https://sts.apis-tpclp.goog/v1/token",
+      wantHostHeader: nil as String?
+    ),
     // Valid override with query allowed succeeds when `allowQuery: true`.
-    let queryEndpoint = try tpc.resolveServiceEndpoint(
+    (
+      universe: "apis-tpclp.goog",
       override: "https://sts.apis-tpclp.goog/v1/token?foo=bar",
       service: "sts",
       defaultPath: "/v1/token",
-      settingName: "tokenURL"
-    )
-    #expect(queryEndpoint.url.absoluteString == "https://sts.apis-tpclp.goog/v1/token?foo=bar")
-    #expect(queryEndpoint.hostHeader == nil)
-
+      allowCustomHosts: true,
+      wantURL: "https://sts.apis-tpclp.goog/v1/token?foo=bar",
+      wantHostHeader: nil
+    ),
     // Shared gateway override returns `<service>.<universeDomain>` as `hostHeader`.
-    let gatewayEndpoint = try tpc.validateServiceEndpoint(
-      "https://private.apis-tpclp.goog/v1/token",
+    (
+      universe: "apis-tpclp.goog",
+      override: "https://private.apis-tpclp.goog/v1/token",
       service: "sts",
-      settingName: "tokenURL"
+      defaultPath: "/v1/token",
+      allowCustomHosts: false,
+      wantURL: "https://private.apis-tpclp.goog/v1/token",
+      wantHostHeader: "sts.apis-tpclp.goog"
+    ),
+    // Legacy `www.googleapis.com` does not rewrite `Host` to `oauth2.googleapis.com`.
+    (
+      universe: "googleapis.com",
+      override: "https://www.googleapis.com/oauth2/v4/token",
+      service: "oauth2",
+      defaultPath: "/token",
+      allowCustomHosts: false,
+      wantURL: "https://www.googleapis.com/oauth2/v4/token",
+      wantHostHeader: nil
+    ),
+    // Mixed-case universe matches DNS-lowercased/uppercased hosts and preserves `rawValue` casing in `hostHeader`.
+    (
+      universe: "My-Universe.com",
+      override: "https://sts.my-universe.com/v1/token",
+      service: "sts",
+      defaultPath: "/v1/token",
+      allowCustomHosts: false,
+      wantURL: "https://sts.my-universe.com/v1/token",
+      wantHostHeader: nil
+    ),
+    (
+      universe: "My-Universe.com",
+      override: "https://STS.MY-UNIVERSE.COM/v1/token",
+      service: "sts",
+      defaultPath: "/v1/token",
+      allowCustomHosts: false,
+      wantURL: "https://STS.MY-UNIVERSE.COM/v1/token",
+      wantHostHeader: nil
+    ),
+    (
+      universe: "My-Universe.com",
+      override: "https://private.my-universe.com/v1/token",
+      service: "sts",
+      defaultPath: "/v1/token",
+      allowCustomHosts: false,
+      wantURL: "https://private.my-universe.com/v1/token",
+      wantHostHeader: "sts.My-Universe.com"
+    ),
+  ])
+  func resolveServiceEndpointSuccess(
+    universe: String,
+    override: String?,
+    service: String,
+    defaultPath: String,
+    allowCustomHosts: Bool,
+    wantURL: String,
+    wantHostHeader: String?
+  ) throws {
+    let endpoint = try _UniverseDomain(universe).resolveServiceEndpoint(
+      override: override,
+      service: service,
+      defaultPath: defaultPath,
+      settingName: "tokenURL",
+      allowCustomHosts: allowCustomHosts
     )
-    #expect(gatewayEndpoint.url.absoluteString == "https://private.apis-tpclp.goog/v1/token")
-    #expect(gatewayEndpoint.hostHeader == "sts.apis-tpclp.goog")
+    #expect(endpoint.url.absoluteString == wantURL)
+    #expect(endpoint.hostHeader == wantHostHeader)
+  }
 
-    // Query, root path, and empty bracketed host are rejected when `allowQuery: false` / `requireNonRootPath: true`.
-    for rejectedIamURL in [
-      "https://iamcredentials.apis-tpclp.goog",
-      "https://iamcredentials.apis-tpclp.goog/",
-      "https://iamcredentials.apis-tpclp.goog/v1/test?foo=bar",
-      "https://[]/v1/test",
-    ] {
-      #expect(throws: CredentialsError.self) {
-        _ = try tpc.validateServiceEndpoint(
-          rejectedIamURL,
-          service: "iamcredentials",
-          settingName: "service_account_impersonation_url",
-          requireNonRootPath: true,
-          allowQuery: false
-        )
-      }
+  @Test(arguments: [
+    "https://iamcredentials.apis-tpclp.goog",
+    "https://iamcredentials.apis-tpclp.goog/",
+    "https://iamcredentials.apis-tpclp.goog/v1/test?foo=bar",
+    "https://[]/v1/test",
+  ])
+  func validateServiceEndpointRejectsStrictURLs(rawURL: String) {
+    let tpc = _UniverseDomain("apis-tpclp.goog")
+    #expect(throws: CredentialsError.self) {
+      _ = try tpc.validateServiceEndpoint(
+        rawURL,
+        service: "iamcredentials",
+        settingName: "service_account_impersonation_url",
+        requireNonRootPath: true,
+        allowQuery: false
+      )
+    }
+  }
+
+  @Test func validateServiceEndpointHostRejectsEmptyUniverseDomain() {
+    #expect(throws: CredentialsError.self) {
+      try _UniverseDomain("").validateServiceEndpointHost(
+        "sts.",
+        service: "sts",
+        settingName: "tokenURL"
+      )
     }
   }
 }
