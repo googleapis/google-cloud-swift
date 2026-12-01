@@ -172,7 +172,7 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
     if bareHostLower == "localhost" || bareHost == "127.0.0.1" || bareHost == "::1" {
       return nil
     }
-    guard !bareHost.isEmpty else {
+    guard !bareHost.isEmpty, !rawValue.isEmpty else {
       throw CredentialsError.parseError(
         "The \(settingName) host (\(host)) does not match universe_domain (\(rawValue))."
       )
@@ -180,10 +180,10 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
 
     let hostLower = host.lowercased()
     let serviceLower = service.lowercased()
-    let universeSuffix = ".\(rawValue)"
+    let universeSuffixLower = ".\(rawValue.lowercased())"
 
-    if host.hasSuffix(universeSuffix) || hostLower.hasSuffix(universeSuffix) {
-      let prefixLower = String(hostLower.dropLast(universeSuffix.count))
+    if hostLower.hasSuffix(universeSuffixLower) {
+      let prefixLower = String(hostLower.dropLast(universeSuffixLower.count))
       guard
         !prefixLower.isEmpty,
         Self.isValidServiceOrGatewayPrefix(
