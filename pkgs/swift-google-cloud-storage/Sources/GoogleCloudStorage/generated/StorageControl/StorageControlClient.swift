@@ -15,7 +15,6 @@
 // limitations under the License.
 
 import Foundation
-import GoogleAuth
 @_spi(GoogleCloudInternal) public import GoogleGax
 @_spi(GoogleCloudInternal) import GoogleGaxGRPC
 @_spi(GoogleCloudInternal) public import GoogleIAMV1
