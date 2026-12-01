@@ -18,44 +18,87 @@ import Foundation
 actor MDSUniverseDomainCache {
   private var cached: String?
   private var permanentError: (any Error)?
-  private var activeTask: Task<String, any Error>?
+  private var activeTask: (id: UInt64, task: Task<Void, Never>)?
+  private var waiters: [UInt64: CheckedContinuation<String, any Error>] = [:]
+  private var nextID: UInt64 = 0
+
+  /// Whether an in-flight metadata server universe domain fetch task is currently stored.
+  ///
+  /// Used by unit tests to observe the fetch task lifecycle.
+  var hasActiveTask: Bool {
+    activeTask != nil
+  }
+
+  /// The number of callers currently suspended waiting on the active fetch task.
+  ///
+  /// Used by unit tests to synchronize on waiter registration before testing cancellation.
+  var waiterCount: Int {
+    waiters.count
+  }
 
   deinit {
-    activeTask?.cancel()
+    activeTask?.task.cancel()
   }
 
   func get(using provider: MDSAccessTokenProvider) async throws -> String {
+    try Task.checkCancellation()
     if let cached = self.cached {
       return cached
     }
     if let error = self.permanentError {
       throw error
     }
-    let task: Task<String, any Error>
-    if let existing = self.activeTask {
-      task = existing
-    } else {
-      let newTask = Task {
-        try await provider.fetchUniverseDomain()
-      }
-      self.activeTask = newTask
-      task = newTask
-    }
-    do {
-      let value = try await task.value
-      if self.activeTask == task {
-        self.cached = value
-        self.activeTask = nil
-      }
-      return value
-    } catch {
-      if self.activeTask == task {
-        self.activeTask = nil
-        if AuthHTTPError.shouldCachePermanentError(error) {
-          self.permanentError = error
+    if self.activeTask == nil {
+      self.nextID &+= 1
+      let taskID = self.nextID
+      let newTask = Task { [weak self] in
+        let result: Result<String, any Error>
+        do {
+          result = .success(try await provider.fetchUniverseDomain())
+        } catch {
+          result = .failure(error)
         }
+        await self?.recordCompletion(taskID: taskID, result: result)
       }
-      throw error
+      self.activeTask = (id: taskID, task: newTask)
+    }
+
+    self.nextID &+= 1
+    let waiterID = self.nextID
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { continuation in
+        if Task.isCancelled {
+          continuation.resume(throwing: CancellationError())
+          return
+        }
+        self.waiters[waiterID] = continuation
+      }
+    } onCancel: {
+      Task { await self.cancelWaiter(id: waiterID) }
+    }
+  }
+
+  private func cancelWaiter(id: UInt64) {
+    self.waiters.removeValue(forKey: id)?.resume(throwing: CancellationError())
+  }
+
+  private func recordCompletion(taskID: UInt64, result: Result<String, any Error>) {
+    guard self.activeTask?.id == taskID else {
+      return
+    }
+    self.activeTask = nil
+    switch result {
+    case .success(let value):
+      self.cached = value
+    case .failure(let error):
+      if AuthHTTPError.shouldCachePermanentError(error) {
+        self.permanentError = error
+      }
+    }
+    let pending = self.waiters
+    self.waiters.removeAll()
+    for continuation in pending.values {
+      continuation.resume(with: result)
     }
   }
 }
@@ -95,7 +138,7 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
   private let universeDomainOverride: String?
 
   /// Lazily populated cache for the metadata server universe domain query.
-  private let universeDomainCache = MDSUniverseDomainCache()
+  let universeDomainCache = MDSUniverseDomainCache()
 
   /// An optional Google Cloud project ID to attribute quota and billing to.
   var quotaProjectID: String? { provider.quotaProjectID }

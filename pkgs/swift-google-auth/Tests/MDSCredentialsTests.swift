@@ -964,6 +964,138 @@ import Testing
     #expect(attempts.getCount() == 3)
   }
 
+  @Test func cancelledMDSUniverseWaiterReturnsPromptlyWithoutCancellingSharedFetch() async throws {
+    let gate = AsyncStream<Void>.makeStream()
+    let started = AsyncStream<Void>.makeStream()
+    let mock = MockHTTPClient([
+      { _ in
+        started.continuation.yield()
+        for await _ in gate.stream { break }
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Metadata-Flavor", "Google")]),
+          body: .bytes(.init(data: Data("shared.universe.com".utf8)))
+        )
+      }
+    ])
+    let provider = MDSCredentials(
+      client: AuthHTTPClient(mock: mock),
+      environment: [:]
+    )
+
+    let cancelledWaiter = Task {
+      try await provider.universeDomain()
+    }
+    let survivingWaiter = Task {
+      try await provider.universeDomain()
+    }
+    defer {
+      cancelledWaiter.cancel()
+      survivingWaiter.cancel()
+      gate.continuation.finish()
+    }
+
+    for await _ in started.stream { break }
+    let bothRegistered = try await Self.waitUntil {
+      await provider.universeDomainCache.waiterCount == 2
+    }
+    try #require(bothRegistered)
+
+    cancelledWaiter.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await cancelledWaiter.value
+    }
+    #expect(await provider.universeDomainCache.waiterCount == 1)
+
+    gate.continuation.yield()
+    gate.continuation.finish()
+    let resolved = try await survivingWaiter.value
+    #expect(resolved == "shared.universe.com")
+  }
+
+  @Test func cancelledSoleWaiterClearsFailedBackgroundTaskBeforeNextCaller() async throws {
+    let gate = AsyncStream<Void>.makeStream()
+    let started = AsyncStream<Void>.makeStream()
+    let finishedFirst = AsyncStream<Void>.makeStream()
+    let mock = MockHTTPClient([
+      { _ in
+        started.continuation.yield()
+        for await _ in gate.stream { break }
+        defer {
+          finishedFirst.continuation.yield()
+          finishedFirst.continuation.finish()
+        }
+        return HTTPClientResponse(version: .http2, status: .serviceUnavailable)
+      },
+      { _ in
+        HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Metadata-Flavor", "Google")]),
+          body: .bytes(.init(data: Data("fresh.universe.com".utf8)))
+        )
+      },
+    ])
+    let provider = MDSCredentials(
+      retryConfiguration: RetryConfiguration(
+        maxAttempts: 1,
+        initialDelay: .milliseconds(1),
+        multiplier: 1.0,
+        maxDelay: .milliseconds(1)
+      ),
+      client: AuthHTTPClient(mock: mock),
+      environment: [:]
+    )
+
+    let firstWaiter = Task {
+      try await provider.universeDomain()
+    }
+    defer {
+      firstWaiter.cancel()
+      gate.continuation.finish()
+    }
+    for await _ in started.stream { break }
+    let waiterRegistered = try await Self.waitUntil {
+      await provider.universeDomainCache.waiterCount == 1
+    }
+    try #require(waiterRegistered)
+
+    firstWaiter.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await firstWaiter.value
+    }
+    #expect(await provider.universeDomainCache.waiterCount == 0)
+
+    // Let the orphaned in-flight fetch finish with HTTP 503; `recordCompletion` clears `activeTask`
+    // so a subsequent caller starts a fresh MDS request instead of receiving the stale 503.
+    gate.continuation.yield()
+    gate.continuation.finish()
+    for await _ in finishedFirst.stream { break }
+    let taskCleared = try await Self.waitUntil {
+      await !provider.universeDomainCache.hasActiveTask
+    }
+    #expect(taskCleared)
+
+    let secondDomain = try await provider.universeDomain()
+    #expect(secondDomain == "fresh.universe.com")
+  }
+
+  /// Polls `condition` until it returns `true` or `timeout` elapses.
+  private static func waitUntil(
+    timeout: Duration = .seconds(5),
+    _ condition: () async -> Bool
+  ) async throws -> Bool {
+    let deadline = ContinuousClock.now.advanced(by: timeout)
+    while !(await condition()) {
+      if ContinuousClock.now >= deadline {
+        return false
+      }
+      try await Task.sleep(for: .milliseconds(1))
+    }
+    return true
+  }
+
   @Test func explicitMDSRetriesAndFormatsNonADCErrorMessage() async throws {
     let attempts = CallCounter()
     let mock = MockHTTPClient([
