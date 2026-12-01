@@ -15,9 +15,6 @@
 // limitations under the License.
 
 import Foundation
-#if canImport(FoundationNetworking)
-  import FoundationNetworking
-#endif
 @_spi(GoogleCloudInternal) public import GoogleCloudOSLoginCommon
 @_spi(GoogleCloudInternal) public import GoogleWKT
 @_spi(GoogleCloudInternal) public import GoogleGax

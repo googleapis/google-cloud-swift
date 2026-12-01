@@ -15,9 +15,6 @@
 // limitations under the License.
 
 import Foundation
-#if canImport(FoundationNetworking)
-  import FoundationNetworking
-#endif
 @_spi(GoogleCloudInternal) public import GoogleGax
 
 /// Tether provides a way for the control plane to send HTTP API requests to

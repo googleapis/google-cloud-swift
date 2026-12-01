@@ -16,9 +16,6 @@
 
 #if SqlOperationsService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to fetch operations for database instances.

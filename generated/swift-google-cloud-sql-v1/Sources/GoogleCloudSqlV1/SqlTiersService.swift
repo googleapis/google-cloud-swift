@@ -16,9 +16,6 @@
 
 #if SqlTiersService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for providing machine types (tiers) for Cloud SQL instances.

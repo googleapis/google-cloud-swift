@@ -16,9 +16,6 @@
 
 #if EngineService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleIAMV1
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleWKT

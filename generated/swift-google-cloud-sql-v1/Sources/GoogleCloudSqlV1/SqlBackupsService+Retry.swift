@@ -16,9 +16,6 @@
 
 #if SqlBackupsService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 

@@ -15,9 +15,6 @@
 // limitations under the License.
 
 import Foundation
-#if canImport(FoundationNetworking)
-  import FoundationNetworking
-#endif
 @_spi(GoogleCloudInternal) public import GoogleGax
 
 /// The QueryService API is used to manage time series data in Cloud

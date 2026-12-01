@@ -16,9 +16,6 @@
 
 #if SqlFeatureEligibilityService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to verify the eligibility of an instance for a given operation.

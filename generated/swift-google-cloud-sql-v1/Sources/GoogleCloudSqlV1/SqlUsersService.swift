@@ -16,9 +16,6 @@
 
 #if SqlUsersService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Cloud SQL users service.

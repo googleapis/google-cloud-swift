@@ -16,9 +16,6 @@
 
 #if PredictionService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleApi
   @_spi(GoogleCloudInternal) public import GoogleCloudLocation
   @_spi(GoogleCloudInternal) public import GoogleIAMV1

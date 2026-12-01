@@ -15,9 +15,6 @@
 // limitations under the License.
 
 public import Foundation
-#if canImport(FoundationNetworking)
-  import FoundationNetworking
-#endif
 @_spi(GoogleCloudInternal) public import GoogleGax
 
 /// A service for interacting with the Google Cloud Universal Ledger.

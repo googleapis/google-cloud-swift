@@ -16,9 +16,6 @@
 
 #if SqlDatabasesService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to manage databases.

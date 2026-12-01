@@ -16,9 +16,6 @@
 
 #if SqlAvailableDatabaseVersionsService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service that exposes Cloud SQL database versions information. This

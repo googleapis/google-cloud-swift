@@ -16,9 +16,6 @@
 
 #if Contexts
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleWKT

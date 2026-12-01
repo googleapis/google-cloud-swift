@@ -16,9 +16,6 @@
 
 #if LicenseConfigService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleLongRunning
   import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax

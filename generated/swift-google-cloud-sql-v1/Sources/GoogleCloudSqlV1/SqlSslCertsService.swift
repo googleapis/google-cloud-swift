@@ -16,9 +16,6 @@
 
 #if SqlSslCertsService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to manage SSL certs for Cloud SQL instances.
