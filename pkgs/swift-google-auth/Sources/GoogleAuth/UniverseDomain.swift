@@ -85,25 +85,16 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
   ///
   /// - Throws: ``CredentialsError/parseError(_:)`` if a valid service URL cannot be constructed.
   func serviceURL(service: String, path: String) throws -> URL {
-    let targetHost = "\(service).\(rawValue)"
-    let normalizedPath = path.hasPrefix("/") ? path : "/\(path)"
-    guard
-      !rawValue.isEmpty,
-      let parsed = URLComponents(string: "https://\(targetHost)\(normalizedPath)"),
-      parsed.scheme == "https",
-      parsed.host == targetHost,
-      parsed.port == nil,
-      parsed.user == nil,
-      parsed.password == nil,
-      parsed.query == nil,
-      parsed.fragment == nil,
-      let resolvedURL = parsed.url
-    else {
+    var components = URLComponents()
+    components.scheme = "https"
+    components.host = "\(service).\(rawValue)"
+    components.path = path.hasPrefix("/") ? path : "/\(path)"
+    guard !rawValue.isEmpty, let url = components.url else {
       throw CredentialsError.parseError(
         "Invalid \(service) endpoint URL for universe_domain: '\(rawValue)'"
       )
     }
-    return resolvedURL
+    return url
   }
 
   /// Resolves an optional `https` service endpoint URL override against this universe domain, or

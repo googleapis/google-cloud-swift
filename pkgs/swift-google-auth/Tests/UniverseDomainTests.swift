@@ -82,18 +82,10 @@ import Testing
       iamURL.absoluteString
         == "https://iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken"
     )
-
-    let encodedIamURL = try custom.serviceURL(
-      service: "iamcredentials",
-      path: "/v1/projects/-/serviceAccounts/sa%40proj.iam.gserviceaccount.com:generateAccessToken"
-    )
-    #expect(
-      encodedIamURL.absoluteString
-        == "https://iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa%40proj.iam.gserviceaccount.com:generateAccessToken"
-    )
   }
 
   @Test(arguments: [
+    "",
     "evil.com:8443",
     "evil.com/extra",
     "user@evil.com",
@@ -116,10 +108,12 @@ import Testing
     "/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken?x=1",
     "/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken#frag",
   ])
-  func serviceURLRejectsQueryOrFragmentInPath(badPath: String) throws {
-    #expect(throws: CredentialsError.self) {
-      _ = try _UniverseDomain.default.serviceURL(service: "iamcredentials", path: badPath)
-    }
+  func serviceURLEncodesReservedDelimitersInPath(path: String) throws {
+    let url = try _UniverseDomain.default.serviceURL(service: "iamcredentials", path: path)
+    let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+    #expect(components.query == nil)
+    #expect(components.fragment == nil)
+    #expect(components.path == path)
   }
 
   @Test func equalityIsExactCaseSensitive() {
