@@ -15,7 +15,6 @@
 // limitations under the License.
 
 import Foundation
-import GoogleAuth
 @_spi(GoogleCloudInternal) import GoogleGax
 @_spi(GoogleCloudInternal) import GoogleGaxGRPC
 import GoogleWKT
