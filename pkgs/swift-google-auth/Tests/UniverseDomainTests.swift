@@ -323,4 +323,16 @@ import Testing
       }
     }
   }
+
+  @Test func resolveServiceEndpointPreservesHostForLegacyWWW() throws {
+    let endpoint = try _UniverseDomain.default.resolveServiceEndpoint(
+      override: "https://www.googleapis.com/oauth2/v4/token",
+      service: "oauth2",
+      defaultPath: "/token",
+      settingName: "token_uri",
+      allowCustomHosts: false
+    )
+    #expect(endpoint.url.absoluteString == "https://www.googleapis.com/oauth2/v4/token")
+    #expect(endpoint.hostHeader == nil)
+  }
 }

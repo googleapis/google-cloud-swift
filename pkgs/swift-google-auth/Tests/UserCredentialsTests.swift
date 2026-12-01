@@ -1010,5 +1010,34 @@ import Testing
     )
     let headers = try await gatewayCreds.headers()
     #expect(headers["Authorization"] == "Bearer gateway-user-tok")
+
+    // Legacy `https://www.googleapis.com/oauth2/v4/token` must not rewrite `Host: oauth2.googleapis.com`.
+    let legacyMock = MockHTTPClient([
+      { request in
+        #expect(request.url == "https://www.googleapis.com/oauth2/v4/token")
+        #expect(request.headers["Host"].isEmpty)
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Content-Type", "application/json")]),
+          body: .bytes(.init(data: responseJSON))
+        )
+      }
+    ])
+    let legacyData = UserAccountData(
+      type: "authorized_user",
+      clientId: "cid",
+      clientSecret: "csecret",
+      refreshToken: "rtoken",
+      tokenUri: "https://www.googleapis.com/oauth2/v4/token",
+      quotaProjectId: nil,
+      universeDomain: nil
+    )
+    let legacyCreds = try UserCredentials(
+      user: legacyData,
+      httpClient: AuthHTTPClient(mock: legacyMock)
+    )
+    let legacyHeaders = try await legacyCreds.headers()
+    #expect(legacyHeaders["Authorization"] == "Bearer gateway-user-tok")
   }
 }
