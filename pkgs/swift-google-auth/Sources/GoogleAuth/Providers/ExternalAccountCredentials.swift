@@ -333,13 +333,13 @@ private func isValidWorkforcePoolAudience(_ audience: String) -> Bool {
     guard
       host.lowercased().hasPrefix("iam."),
       host.count > "iam.".count,
-      url.path.hasPrefix("/")
+      url.percentEncodedPath.hasPrefix("/")
     else {
       return false
     }
-    path = url.path.dropFirst()
+    path = url.percentEncodedPath.dropFirst()
   } else {
-    path = Substring(url.path)
+    path = Substring(url.percentEncodedPath)
   }
 
   let segments = path.split(separator: "/", omittingEmptySubsequences: false)
