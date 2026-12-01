@@ -122,7 +122,7 @@ public struct ExternalAccountConfig: Sendable {
   /// Scopes requested for the exchanged token.
   public var scopes: [String] = [defaultScope]
 
-  /// Google Cloud universe domain override.
+  /// Optional [Google Cloud universe domain](https://docs.cloud.google.com/docs/overview#universes_regions_and_zones) override.
   ///
   /// When `nil` or empty, defaults to `googleapis.com`. Unlike `ClientOptions.universeDomain`,
   /// `GoogleAuth` does not consult the `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable.

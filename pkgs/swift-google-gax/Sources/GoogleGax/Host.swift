@@ -38,7 +38,7 @@ public enum _Host {
     options: ClientOptions,
     environment: [String: String]
   ) -> String {
-    _UniverseDomain.resolve(
+    _UniverseDomain.resolveClient(
       configured: options.universeDomain,
       environment: environment
     ).rawValue

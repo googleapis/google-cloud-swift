@@ -31,7 +31,7 @@ private struct StaticSourceCredentials: CredentialsProvider {
   }
 
   func universeDomain() async throws -> _UniverseDomain {
-    _UniverseDomain.resolve(customUniverseDomain)
+    _UniverseDomain.resolveAuth(customUniverseDomain)
   }
 }
 
@@ -800,7 +800,7 @@ private struct FailingSourceCredentials: CredentialsProvider {
       universeDomain: "apis-tpclp.goog",
       httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
     )
-    #expect(try await validRegional.universeDomain() == _UniverseDomain.resolve("apis-tpclp.goog"))
+    #expect(try await validRegional.universeDomain() == _UniverseDomain("apis-tpclp.goog"))
 
     #expect(throws: CredentialsError.self) {
       _ = try ImpersonatedCredentials(
@@ -831,7 +831,7 @@ private struct FailingSourceCredentials: CredentialsProvider {
       httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
     )
     #expect(
-      try await validLocational.universeDomain() == _UniverseDomain.resolve("apis-tpclp.goog"))
+      try await validLocational.universeDomain() == _UniverseDomain("apis-tpclp.goog"))
 
     for rejectedURL in [
       "https://us-central1-iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",

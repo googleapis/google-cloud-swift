@@ -30,39 +30,39 @@ import Testing
     #expect(String(reflecting: custom) == "_UniverseDomain(\"apis-tpclp.goog\")")
   }
 
-  @Test func resolveCandidateChain() {
-    #expect(_UniverseDomain.resolve(nil, "") == .default)
+  @Test func resolveAuthCandidateChain() {
+    #expect(_UniverseDomain.resolveAuth(nil, "") == .default)
     #expect(
-      _UniverseDomain.resolve("", "key.universe.com")
+      _UniverseDomain.resolveAuth("", "key.universe.com")
         == _UniverseDomain("key.universe.com"))
     #expect(
-      _UniverseDomain.resolve("override.universe.com", "key.universe.com")
+      _UniverseDomain.resolveAuth("override.universe.com", "key.universe.com")
         == _UniverseDomain("override.universe.com")
     )
   }
 
-  @Test func resolveFromEnvironmentPrecedence() {
-    #expect(_UniverseDomain.resolve(configured: nil, environment: [:]) == .default)
+  @Test func resolveClientFromEnvironmentPrecedence() {
+    #expect(_UniverseDomain.resolveClient(configured: nil, environment: [:]) == .default)
     #expect(
-      _UniverseDomain.resolve(
+      _UniverseDomain.resolveClient(
         configured: "",
         environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": ""]
       ) == .default
     )
     #expect(
-      _UniverseDomain.resolve(
+      _UniverseDomain.resolveClient(
         configured: nil,
         environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
       ).rawValue == "env.universe.com"
     )
     #expect(
-      _UniverseDomain.resolve(
+      _UniverseDomain.resolveClient(
         configured: "",
         environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
       ).rawValue == "env.universe.com"
     )
     #expect(
-      _UniverseDomain.resolve(
+      _UniverseDomain.resolveClient(
         configured: "options.universe.com",
         environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
       ).rawValue == "options.universe.com"

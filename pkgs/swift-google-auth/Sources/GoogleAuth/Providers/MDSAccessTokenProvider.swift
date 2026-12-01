@@ -296,7 +296,7 @@ struct MDSAccessTokenProvider: TokenProvider, Sendable {
           validateResponseHeaders: Self.validateMetadataFlavorHeader
         )
         let trimmed = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        return _UniverseDomain.resolve(trimmed)
+        return _UniverseDomain.resolveAuth(trimmed)
       } catch let error as AuthHTTPError where error.statusCode == 404 {
         return .default
       }

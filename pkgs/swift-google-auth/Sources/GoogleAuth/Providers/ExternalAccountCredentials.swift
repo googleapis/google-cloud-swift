@@ -243,7 +243,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     }
 
     let effectiveScopes = scopes.isEmpty ? [ExternalAccountConfig.defaultScope] : scopes
-    let effectiveUniverse = _UniverseDomain.resolve(universeDomain)
+    let effectiveUniverse = _UniverseDomain.resolveAuth(universeDomain)
     let resolvedEndpoint = try effectiveUniverse.resolveServiceEndpoint(
       override: tokenURL?.absoluteString,
       service: "sts",

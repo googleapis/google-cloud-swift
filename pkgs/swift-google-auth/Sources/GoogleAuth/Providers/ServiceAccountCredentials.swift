@@ -70,7 +70,7 @@ struct ServiceAccountCredentials: CredentialsProvider, AccessTokenProvider, Send
       throw CredentialsError.parseError(
         "Failed to parse Service Account key JSON: \(error.localizedDescription)")
     }
-    let effectiveUniverse = _UniverseDomain.resolve(universeDomain, key.universeDomain)
+    let effectiveUniverse = _UniverseDomain.resolveAuth(universeDomain, key.universeDomain)
     let provider = try ServiceAccountTokenProvider(key: key, accessSpecifier: accessSpecifier)
 
     self.tokenProvider = TokenCache(

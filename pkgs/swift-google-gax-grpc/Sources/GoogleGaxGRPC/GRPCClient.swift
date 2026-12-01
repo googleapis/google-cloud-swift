@@ -67,7 +67,7 @@ public final class _GRPCClient: Sendable {
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
-    let universeDomain = _UniverseDomain.resolve(
+    let universeDomain = _UniverseDomain.resolveClient(
       configured: options.universeDomain,
       environment: environment
     )

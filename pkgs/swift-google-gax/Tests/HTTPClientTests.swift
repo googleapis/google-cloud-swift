@@ -1244,7 +1244,7 @@ import NIOHTTP1
     struct CustomUniverseCredentials: CredentialsProtocol {
       let domain: String
       func _universeDomain() async throws -> _UniverseDomain {
-        _UniverseDomain.resolve(domain)
+        _UniverseDomain(domain)
       }
       func headers() async throws -> AuthHeaders {
         Issue.record("headers() must not be called when universe domains mismatch")
@@ -1279,7 +1279,7 @@ import NIOHTTP1
     struct CustomUniverseCredentials: CredentialsProtocol {
       let domain: String
       func _universeDomain() async throws -> _UniverseDomain {
-        _UniverseDomain.resolve(domain)
+        _UniverseDomain(domain)
       }
       func headers() async throws -> AuthHeaders {
         [("authorization", "Bearer valid-universe-token")]
@@ -1306,7 +1306,7 @@ import NIOHTTP1
     struct CustomUniverseCredentials: CredentialsProtocol {
       let domain: String
       func _universeDomain() async throws -> _UniverseDomain {
-        _UniverseDomain.resolve(domain)
+        _UniverseDomain(domain)
       }
       func headers() async throws -> AuthHeaders {
         [("authorization", "Bearer secret-token")]
@@ -1672,7 +1672,7 @@ import NIOHTTP1
   {
     struct MismatchedCredentials: CredentialsProtocol {
       func _universeDomain() async throws -> _UniverseDomain {
-        _UniverseDomain.resolve("other-universe.com")
+        _UniverseDomain("other-universe.com")
       }
       func headers() async throws -> AuthHeaders {
         Issue.record("headers() must not be called when credential universe mismatches")

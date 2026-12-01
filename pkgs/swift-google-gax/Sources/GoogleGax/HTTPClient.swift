@@ -48,7 +48,7 @@ public import Foundation
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
-    let universeDomain = _UniverseDomain.resolve(
+    let universeDomain = _UniverseDomain.resolveClient(
       configured: from.universeDomain,
       environment: environment
     )
@@ -107,7 +107,10 @@ public import Foundation
     clientHeader: _ApiClientHeader = .init()
   ) throws {
     let effectiveDefaultEndpoint = defaultEndpoint ?? endpoint
-    let resolvedUniverse = _UniverseDomain.resolve(universeDomain)
+    let resolvedUniverse = _UniverseDomain.resolveClient(
+      configured: universeDomain,
+      environment: [:]
+    )
     self.universeDomain = resolvedUniverse
     self.defaultEndpoint = effectiveDefaultEndpoint
     self.baseURL = try Self.validateEndpoint(endpoint)

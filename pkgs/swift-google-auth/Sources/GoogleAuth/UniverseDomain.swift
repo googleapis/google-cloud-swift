@@ -14,14 +14,16 @@
 
 import Foundation
 
-/// Represents a normalized Google Cloud universe domain (such as `"googleapis.com"`).
+/// Represents a normalized [Google Cloud universe domain](https://docs.cloud.google.com/docs/overview#universes_regions_and_zones)
+/// (such as `"googleapis.com"`).
 ///
 /// A universe is an isolated Google Cloud environment, such as the standard universe
 /// (`googleapis.com`) or a sovereign, air-gapped, or partner deployment.
 ///
 /// Empty strings (`""`) and `nil` configuration values fall back to ``default`` via
-/// ``resolve(_:)``. Non-empty values are preserved verbatim for exact case-sensitive comparison
-/// per AIP-4110 and validated when constructing endpoint URLs.
+/// ``resolveAuth(_:)`` (for credentials) or ``resolveClient(configured:environment:)`` (for client
+/// transports). Non-empty values are preserved verbatim for exact case-sensitive comparison per
+/// AIP-4110 and validated when constructing endpoint URLs.
 @_spi(GoogleCloudInternal)
 public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
   CustomDebugStringConvertible
@@ -48,9 +50,12 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
     self.rawValue = rawValue
   }
 
-  /// Resolves the first non-empty candidate universe domain, falling back to ``default``
-  /// (`"googleapis.com"`).
-  public static func resolve(_ candidates: String?...) -> _UniverseDomain {
+  /// Resolves a credential's universe domain from the first non-empty candidate, falling back to
+  /// ``default`` (`"googleapis.com"`).
+  ///
+  /// Intentionally does not consult `GOOGLE_CLOUD_UNIVERSE_DOMAIN`; that environment variable
+  /// configures client transports only (see ``resolveClient(configured:environment:)``).
+  static func resolveAuth(_ candidates: String?...) -> _UniverseDomain {
     for candidate in candidates {
       if let value = nonEmpty(candidate) {
         return _UniverseDomain(value)
@@ -61,19 +66,19 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
 
   /// Resolves a client's effective universe domain from an explicit configuration option or
   /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` in `ProcessInfo.processInfo.environment`.
-  public static func resolve(configured: String?) -> _UniverseDomain {
-    resolve(configured: configured, environment: ProcessInfo.processInfo.environment)
+  public static func resolveClient(configured: String?) -> _UniverseDomain {
+    resolveClient(configured: configured, environment: ProcessInfo.processInfo.environment)
   }
 
   /// Resolves a client's effective universe domain in precedence order:
   /// 1. `configured` (when non-empty)
   /// 2. `environment["GOOGLE_CLOUD_UNIVERSE_DOMAIN"]` (when non-empty)
   /// 3. ``default`` (`"googleapis.com"`)
-  public static func resolve(
+  public static func resolveClient(
     configured: String?,
     environment: [String: String]
   ) -> _UniverseDomain {
-    resolve(configured, environment[environmentVariable])
+    resolveAuth(configured, environment[environmentVariable])
   }
 
   /// Constructs an `https://<service>.<universeDomain><path>` URL.

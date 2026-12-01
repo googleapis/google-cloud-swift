@@ -166,7 +166,7 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     httpClient: AuthHTTPClient = AuthHTTPClient(),
     retryConfiguration: RetryConfiguration = .defaultConfiguration
   ) throws {
-    let effectiveUniverse = _UniverseDomain.resolve(universeDomain)
+    let effectiveUniverse = _UniverseDomain.resolveAuth(universeDomain)
     let resolvedEndpoint = try effectiveUniverse.validateServiceEndpoint(
       impersonationURLString,
       service: "iamcredentials",
