@@ -188,6 +188,9 @@ import Testing
       "www.apis-s3ns.fr",
       "my-psc.p.apis-s3ns.fr",
       ".p.apis-tpclp.goog",
+      "..p.apis-tpclp.goog",
+      "a..p.apis-tpclp.goog",
+      ".a.p.apis-tpclp.goog",
       "sts.mtls.apis-s3ns.fr",
     ] {
       #expect(throws: CredentialsError.self) {
