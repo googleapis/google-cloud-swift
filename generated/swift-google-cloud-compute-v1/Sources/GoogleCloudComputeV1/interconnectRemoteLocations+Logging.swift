@@ -16,9 +16,6 @@
 
 #if InterconnectRemoteLocations
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleGax
   import struct Logging.Logger
 

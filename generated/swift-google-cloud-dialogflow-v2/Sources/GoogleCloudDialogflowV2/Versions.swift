@@ -16,9 +16,6 @@
 
 #if Versions
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleCloudLocation
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleWKT

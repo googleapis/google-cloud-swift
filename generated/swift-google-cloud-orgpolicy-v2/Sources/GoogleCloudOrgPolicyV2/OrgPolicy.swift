@@ -15,9 +15,6 @@
 // limitations under the License.
 
 import Foundation
-#if canImport(FoundationNetworking)
-  import FoundationNetworking
-#endif
 @_spi(GoogleCloudInternal) public import GoogleGax
 
 /// An interface for managing organization policies.

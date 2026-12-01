@@ -16,9 +16,6 @@
 
 #if UserEventService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleApi
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleGax

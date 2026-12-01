@@ -15,9 +15,6 @@
 // limitations under the License.
 
 import Foundation
-#if canImport(FoundationNetworking)
-  import FoundationNetworking
-#endif
 import GoogleIAMV1
 import GoogleWKT
 @_spi(GoogleCloudInternal) import GoogleGax

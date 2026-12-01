@@ -16,9 +16,6 @@
 
 #if SqlFlagsService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to manage database flags for Cloud SQL instances.

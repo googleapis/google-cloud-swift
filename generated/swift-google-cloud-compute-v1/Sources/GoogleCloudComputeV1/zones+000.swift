@@ -16,9 +16,6 @@
 
 #if Zones
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for the `zones` resource.

@@ -16,9 +16,6 @@
 
 #if BlueGreenDeploymentsService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for managing blue-green deployments.

@@ -16,9 +16,6 @@
 
 #if ConversationalSearchService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleLongRunning
   import GoogleWKT
   import GoogleGax

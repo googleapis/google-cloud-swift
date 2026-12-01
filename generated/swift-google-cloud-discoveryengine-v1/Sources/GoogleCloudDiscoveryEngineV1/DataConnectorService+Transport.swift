@@ -16,9 +16,6 @@
 
 #if DataConnectorService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleLongRunning
   import GoogleRpc
   import GoogleWKT

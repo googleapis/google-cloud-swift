@@ -16,9 +16,6 @@
 
 #if EndpointService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleCloudLocation
   import GoogleIAMV1
   import GoogleLongRunning

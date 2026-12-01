@@ -16,9 +16,6 @@
 
 #if CollectionService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleIAMV1
   import GoogleLongRunning
   import GoogleRpc

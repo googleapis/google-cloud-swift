@@ -16,9 +16,6 @@
 
 #if ResourcePolicies
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for the `resourcePolicies` resource.

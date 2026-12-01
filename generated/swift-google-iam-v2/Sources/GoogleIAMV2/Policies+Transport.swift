@@ -15,9 +15,6 @@
 // limitations under the License.
 
 import Foundation
-#if canImport(FoundationNetworking)
-  import FoundationNetworking
-#endif
 import GoogleLongRunning
 import GoogleRpc
 @_spi(GoogleCloudInternal) import GoogleGax

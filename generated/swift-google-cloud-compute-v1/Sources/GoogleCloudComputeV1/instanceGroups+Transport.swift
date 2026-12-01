@@ -16,9 +16,6 @@
 
 #if InstanceGroups
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

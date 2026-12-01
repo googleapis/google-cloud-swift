@@ -16,9 +16,6 @@
 
 #if PredictionService
   import Foundation
-  #if canImport(FoundationNetworking)
-    import FoundationNetworking
-  #endif
   import GoogleApi
   import GoogleCloudLocation
   import GoogleIAMV1
