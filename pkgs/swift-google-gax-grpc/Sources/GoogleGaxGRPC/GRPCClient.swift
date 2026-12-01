@@ -16,7 +16,7 @@ import Foundation
 import GRPCCore
 import GRPCNIOTransportHTTP2Posix
 import GRPCProtobuf
-import GoogleAuth
+@_spi(GoogleCloudInternal) import GoogleAuth
 @_spi(GoogleCloudInternal) public import GoogleGax
 @_spi(GoogleCloudInternal) public import SwiftProtobuf
 
@@ -42,7 +42,7 @@ public final class _GRPCClient: Sendable {
   let connectionTask: Task<Void, any Error>
   let credentials: GoogleAuth.Credentials
   let quotaProject: String?
-  let universeDomain: String
+  let universeDomain: _UniverseDomain
   let targetHost: String
   let targetPort: Int
   let authority: String
@@ -67,9 +67,12 @@ public final class _GRPCClient: Sendable {
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
-    let universeDomain = _Host.resolveUniverseDomain(options: options, environment: environment)
+    let universeDomain = _UniverseDomain.resolveClient(
+      configured: options.universeDomain,
+      environment: environment
+    )
     self.universeDomain = universeDomain
-    self.credentials = try options.credentials ?? GoogleAuth.Credentials()
+    self.credentials = try options.credentials ?? GoogleAuth.Credentials(environment: environment)
     self.quotaProject = options.quotaProject
     var header = clientHeader
     header.setToken(.grpc, version: PackageVersion.version)
@@ -79,7 +82,7 @@ public final class _GRPCClient: Sendable {
     let rawEndpoint = try _Host.endpoint(
       endpoint: options.endpoint,
       defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain
+      universeDomain: universeDomain.rawValue
     )
     let endpointWithScheme = rawEndpoint.contains("://") ? rawEndpoint : "https://\(rawEndpoint)"
     guard let components = URLComponents(string: endpointWithScheme),
@@ -97,7 +100,7 @@ public final class _GRPCClient: Sendable {
     let authority = try _Host.authority(
       endpoint: options.endpoint,
       defaultEndpoint: defaultEndpoint,
-      universeDomain: universeDomain
+      universeDomain: universeDomain.rawValue
     )
     self.targetHost = host
     self.targetPort = port
@@ -154,7 +157,7 @@ public final class _GRPCClient: Sendable {
     var metadata = Metadata()
     let authHeaders: AuthHeaders
     do {
-      try await self.credentials.validateUniverseDomain(self.universeDomain)
+      try await self.credentials._validateUniverseDomain(self.universeDomain)
       authHeaders = try await self.credentials.headers()
     } catch is CancellationError {
       throw CancellationError()

@@ -14,7 +14,7 @@
 
 import Foundation
 import Testing
-import GoogleAuth
+@_spi(GoogleCloudInternal) import GoogleAuth
 @_spi(GoogleCloudInternal) import GoogleGax
 @_spi(GoogleCloudInternal) @testable import GoogleGaxGRPC
 
@@ -189,7 +189,7 @@ import GoogleAuth
       environment: [:]
     )
     defer { client.close() }
-    #expect(client.universeDomain == "my-custom-universe.com")
+    #expect(client.universeDomain.rawValue == "my-custom-universe.com")
     #expect(client.targetHost == "storage.my-custom-universe.com")
     #expect(client.targetPort == 443)
     #expect(client.authority == "storage.my-custom-universe.com")
@@ -203,7 +203,7 @@ import GoogleAuth
       environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
     )
     defer { envClient.close() }
-    #expect(envClient.universeDomain == "env.universe.com")
+    #expect(envClient.universeDomain.rawValue == "env.universe.com")
     #expect(envClient.targetHost == "storage.env.universe.com")
     #expect(envClient.authority == "storage.env.universe.com")
 
