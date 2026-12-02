@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReasoningEngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Reference to a secret stored in the Cloud Secret Manager that will

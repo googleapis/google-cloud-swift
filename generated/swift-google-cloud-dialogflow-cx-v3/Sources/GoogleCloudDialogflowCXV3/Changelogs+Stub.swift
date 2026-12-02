@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Changelogs
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleWKT

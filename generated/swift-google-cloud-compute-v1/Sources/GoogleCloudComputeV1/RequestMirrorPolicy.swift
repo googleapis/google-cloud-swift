@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionUrlMaps || UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A policy that specifies how requests intended for the route's backends

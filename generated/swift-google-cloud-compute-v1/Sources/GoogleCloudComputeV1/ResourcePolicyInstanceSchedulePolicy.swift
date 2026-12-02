@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ResourcePolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An InstanceSchedulePolicy specifies when and how frequent certain

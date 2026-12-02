@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || CompanionAgents || Conversations || GeneratorEvaluations || Generators || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Spec of CES tool that the generator can choose from.

@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// A Product is the entity a customer uses when placing an order. For example,

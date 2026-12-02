@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NetworkAttachments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

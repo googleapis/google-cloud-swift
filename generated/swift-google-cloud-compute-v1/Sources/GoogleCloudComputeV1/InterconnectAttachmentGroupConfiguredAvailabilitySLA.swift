@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectAttachmentGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] Which SLA this group is configured to support, and why this

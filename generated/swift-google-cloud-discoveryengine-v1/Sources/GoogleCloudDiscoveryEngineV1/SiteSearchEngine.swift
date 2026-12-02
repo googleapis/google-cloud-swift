@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SiteSearchEngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// SiteSearchEngine captures DataStore level site search persisting

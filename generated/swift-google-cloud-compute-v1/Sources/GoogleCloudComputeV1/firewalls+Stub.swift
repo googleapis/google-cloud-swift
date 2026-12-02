@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Firewalls
-  import Foundation
   import GoogleGax
 
   extension Clients {

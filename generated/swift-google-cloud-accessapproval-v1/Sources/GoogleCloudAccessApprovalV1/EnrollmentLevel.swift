@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Represents the type of enrollment for a given service to Access Approval.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

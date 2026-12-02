@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService || LlmUtilityService || PredictionService || VertexRagService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tool to search public web data, powered by Vertex AI Search and Sec4

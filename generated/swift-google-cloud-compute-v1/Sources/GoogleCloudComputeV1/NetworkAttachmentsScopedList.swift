@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NetworkAttachments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct NetworkAttachmentsScopedList: Codable, Equatable, GoogleWKT._AnyPackable,

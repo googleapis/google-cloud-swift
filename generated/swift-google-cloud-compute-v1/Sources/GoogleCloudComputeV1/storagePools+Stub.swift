@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if StoragePools
-  import Foundation
   import GoogleGax
 
   extension Clients {

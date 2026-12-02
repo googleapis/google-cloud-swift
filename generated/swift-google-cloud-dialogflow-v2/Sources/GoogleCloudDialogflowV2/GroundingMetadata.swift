@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Grounding metadata contains sources, citations, and search entry points used

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NotebookService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Metadata information for

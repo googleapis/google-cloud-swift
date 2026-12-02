@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VertexRagDataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A RagFile contains user data for chunking, embedding and indexing.

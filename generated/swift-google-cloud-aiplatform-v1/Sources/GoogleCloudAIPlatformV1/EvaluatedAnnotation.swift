@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ModelService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// True positive, false positive, or false negative.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Cloud conversation info for easier debugging.

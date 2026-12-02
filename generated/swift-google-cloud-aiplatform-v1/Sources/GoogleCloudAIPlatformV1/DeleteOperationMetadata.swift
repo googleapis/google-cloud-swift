@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService || DeploymentResourcePoolService || EndpointService || FeatureOnlineStoreAdminService || FeatureRegistryService || FeaturestoreService || IndexEndpointService || IndexService || JobService || MetadataService || ModelService || NotebookService || PersistentResourceService || PipelineService || ReasoningEngineService || ScheduleService || SessionService || SpecialistPoolService || TensorboardService || VertexRagDataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Details of operations that perform deletes of any entities.

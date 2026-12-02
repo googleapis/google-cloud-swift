@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendBuckets
-  import Foundation
   import GoogleGax
 
   extension Clients {

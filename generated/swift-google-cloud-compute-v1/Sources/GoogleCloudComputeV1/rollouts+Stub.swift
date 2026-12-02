@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Rollouts
-  import Foundation
   import GoogleGax
 
   extension Clients {

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService || ModelService || PipelineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Detail description of the source information of the model.

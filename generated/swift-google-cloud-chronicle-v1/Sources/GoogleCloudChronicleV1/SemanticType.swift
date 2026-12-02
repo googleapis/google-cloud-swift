@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// An enumeration of the possible types of a `Feed.details` field, where type
 /// implies both encoding and semantics. This is used in constructing a schema in
 /// order to construct a UI for creating well formed feeds.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || CompanionAgents || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Guidance instruction for the companion agent.

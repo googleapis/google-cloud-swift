@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlRegionsService
-  import Foundation
   import GoogleGax
 
   extension Clients {

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A response candidate generated from the model.

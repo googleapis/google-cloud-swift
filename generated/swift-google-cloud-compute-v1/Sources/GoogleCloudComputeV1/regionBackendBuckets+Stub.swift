@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionBackendBuckets
-  import Foundation
   import GoogleGax
 
   extension Clients {

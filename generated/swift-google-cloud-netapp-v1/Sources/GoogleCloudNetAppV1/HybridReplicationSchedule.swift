@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Schedule for Hybrid Replication.
 /// New enum values may be added in future to support different frequency of
 /// replication.

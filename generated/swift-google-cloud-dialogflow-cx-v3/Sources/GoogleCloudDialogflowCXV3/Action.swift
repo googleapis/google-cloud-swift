@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Examples || Playbooks || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Action performed by end user or Dialogflow agent in the conversation.

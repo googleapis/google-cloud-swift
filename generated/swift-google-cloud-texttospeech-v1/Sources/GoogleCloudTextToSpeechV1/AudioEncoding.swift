@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Configuration to set up audio encoder. The encoding determines the output
 /// audio format that we'd like.
 ///

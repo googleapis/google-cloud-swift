@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionInstanceTemplates
-  import Foundation
   import GoogleGax
 
   extension Clients {

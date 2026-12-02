@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if MachineImages
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct SourceDiskEncryptionKey: Codable, Equatable, GoogleWKT._AnyPackable,

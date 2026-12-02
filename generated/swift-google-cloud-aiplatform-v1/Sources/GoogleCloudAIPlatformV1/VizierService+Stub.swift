@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VizierService
-  import Foundation
   import GoogleCloudLocation
   import GoogleIAMV1
   import GoogleLongRunning

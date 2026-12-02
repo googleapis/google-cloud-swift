@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VertexRagService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Agentic Retrieval Ask API for RAG.

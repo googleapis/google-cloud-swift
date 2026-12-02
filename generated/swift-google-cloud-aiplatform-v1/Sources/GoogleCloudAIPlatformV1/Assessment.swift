@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AgentAnomalyDetectionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains the detailed assessment for an analyzed session.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionSslPolicies
-  import Foundation
   import GoogleGax
 
   extension Clients {

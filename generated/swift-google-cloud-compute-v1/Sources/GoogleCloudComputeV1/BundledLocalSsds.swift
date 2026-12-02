@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if MachineTypes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct BundledLocalSsds: Codable, Equatable, GoogleWKT._AnyPackable,

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// A language feature describes a specific capability or syntax of the query
 /// language used in a dashboard query, such as `JOINS`, `STAGES`, or
 /// `DATA_TABLES`.

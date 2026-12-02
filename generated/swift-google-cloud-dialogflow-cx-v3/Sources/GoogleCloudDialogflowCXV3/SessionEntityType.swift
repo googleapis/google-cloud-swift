@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SessionEntityTypes || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Session entity types are referred to as **User** entity types and are

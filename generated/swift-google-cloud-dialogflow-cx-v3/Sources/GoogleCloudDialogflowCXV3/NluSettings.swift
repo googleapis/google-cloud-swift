@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Flows || Sessions || TestCases || Versions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Settings related to NLU.

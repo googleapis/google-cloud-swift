@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The message in the response that indicates the parameters of DTMF.

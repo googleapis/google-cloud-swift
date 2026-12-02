@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if BlueGreenDeploymentsService || SqlBackupRunsService || SqlBackupsService || SqlDatabasesService || SqlInstancesService || SqlOperationsService || SqlSslCertsService || SqlUsersService || SqlWorkloadCapturesService
-  import Foundation
-
   /// The type of maintenance to be performed on the instance.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

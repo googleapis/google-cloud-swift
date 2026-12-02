@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PipelineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Assigns input data to the training, validation, and test sets so that the

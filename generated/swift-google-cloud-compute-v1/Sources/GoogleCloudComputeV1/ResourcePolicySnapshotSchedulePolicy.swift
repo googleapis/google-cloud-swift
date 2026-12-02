@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ResourcePolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A snapshot schedule policy specifies when and how frequently snapshots are

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Assigns input data to training, validation, and test sets based on the given

@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 public import GoogleCloudOSConfigV1
 public import GoogleCloudOrgPolicyV1
 public import GoogleIAMV1

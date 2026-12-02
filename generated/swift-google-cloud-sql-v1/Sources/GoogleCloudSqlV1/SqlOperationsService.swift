@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlOperationsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to fetch operations for database instances.

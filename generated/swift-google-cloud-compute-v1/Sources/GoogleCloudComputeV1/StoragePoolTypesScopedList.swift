@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if StoragePoolTypes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct StoragePoolTypesScopedList: Codable, Equatable, GoogleWKT._AnyPackable,

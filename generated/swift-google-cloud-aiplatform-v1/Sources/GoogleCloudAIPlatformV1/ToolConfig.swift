@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService || PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tool config. This config is shared for all tools provided in the request.

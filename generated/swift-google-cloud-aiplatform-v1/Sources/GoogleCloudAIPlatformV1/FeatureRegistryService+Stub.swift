@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeatureRegistryService
-  import Foundation
   import GoogleCloudLocation
   import GoogleIAMV1
   import GoogleLongRunning

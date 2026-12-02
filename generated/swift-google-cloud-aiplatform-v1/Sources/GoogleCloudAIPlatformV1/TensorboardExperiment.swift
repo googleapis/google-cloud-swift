@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TensorboardService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A TensorboardExperiment is a group of TensorboardRuns, that are typically the

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ServingConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configures metadata that is used to generate serving time results (e.g.

@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Flows || Pages || Sessions || TestCases || Tools
-  import Foundation
-
   /// The document processing mode of the data store.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

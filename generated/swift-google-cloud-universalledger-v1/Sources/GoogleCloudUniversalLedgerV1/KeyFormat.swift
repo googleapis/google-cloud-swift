@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Specifies the format a public key is provided in.
 /// New values may be added to this enum in the future.
 ///

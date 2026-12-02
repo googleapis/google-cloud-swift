@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataConnectorService || WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tenant information for a connector source. This includes some of the same

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// [AttributeType][google.cloud.security.privateca.v1.AttributeType] specifies
 /// the type of Attribute in a relative distinguished name.
 ///

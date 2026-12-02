@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Documents
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Google Cloud Storage location for the output.

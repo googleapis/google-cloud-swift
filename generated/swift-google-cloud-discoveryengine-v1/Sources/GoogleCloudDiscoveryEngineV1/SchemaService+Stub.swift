@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SchemaService
-  import Foundation
   import GoogleLongRunning
   import GoogleRpc
   import GoogleWKT

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Instances || RegionInstances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct LocationPolicyZoneConfiguration: Codable, Equatable, GoogleWKT._AnyPackable,

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A collection of supporting references for a segment or part of the

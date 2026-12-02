@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CollectionService
-  import Foundation
   import GoogleIAMV1
   import GoogleLongRunning
   import GoogleRpc

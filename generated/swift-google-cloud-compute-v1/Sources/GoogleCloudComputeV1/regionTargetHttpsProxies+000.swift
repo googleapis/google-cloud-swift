@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionTargetHttpsProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for the `regionTargetHttpsProxies` resource.

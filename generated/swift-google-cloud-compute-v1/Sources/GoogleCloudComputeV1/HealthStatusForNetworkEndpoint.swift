@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalNetworkEndpointGroups || NetworkEndpointGroups || RegionNetworkEndpointGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct HealthStatusForNetworkEndpoint: Codable, Equatable, GoogleWKT._AnyPackable,

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Denotes the transfer status of a resource. It is unspecified for resources
 /// created from Dataplex API.
 ///

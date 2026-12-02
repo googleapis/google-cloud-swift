@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiTuningService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The spec for a pre-defined metric.

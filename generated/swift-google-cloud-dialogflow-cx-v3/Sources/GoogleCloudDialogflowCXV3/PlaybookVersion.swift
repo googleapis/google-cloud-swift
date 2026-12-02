@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Playbooks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Playbook version is a snapshot of the playbook at certain timestamp.

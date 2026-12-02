@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// A [RevocationReason][google.cloud.security.privateca.v1.RevocationReason]
 /// indicates whether a
 /// [Certificate][google.cloud.security.privateca.v1.Certificate] has been

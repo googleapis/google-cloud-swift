@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService || EndpointService || IndexEndpointService || JobService || ModelGardenService || NotebookService || PersistentResourceService || ScheduleService
-  import Foundation
-
   /// Represents a hardware accelerator type.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if KnowledgeBases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A knowledge base represents a collection of knowledge documents that you

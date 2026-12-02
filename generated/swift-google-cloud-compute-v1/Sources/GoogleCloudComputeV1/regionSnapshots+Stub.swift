@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionSnapshots
-  import Foundation
   import GoogleGax
 
   extension Clients {

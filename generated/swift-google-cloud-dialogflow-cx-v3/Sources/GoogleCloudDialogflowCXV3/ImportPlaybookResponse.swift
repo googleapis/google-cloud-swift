@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Playbooks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The response message for

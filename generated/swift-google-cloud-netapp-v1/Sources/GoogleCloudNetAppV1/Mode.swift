@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// `Mode` of the storage pool or volume. This field is used to control whether
 /// the resource is managed by the GCNV APIs or the GCNV ONTAP Mode APIs.
 ///

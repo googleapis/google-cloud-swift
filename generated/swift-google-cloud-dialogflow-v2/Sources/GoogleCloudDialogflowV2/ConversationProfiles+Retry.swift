@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleRpc

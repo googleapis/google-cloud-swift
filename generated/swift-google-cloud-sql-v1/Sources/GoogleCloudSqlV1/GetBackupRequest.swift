@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The request payload to get the backup.

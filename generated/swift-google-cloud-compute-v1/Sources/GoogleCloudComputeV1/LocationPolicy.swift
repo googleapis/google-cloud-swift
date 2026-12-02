@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Instances || RegionInstances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration for location policy among multiple possible locations

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SpecialistPoolService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Runtime operation metadata for

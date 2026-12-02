@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Environments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// You can create multiple versions of your agent and publish them to separate

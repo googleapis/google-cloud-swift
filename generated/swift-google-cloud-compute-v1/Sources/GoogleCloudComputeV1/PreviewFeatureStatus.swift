@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PreviewFeatures
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] The status of the feature.

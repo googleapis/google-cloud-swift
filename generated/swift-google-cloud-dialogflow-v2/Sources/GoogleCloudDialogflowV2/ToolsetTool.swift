@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || CompanionAgents || Conversations || GeneratorEvaluations || Generators || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A tool that is created from a toolset.

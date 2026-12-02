@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RolloutPlans
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A single wave in a rollout plan.

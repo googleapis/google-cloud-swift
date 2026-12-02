@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Subnetworks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The current IP utilization of all subnetwork ranges. Contains the total

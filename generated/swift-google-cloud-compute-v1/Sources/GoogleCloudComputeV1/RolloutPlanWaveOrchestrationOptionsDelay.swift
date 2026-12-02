@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RolloutPlans
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Options to control the delay, if any, between batches of projects.

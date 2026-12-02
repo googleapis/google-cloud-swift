@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PipelineService || ScheduleService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Value is the value of the field.

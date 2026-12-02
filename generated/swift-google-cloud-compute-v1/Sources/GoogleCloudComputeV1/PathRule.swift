@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionUrlMaps || UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A path-matching rule for a URL. If matched, will use the specifiedBackendService to handle the traffic arriving at this URL.

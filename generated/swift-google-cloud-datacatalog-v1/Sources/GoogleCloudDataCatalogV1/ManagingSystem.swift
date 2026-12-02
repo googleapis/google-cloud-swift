@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// This enum describes all the systems that manage
 /// Taxonomy and PolicyTag resources in DataCatalog.
 ///

@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if GenAiTuningService || JobService || NotebookService || ScheduleService
-  import Foundation
-
   /// Describes the state of a job.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

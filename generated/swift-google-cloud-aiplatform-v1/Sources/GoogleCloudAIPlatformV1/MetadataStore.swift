@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if MetadataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Instance of a metadata store. Contains a set of metadata that can be

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlSslCertsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct SqlSslCertsDeleteRequest: Codable, Equatable, GoogleWKT._AnyPackable,

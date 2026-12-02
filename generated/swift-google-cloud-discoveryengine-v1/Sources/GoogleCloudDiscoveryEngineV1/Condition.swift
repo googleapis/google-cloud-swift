@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ControlService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines circumstances to be checked before allowing a behavior

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeaturestoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An entity type is a type of object in a system that needs to be modeled and

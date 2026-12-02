@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Detail feedback of Agent Assist result.

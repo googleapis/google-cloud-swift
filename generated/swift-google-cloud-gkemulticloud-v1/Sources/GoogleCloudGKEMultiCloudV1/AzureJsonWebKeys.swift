@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// AzureJsonWebKeys is a valid JSON Web Key Set as specififed in RFC 7517.

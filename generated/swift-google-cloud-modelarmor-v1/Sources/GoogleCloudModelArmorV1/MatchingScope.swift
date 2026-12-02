@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Defines the scope of the match for a rule.
 ///
 /// Additional values may be added to this enum in the future.

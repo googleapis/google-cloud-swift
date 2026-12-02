@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Sessions || TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the input for dtmf event.

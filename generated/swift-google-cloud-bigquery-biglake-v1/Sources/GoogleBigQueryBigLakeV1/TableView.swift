@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// View on Table. Represents which fields will be populated for calls that
 /// return Table objects.
 ///

@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if ControlService
-  import Foundation
-
   /// Defines a further subdivision of `SolutionType`.
   /// Specifically applies to
   /// [SOLUTION_TYPE_SEARCH][google.cloud.discoveryengine.v1.SolutionType.SOLUTION_TYPE_SEARCH].

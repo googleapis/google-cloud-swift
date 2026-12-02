@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Defines a set of possible contact privacy settings for a `Registration`.
 ///
 /// [ICANN](https://icann.org/) maintains the WHOIS database, a publicly

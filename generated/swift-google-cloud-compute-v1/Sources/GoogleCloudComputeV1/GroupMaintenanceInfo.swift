@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionCommitments || ReservationBlocks || ReservationSubBlocks || Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Maintenance Info for ReservationBlocks.

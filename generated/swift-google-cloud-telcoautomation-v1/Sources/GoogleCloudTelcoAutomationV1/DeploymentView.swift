@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// DeploymentView defines the type of view of the deployment.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

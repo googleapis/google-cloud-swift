@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TransitionRouteGroups
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleWKT

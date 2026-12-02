@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if EngineService
-  import Foundation
-
   /// Add-on that provides additional functionality for search.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationalSearchService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines context of the conversation

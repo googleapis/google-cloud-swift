@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VertexRagDataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A RagCorpus is a RagFile container and a project can have multiple

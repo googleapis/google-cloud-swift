@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RecommendationService || UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Detailed completion information including completion attribution token and

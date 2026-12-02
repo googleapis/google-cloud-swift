@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionTargetTcpProxies || TargetTcpProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a Target TCP Proxy resource.

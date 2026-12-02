@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if JobService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Active learning data sampling config. For every active learning labeling

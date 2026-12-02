@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataConnectorService || DataStoreService || SchemaService || WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines the structure and layout of a type of document data.

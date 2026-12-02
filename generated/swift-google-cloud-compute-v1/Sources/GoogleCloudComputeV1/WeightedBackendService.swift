@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionUrlMaps || UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// In contrast to a single BackendService in

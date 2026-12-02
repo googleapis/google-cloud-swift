@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// This enum is used in the TemplateMetadata and FloorSettingMetadata messages
 /// to indicate the modality supported for sanitize API calls.
 ///

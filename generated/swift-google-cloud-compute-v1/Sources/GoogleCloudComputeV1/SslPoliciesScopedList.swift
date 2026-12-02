@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SslPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct SslPoliciesScopedList: Codable, Equatable, GoogleWKT._AnyPackable,

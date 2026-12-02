@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if JobService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the spec of a CustomJob.

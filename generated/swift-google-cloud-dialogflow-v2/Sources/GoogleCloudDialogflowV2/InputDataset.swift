@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationModels
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// InputDataset used to create model or do evaluation.

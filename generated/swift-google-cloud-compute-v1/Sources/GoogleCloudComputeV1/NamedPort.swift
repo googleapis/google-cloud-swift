@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagers || InstanceGroups || RegionInstanceGroupManagers || RegionInstanceGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The named port. For example: <"http", 80>.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionHealthSources
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct HealthSourcesScopedList: Codable, Equatable, GoogleWKT._AnyPackable,

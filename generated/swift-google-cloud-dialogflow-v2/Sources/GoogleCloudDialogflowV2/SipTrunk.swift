@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SipTrunks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// SipTrunk is the resource that represents a SIP trunk to connect to Google

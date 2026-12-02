@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DocumentService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The Cloud Bigtable source for importing data.

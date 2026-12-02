@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents || Generators || Playbooks || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Settings for LLM models.

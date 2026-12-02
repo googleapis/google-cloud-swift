@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Examples || Playbooks || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Stores metadata of the invocation of a child playbook.

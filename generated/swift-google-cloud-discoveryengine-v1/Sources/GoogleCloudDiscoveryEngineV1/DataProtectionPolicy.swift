@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AssistantService || DataConnectorService || DataStoreService || WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains the data protection policy config for a DataStore or a connector.

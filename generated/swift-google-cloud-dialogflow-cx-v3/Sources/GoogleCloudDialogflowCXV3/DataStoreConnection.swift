@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Flows || Pages || Sessions || TestCases || Tools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A data store connection. It represents a data store in Discovery Engine and

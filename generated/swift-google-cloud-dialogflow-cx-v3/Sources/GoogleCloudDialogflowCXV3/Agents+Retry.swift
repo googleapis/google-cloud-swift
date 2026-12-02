@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleRpc

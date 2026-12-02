@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Conversations || GeneratorEvaluations || Generators || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Suggestion for coaching agents.

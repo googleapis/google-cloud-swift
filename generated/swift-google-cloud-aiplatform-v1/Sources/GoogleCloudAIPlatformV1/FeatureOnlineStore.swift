@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeatureOnlineStoreAdminService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Vertex AI Feature Online Store provides a centralized repository for serving

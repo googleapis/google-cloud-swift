@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Answer records are records to manage answer history and feedbacks for

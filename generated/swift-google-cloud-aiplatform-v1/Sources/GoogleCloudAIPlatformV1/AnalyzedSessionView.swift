@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if AgentAnomalyDetectionService
-  import Foundation
-
   /// The view options for AnalyzedSession.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

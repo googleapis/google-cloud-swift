@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlFlagsService
-  import Foundation
-
   /// - Note: Adding cases to this enumeration is not considered a breaking change.
   ///   Always include an `@unknown default:` case when switching over this type.
   ///   Do not pattern-match against `unknownStringValue` or `unknownIntValue`

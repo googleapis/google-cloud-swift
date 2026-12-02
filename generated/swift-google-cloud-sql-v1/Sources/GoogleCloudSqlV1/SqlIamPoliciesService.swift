@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlIamPoliciesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for providing IAM Meta APIs for Cloud SQL.

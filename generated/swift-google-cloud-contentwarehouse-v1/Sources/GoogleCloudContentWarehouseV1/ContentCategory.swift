@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// When a raw document or structured content is supplied, this stores the
 /// content category.
 ///

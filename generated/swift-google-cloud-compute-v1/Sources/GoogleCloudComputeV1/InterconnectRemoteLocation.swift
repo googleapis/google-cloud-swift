@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectRemoteLocations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a Cross-Cloud Interconnect Remote Location resource.

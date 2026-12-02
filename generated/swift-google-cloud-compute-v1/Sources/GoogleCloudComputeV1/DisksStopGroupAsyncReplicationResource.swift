@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Disks || RegionDisks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A transient resource used in compute.disks.stopGroupAsyncReplication and

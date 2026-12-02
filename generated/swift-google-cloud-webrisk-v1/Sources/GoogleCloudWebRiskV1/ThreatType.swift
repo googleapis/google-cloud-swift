@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The type of threat. This maps directly to the threat list a threat may
 /// belong to.
 ///

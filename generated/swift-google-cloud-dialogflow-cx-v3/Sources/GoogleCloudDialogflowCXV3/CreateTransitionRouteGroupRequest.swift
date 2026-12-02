@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TransitionRouteGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The request message for

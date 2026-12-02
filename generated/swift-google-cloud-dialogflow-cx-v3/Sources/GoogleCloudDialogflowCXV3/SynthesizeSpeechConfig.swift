@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration of how speech should be synthesized.

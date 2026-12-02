@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if NotebookService
-  import Foundation
-
   /// Represents a notebook runtime type.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

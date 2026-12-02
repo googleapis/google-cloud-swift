@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct UrlMapsValidateRequest: Codable, Equatable, GoogleWKT._AnyPackable,

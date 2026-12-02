@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configures the types of sentiment analysis to perform.

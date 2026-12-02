@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RolloutPlans
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The validation to be performed before progressing to the next wave.

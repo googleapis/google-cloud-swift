@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if StoragePools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Share settings for the storage pool.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request to get the status of the interconnect group with extra detail.

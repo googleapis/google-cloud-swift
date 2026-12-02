@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ImageViews
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a read-only view of a global Image resource.

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// A single field of a message type.
 public struct WKTField: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable

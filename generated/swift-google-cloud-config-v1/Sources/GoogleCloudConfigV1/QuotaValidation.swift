@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Enum values to control quota checks for resources in terraform
 /// configuration files.
 ///

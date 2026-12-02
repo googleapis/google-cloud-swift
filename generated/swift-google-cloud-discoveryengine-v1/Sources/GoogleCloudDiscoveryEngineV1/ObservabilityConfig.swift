@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EngineService || ProjectService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Observability config for a resource.

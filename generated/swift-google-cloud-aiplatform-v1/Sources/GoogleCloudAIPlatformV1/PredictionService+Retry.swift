@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PredictionService
-  import Foundation
   import GoogleApi
   import GoogleCloudLocation
   import GoogleIAMV1

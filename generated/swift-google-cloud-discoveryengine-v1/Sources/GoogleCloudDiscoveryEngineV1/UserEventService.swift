@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleApi
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleGax

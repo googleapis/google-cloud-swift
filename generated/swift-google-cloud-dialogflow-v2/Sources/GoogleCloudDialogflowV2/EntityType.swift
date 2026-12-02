@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EntityTypes || Participants || SessionEntityTypes || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Each intent parameter has a type, called the entity type, which dictates

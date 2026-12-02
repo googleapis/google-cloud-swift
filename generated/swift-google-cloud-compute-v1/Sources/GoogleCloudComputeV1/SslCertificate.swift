@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionSslCertificates || SslCertificates
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents an SSL certificate resource.

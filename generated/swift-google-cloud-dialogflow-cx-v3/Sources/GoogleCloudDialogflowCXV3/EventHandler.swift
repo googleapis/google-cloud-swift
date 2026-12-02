@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Flows || Pages || Sessions || TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An event handler specifies an

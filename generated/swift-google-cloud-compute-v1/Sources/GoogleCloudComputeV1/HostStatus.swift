@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Hosts
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct HostStatus: Codable, Equatable, GoogleWKT._AnyPackable,

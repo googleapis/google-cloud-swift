@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Enum of challenge types for Universal, `POLICY_BASED_CHALLENGE` and
 /// `INVISIBLE` keys. Ensure that applications can handle values not explicitly
 /// listed.

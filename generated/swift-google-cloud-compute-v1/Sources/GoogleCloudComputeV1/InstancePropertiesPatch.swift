@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagers || RegionInstanceGroupManagers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the change that you want to make to the instance properties.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FutureReservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Properties to be set for the Future Reservation.

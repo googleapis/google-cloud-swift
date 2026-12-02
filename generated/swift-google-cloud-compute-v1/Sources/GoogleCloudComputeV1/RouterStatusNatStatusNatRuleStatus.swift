@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Routers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Status of a NAT Rule contained in this NAT.

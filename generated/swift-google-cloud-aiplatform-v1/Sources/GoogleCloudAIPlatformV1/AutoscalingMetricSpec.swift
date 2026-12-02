@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService || EndpointService || IndexEndpointService || ModelGardenService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The metric specification that defines the target resource utilization

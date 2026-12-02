@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The description of differences between original and replayed agent output.

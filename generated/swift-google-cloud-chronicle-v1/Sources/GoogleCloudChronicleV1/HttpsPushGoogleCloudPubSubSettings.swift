@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Settings required by Google Cloud Platform Pub/Sub Feeds(HTTPS-Push V2).

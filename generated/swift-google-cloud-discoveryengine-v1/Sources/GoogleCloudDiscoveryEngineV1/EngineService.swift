@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleIAMV1
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleWKT

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CompletionService || ConversationalSearchService || DocumentService || RecommendationService || SearchService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Principal identifier of a user or a group.

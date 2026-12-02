@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AclConfigService || ProjectService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Identity Provider Config.

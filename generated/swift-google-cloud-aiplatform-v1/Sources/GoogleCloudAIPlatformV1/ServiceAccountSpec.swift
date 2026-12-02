@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PersistentResourceService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration for the use of custom service account to run the workloads.

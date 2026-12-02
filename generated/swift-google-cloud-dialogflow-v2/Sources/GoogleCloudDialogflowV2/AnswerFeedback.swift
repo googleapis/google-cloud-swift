@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents feedback the customer has about the quality & correctness of a

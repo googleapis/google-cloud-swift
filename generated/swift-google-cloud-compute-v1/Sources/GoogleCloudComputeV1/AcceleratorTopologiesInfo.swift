@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReservationSubBlocks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Info for accelerator topologies within a densely packed reservation.

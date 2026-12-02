@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Tools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tool version is a snapshot of the tool at certain timestamp.

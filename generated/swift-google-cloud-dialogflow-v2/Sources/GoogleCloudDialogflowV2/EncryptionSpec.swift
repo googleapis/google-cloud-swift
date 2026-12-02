@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EncryptionSpecService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A customer-managed encryption key specification that can be applied to all

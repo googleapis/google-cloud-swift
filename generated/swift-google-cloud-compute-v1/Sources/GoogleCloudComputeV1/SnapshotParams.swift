@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Disks || RegionDisks || RegionSnapshots || Snapshots
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Additional snapshot params.

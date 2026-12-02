@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if JobService || VizierService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents specification of a Study.

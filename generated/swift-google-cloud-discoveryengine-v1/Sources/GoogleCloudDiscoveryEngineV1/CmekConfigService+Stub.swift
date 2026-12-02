@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CmekConfigService
-  import Foundation
   import GoogleLongRunning
   import GoogleRpc
   import GoogleWKT

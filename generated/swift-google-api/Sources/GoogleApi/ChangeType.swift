@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Classifies set of possible modifications to an object in the service
 /// configuration.
 ///

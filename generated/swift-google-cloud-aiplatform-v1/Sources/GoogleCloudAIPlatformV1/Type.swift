@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService || GenAiTuningService || LlmUtilityService || PredictionService || VertexRagService
-  import Foundation
-
   /// Type contains the list of OpenAPI data types as defined by
   /// https://swagger.io/docs/specification/data-models/data-types/
   ///

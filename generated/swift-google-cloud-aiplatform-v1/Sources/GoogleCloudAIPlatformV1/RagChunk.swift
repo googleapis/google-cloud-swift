@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PredictionService || SessionService || VertexRagService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A RagChunk includes the content of a chunk of a RagFile, and associated

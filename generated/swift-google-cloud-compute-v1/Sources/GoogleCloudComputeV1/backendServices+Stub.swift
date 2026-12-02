@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendServices
-  import Foundation
   import GoogleWKT
   import GoogleGax
 

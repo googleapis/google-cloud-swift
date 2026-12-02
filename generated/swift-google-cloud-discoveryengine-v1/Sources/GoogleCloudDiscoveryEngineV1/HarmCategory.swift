@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if ConversationalSearchService || SessionService
-  import Foundation
-
   /// Harm categories that will block the content.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

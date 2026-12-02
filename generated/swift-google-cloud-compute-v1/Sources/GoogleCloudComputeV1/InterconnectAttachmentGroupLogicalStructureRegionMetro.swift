@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectAttachmentGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] The metros of Attachments in this group in this region.

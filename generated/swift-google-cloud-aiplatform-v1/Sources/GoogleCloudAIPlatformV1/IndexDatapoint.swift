@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IndexService || MatchService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A datapoint of Index.

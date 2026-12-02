@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NetworkProfiles
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct NetworkProfileNetworkFeaturesPredefinedSubnetworkRange: Codable, Equatable,

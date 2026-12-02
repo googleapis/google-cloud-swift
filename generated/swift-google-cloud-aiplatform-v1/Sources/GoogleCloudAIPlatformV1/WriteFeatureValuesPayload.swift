@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeaturestoreOnlineServingService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains Feature values to be written for a specific entity.

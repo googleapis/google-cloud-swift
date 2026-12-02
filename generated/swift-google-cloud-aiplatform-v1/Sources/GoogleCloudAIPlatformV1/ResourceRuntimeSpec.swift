@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PersistentResourceService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration for the runtime on a PersistentResource instance, including

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TargetSslProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a Target SSL Proxy resource.

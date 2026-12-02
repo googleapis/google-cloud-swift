@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if ModelGardenService
-  import Foundation
-
   /// View enumeration of PublisherModel.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

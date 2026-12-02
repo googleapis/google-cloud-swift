@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents || Flows || Pages || Playbooks || Sessions || TestCases || TransitionRouteGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Hierarchical advanced settings for agent/flow/page/fulfillment/parameter.

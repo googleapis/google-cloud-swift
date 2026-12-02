@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SipTrunks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a peer hostname for SIP Trunk.

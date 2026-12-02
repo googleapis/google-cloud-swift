@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if DataStoreService || EngineService || WidgetConfigService
-  import Foundation
-
   /// The industry vertical associated with the
   /// [DataStore][google.cloud.discoveryengine.v1.DataStore].
   ///

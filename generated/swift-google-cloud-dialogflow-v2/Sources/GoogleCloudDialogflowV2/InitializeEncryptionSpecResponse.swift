@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EncryptionSpecService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The response to initialize a location-level encryption specification.

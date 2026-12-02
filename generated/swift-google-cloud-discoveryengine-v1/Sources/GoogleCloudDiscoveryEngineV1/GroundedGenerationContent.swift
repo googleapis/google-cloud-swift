@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GroundedGenerationService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Base structured datatype containing multi-part content of a message.

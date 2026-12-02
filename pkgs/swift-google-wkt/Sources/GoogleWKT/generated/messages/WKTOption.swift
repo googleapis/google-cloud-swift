@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// A protocol buffer option, which can be attached to a message, field,
 /// enumeration, etc.
 public struct WKTOption: Codable, Equatable, GoogleWKT._AnyPackable,

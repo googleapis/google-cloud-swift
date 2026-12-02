@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendServices || RegionBackendServices
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct BackendServiceGroupHealth: Codable, Equatable, GoogleWKT._AnyPackable,

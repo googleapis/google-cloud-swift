@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionSnapshotSettings
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for the `regionSnapshotSettings` resource.

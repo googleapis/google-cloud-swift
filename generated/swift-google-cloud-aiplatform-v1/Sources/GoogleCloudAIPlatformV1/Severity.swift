@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if AgentAnomalyDetectionService
-  import Foundation
-
   /// Severity levels available for Agent Anomaly Detection findings.
   /// Numeric values are ordered ascending by severity, so comparisons such as
   /// `severity >= SEVERITY_HIGH` behave as expected.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Interconnects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specify bandwidth percentages [1-100] for various traffic classes in

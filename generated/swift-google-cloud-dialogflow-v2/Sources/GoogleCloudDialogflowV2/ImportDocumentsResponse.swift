@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Documents
-  import Foundation
   public import GoogleRpc
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Subnetworks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The IPV4 utilization of a single IP range.

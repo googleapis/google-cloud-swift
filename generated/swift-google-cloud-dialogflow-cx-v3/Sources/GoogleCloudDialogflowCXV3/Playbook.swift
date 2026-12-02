@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Playbooks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Playbook is the basic building block to instruct the LLM how to execute a

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Contexts || Intents || Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Dialogflow contexts are similar to natural language context. If a person says

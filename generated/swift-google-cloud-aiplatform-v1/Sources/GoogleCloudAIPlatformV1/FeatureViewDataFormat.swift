@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if FeatureOnlineStoreService
-  import Foundation
-
   /// Format of the data in the Feature View.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

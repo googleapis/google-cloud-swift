@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReservationSubBlocks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a reservation subBlock resource.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if JobService || PersistentResourceService || PipelineService || ReasoningEngineService || ScheduleService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// DNS peering configuration. These configurations are used to create

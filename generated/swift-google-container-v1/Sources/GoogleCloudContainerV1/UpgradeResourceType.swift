@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// UpgradeResourceType is the resource type that is upgrading. It is used
 /// in upgrade notifications.
 ///

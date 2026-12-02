@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if ControlService || DataStoreService || EngineService || ServingConfigService || WidgetConfigService
-  import Foundation
-
   /// The type of solution.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

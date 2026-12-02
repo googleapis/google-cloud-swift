@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The type of database entities supported,
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

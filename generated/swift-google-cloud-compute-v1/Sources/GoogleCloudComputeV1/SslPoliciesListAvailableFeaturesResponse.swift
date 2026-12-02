@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionSslPolicies || SslPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct SslPoliciesListAvailableFeaturesResponse: Codable, Equatable, GoogleWKT

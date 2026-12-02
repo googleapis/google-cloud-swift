@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeatureRegistryService || FeaturestoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Details of operations that perform create Feature.

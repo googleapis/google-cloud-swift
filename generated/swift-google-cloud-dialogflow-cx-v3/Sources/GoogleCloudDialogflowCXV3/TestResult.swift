@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if TestCases
-  import Foundation
-
   /// The test result for a test case and an agent environment.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

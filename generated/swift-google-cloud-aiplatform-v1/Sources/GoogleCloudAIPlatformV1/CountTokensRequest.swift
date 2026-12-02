@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if LlmUtilityService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request message for [PredictionService.CountTokens][].

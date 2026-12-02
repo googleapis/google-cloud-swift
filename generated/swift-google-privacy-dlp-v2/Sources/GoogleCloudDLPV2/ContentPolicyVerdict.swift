@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Possible results of applying a content policy. This may expand to include
 /// additional result types in the future.
 ///

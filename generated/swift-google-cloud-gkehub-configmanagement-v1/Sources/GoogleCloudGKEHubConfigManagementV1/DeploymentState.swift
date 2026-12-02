@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Enum representing the state of an ACM's deployment on a cluster
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

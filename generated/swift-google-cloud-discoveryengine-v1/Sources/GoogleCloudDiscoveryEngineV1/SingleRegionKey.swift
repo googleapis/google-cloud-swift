@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CmekConfigService || DataStoreService || EngineService || IdentityMappingStoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Metadata for single-regional CMEKs.

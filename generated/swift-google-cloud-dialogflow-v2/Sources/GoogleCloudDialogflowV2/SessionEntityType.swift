@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants || SessionEntityTypes || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A session represents a conversation between a Dialogflow agent and an

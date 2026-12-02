@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Sessions
-  import Foundation
-
   /// The response view specifies which fields in the
   /// [QueryResult][google.cloud.dialogflow.cx.v3.QueryResult] to return.
   ///

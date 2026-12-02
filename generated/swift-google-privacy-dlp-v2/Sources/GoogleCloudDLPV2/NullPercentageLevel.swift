@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Bucketized nullness percentage levels. A higher level means a higher
 /// percentage of the column is null.
 ///

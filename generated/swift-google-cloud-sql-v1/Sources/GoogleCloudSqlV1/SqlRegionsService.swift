@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlRegionsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service that exposes Cloud SQL region information. This service is only used

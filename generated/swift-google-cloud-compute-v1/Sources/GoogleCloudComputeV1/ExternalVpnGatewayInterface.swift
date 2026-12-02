@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ExternalVpnGateways
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The interface for the external VPN gateway.
