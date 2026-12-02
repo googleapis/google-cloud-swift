@@ -17,6 +17,7 @@ to learn about this library.
 - ``DataTableServiceClient``: DataTableManager provides an interface for managing data tables.
 - ``EntityServiceClient``: EntityService contains apis for finding entities.
 - ``FeaturedContentNativeDashboardServiceClient``: This service provides functionality for managing FeaturedContentNativeDashboard.
+- ``FeaturedContentRuleServiceClient``: This service provides functionality for managing FeaturedContentRule.
 - ``FeedsServiceClient``: FeedsService contains procedures for managing Chronicle third-party feeds.
 - ``FindingsRefinementServiceClient``: FindingsRefinementService provides an interface for filtering out findings that are unlikely to be real threats to prevent them from triggering alerts or notifications.
 - ``InstanceServiceClient``: InstanceService provides the entry interface for the Chronicle API.

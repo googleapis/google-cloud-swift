@@ -20,6 +20,7 @@ import Foundation
 import GoogleCloudApiHubV1
 import GoogleCloudLocation
 import GoogleLongRunning
+import GoogleWKT
 
 func sample(projectId: String, locationId: String, apiHubInstanceId: String, ) async throws {
   let client = try GoogleCloudApiHubV1.ProvisioningClient()

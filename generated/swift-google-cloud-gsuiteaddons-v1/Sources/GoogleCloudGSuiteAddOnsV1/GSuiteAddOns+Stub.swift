@@ -55,5 +55,13 @@ extension Clients {
     func getInstallStatus(
       request: GetInstallStatusRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudGSuiteAddOnsV1.InstallStatus
+
+    func getChatAppConfig(
+      request: GetChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
+
+    func updateChatAppConfig(
+      request: UpdateChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
   }
 }

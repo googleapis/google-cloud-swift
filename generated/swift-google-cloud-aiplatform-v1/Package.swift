@@ -25,6 +25,9 @@ let package = Package(
   ],
   traits: [
     .trait(
+      name: "AgentAnomalyDetectionService",
+    ),
+    .trait(
       name: "DataFoundryService",
     ),
     .trait(

@@ -17,6 +17,7 @@
 import Foundation
 import GoogleCloudLocation
 import GoogleLongRunning
+import GoogleRpc
 import GoogleWKT
 @_spi(GoogleCloudInternal) import GoogleGax
 
@@ -229,6 +230,21 @@ extension Clients {
             -> GoogleCloudApiHubV1.SpecContents
           in
           return try await self.inner.getSpecContents(request: r, options: o)
+        })
+    }
+
+    public func fetchAdditionalSpecContent(
+      request: FetchAdditionalSpecContentRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: true,
+        action: {
+          (r: FetchAdditionalSpecContentRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse
+          in
+          return try await self.inner.fetchAdditionalSpecContent(request: r, options: o)
         })
     }
 
@@ -590,6 +606,36 @@ extension Clients {
             -> GoogleCloudApiHubV1.ListExternalApisResponse
           in
           return try await self.inner.listExternalApis(request: r, options: o)
+        })
+    }
+
+    public func retrieveApiViews(
+      request: RetrieveApiViewsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.RetrieveApiViewsResponse {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: true,
+        action: {
+          (r: RetrieveApiViewsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudApiHubV1.RetrieveApiViewsResponse
+          in
+          return try await self.inner.retrieveApiViews(request: r, options: o)
+        })
+    }
+
+    public func configureAndDeployServer(
+      request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: false,
+        action: {
+          (r: ConfigureAndDeployServerRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.configureAndDeployServer(request: r, options: o)
         })
     }
 

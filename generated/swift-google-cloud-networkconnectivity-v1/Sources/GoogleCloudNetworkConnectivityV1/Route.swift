@@ -85,6 +85,9 @@ public struct Route: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Immutable. The next-hop VLAN attachment for packets on this route.
   public var nextHopInterconnectAttachment: NextHopInterconnectAttachment? = nil
 
+  /// Immutable. The next-hop spoke for packets on this route.
+  public var nextHopSpoke: NextHopSpoke? = nil
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `Route`.
@@ -128,6 +131,7 @@ public struct Route: Codable, Equatable, GoogleWKT._AnyPackable,
       stringValue: "nextHopRouterApplianceInstance")
     static let nextHopInterconnectAttachment = CodingKeys(
       stringValue: "nextHopInterconnectAttachment")
+    static let nextHopSpoke = CodingKeys(stringValue: "nextHopSpoke")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -146,6 +150,7 @@ public struct Route: Codable, Equatable, GoogleWKT._AnyPackable,
       "nextHopVpnTunnel",
       "nextHopRouterApplianceInstance",
       "nextHopInterconnectAttachment",
+      "nextHopSpoke",
     ]
   }
 
@@ -196,6 +201,7 @@ public struct Route: Codable, Equatable, GoogleWKT._AnyPackable,
       NextHopRouterApplianceInstance.self, forKey: .nextHopRouterApplianceInstance)
     self.nextHopInterconnectAttachment = try container.decodeIfPresent(
       NextHopInterconnectAttachment.self, forKey: .nextHopInterconnectAttachment)
+    self.nextHopSpoke = try container.decodeIfPresent(NextHopSpoke.self, forKey: .nextHopSpoke)
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -226,6 +232,7 @@ public struct Route: Codable, Equatable, GoogleWKT._AnyPackable,
       self.nextHopRouterApplianceInstance, forKey: .nextHopRouterApplianceInstance)
     try container.encodeIfPresent(
       self.nextHopInterconnectAttachment, forKey: .nextHopInterconnectAttachment)
+    try container.encodeIfPresent(self.nextHopSpoke, forKey: .nextHopSpoke)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

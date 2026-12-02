@@ -153,6 +153,9 @@ public struct Secret: Codable, Equatable, GoogleWKT._AnyPackable,
   /// certain operations on the typed secret.
   public var policyMember: GoogleIAMV1.ResourcePolicyMember? = nil
 
+  /// Output only. The current state of the Secret.
+  public var state: Secret.State = Secret.State()
+
   /// Expiration policy attached to the
   /// [Secret][google.cloud.secretmanager.v1.Secret]. If specified the
   /// [Secret][google.cloud.secretmanager.v1.Secret] and all
@@ -210,6 +213,7 @@ public struct Secret: Codable, Equatable, GoogleWKT._AnyPackable,
     static let tags = CodingKeys(stringValue: "tags")
     static let secretType = CodingKeys(stringValue: "secretType")
     static let policyMember = CodingKeys(stringValue: "policyMember")
+    static let state = CodingKeys(stringValue: "state")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -228,6 +232,7 @@ public struct Secret: Codable, Equatable, GoogleWKT._AnyPackable,
       "tags",
       "secretType",
       "policyMember",
+      "state",
     ]
   }
 
@@ -272,6 +277,9 @@ public struct Secret: Codable, Equatable, GoogleWKT._AnyPackable,
     }
     self.policyMember = try container.decodeIfPresent(
       GoogleIAMV1.ResourcePolicyMember.self, forKey: .policyMember)
+    if let value = try container.decodeIfPresent(Secret.State.self, forKey: .state) {
+      self.state = value
+    }
 
     var expiration: ExpirationOneOf? = nil
     let expirationCheckAndSet = {
@@ -317,6 +325,9 @@ public struct Secret: Codable, Equatable, GoogleWKT._AnyPackable,
       try container.encode(self.secretType, forKey: .secretType)
     }
     try container.encodeIfPresent(self.policyMember, forKey: .policyMember)
+    if self.state != Secret.State() {
+      try container.encode(self.state, forKey: .state)
+    }
 
     if let choice = self.expiration {
       switch choice {
@@ -328,6 +339,124 @@ public struct Secret: Codable, Equatable, GoogleWKT._AnyPackable,
     }
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
+    }
+  }
+
+  /// Represents the current state of the Secret.
+  ///
+  /// - Note: Adding cases to this enumeration is not considered a breaking change.
+  ///   Always include an `@unknown default:` case when switching over this type.
+  ///   Do not pattern-match against `unknownStringValue` or `unknownIntValue`
+  ///   expecting specific values to remain unparsed; future releases may promote
+  ///   them to named cases.
+  public enum State: Codable, Equatable, Hashable, Sendable {
+    /// Not specified.
+    case unspecified
+    /// Secret is in active state, usage is allowed.
+    case active
+    /// Secret is being restored from a backup. Operations on the secret and its
+    /// versions are restricted.
+    case restoring
+    /// Encodes an unknown integer value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific integer values in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownIntValue(Int)
+    /// Encodes an unknown string value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific string literals in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownStringValue(String)
+
+    public init() {
+      self = .unspecified
+    }
+
+    /// Returns the integer value associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown string value, this returns `nil`.
+    public var intValue: Int? {
+      switch self {
+      case .unspecified: return 0
+      case .active: return 1
+      case .restoring: return 2
+      case .unknownIntValue(let v): return v
+      case .unknownStringValue: return nil
+      }
+    }
+
+    /// Returns the string value (or name) associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown integer value, this returns `nil`.
+    public var stringValue: Swift.String? {
+      switch self {
+      case .unspecified: return "STATE_UNSPECIFIED"
+      case .active: return "STATE_ACTIVE"
+      case .restoring: return "STATE_RESTORING"
+      case .unknownIntValue: return nil
+      case .unknownStringValue(let v): return v
+      }
+    }
+
+    /// Initialize from a string value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownStringValue`](doc:State/unknownStringValue(_:)).
+    public init(stringValue: Swift.String) {
+      switch stringValue {
+      case "STATE_UNSPECIFIED": self = .unspecified
+      case "STATE_ACTIVE": self = .active
+      case "STATE_RESTORING": self = .restoring
+      default: self = .unknownStringValue(stringValue)
+      }
+    }
+
+    /// Initialize from an integer value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownIntValue`](doc:State/unknownIntValue(_:)).
+    public init(intValue: Int) {
+      switch intValue {
+      case 0: self = .unspecified
+      case 1: self = .active
+      case 2: self = .restoring
+      default: self = .unknownIntValue(intValue)
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.singleValueContainer()
+      if let v = try? container.decode(Int.self) {
+        self.init(intValue: v)
+        return
+      }
+      if let s = try? container.decode(String.self) {
+        if let v = Int(s) {
+          self.init(intValue: v)
+        } else {
+          self.init(stringValue: s)
+        }
+        return
+      }
+      throw DecodingError.dataCorruptedError(
+        in: container, debugDescription: "Expected enum value, must be integer or string.")
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      switch self {
+      case .unspecified: return try container.encode("STATE_UNSPECIFIED")
+      case .active: return try container.encode("STATE_ACTIVE")
+      case .restoring: return try container.encode("STATE_RESTORING")
+      case .unknownIntValue(let v): return try container.encode(v)
+      case .unknownStringValue(let v): return try container.encode(v)
+      }
     }
   }
 

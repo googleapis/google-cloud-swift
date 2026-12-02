@@ -101,6 +101,21 @@ extension Clients {
         })
     }
 
+    public func updateApiHubInstance(
+      request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "updateApiHubInstance",
+        action: {
+          (r: UpdateApiHubInstanceRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.updateApiHubInstance(request: r, options: o)
+        })
+    }
+
     public func lookupApiHubInstance(
       request: LookupApiHubInstanceRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.LookupApiHubInstanceResponse {

@@ -14,7 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#if DataFoundryService && DatasetService && DeploymentResourcePoolService && EndpointService && EvaluationService && FeatureOnlineStoreAdminService && FeatureOnlineStoreService && FeatureRegistryService && FeaturestoreOnlineServingService && FeaturestoreService && GenAiCacheService && GenAiTuningService && IndexEndpointService && IndexService && JobService && LlmUtilityService && MatchService && MetadataService && MigrationService && ModelGardenService && ModelService && NotebookService && PersistentResourceService && PipelineService && PredictionService && ReasoningEngineExecutionService && ReasoningEngineService && ScheduleService && SessionService && SpecialistPoolService && TensorboardService && VertexRagDataService && VertexRagService && VizierService
+#if AgentAnomalyDetectionService && DataFoundryService && DatasetService && DeploymentResourcePoolService && EndpointService && EvaluationService && FeatureOnlineStoreAdminService && FeatureOnlineStoreService && FeatureRegistryService && FeaturestoreOnlineServingService && FeaturestoreService && GenAiCacheService && GenAiTuningService && IndexEndpointService && IndexService && JobService && LlmUtilityService && MatchService && MetadataService && MigrationService && ModelGardenService && ModelService && NotebookService && PersistentResourceService && PipelineService && PredictionService && ReasoningEngineExecutionService && ReasoningEngineService && ScheduleService && SessionService && SpecialistPoolService && TensorboardService && VertexRagDataService && VertexRagService && VizierService
   import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

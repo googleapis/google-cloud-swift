@@ -62,12 +62,14 @@ public struct OperationDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     init?(intValue: Swift.Int) { nil }
 
     static let httpOperation = CodingKeys(stringValue: "httpOperation")
+    static let mcpTool = CodingKeys(stringValue: "mcpTool")
     static let description = CodingKeys(stringValue: "description")
     static let documentation = CodingKeys(stringValue: "documentation")
     static let deprecated = CodingKeys(stringValue: "deprecated")
 
     static let _knownKeys: Set<Swift.String> = [
       "httpOperation",
+      "mcpTool",
       "description",
       "documentation",
       "deprecated",
@@ -98,6 +100,9 @@ public struct OperationDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       try operationCheckAndSet(.httpOperation(httpOperation))
     }
+    if let mcpTool = try container.decodeIfPresent(McpTool.self, forKey: .mcpTool) {
+      try operationCheckAndSet(.mcpTool(mcpTool))
+    }
     self.operation = operation
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -115,6 +120,8 @@ public struct OperationDetails: Codable, Equatable, GoogleWKT._AnyPackable,
       switch choice {
       case .httpOperation(let value):
         try container.encodeIfPresent(value, forKey: .httpOperation)
+      case .mcpTool(let value):
+        try container.encodeIfPresent(value, forKey: .mcpTool)
       }
     }
     for (key, value) in self._unknownFields.json {
@@ -125,6 +132,8 @@ public struct OperationDetails: Codable, Equatable, GoogleWKT._AnyPackable,
   public enum OperationOneOf: Equatable, Sendable {
     /// The HTTP Operation.
     indirect case httpOperation(HttpOperation)
+    /// The MCP Tool Operation.
+    indirect case mcpTool(McpTool)
   }
 
   /// The type URL for `OperationDetails`: `"type.googleapis.com/google.cloud.apihub.v1.OperationDetails"`.

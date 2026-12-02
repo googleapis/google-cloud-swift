@@ -123,13 +123,27 @@ public struct Deployment: Codable, Equatable, GoogleWKT._AnyPackable,
   public var sourceUri: AttributeValues? = nil
 
   /// Optional. The project to which the deployment belongs.
-  /// For GCP gateways, this will refer to the project identifier.
+  /// For Google Cloud gateways, this will refer to the project identifier.
   /// For others like Edge/OPDK, this will refer to the org identifier.
   public var sourceProject: Swift.String = Swift.String()
 
   /// Optional. The environment at source for the deployment.
   /// For example: prod, dev, staging, etc.
   public var sourceEnvironment: Swift.String = Swift.String()
+
+  /// Output only. The specs linked directly to this deployment.
+  /// Note: a deployment could serve multiple specs (e.g., across different
+  /// revisions of the same underlying gateway configuration).
+  public var specs: [Swift.String] = []
+
+  /// Output only. The API operations linked directly to this deployment.
+  public var apiOperations: [Swift.String] = []
+
+  /// Optional. A revision identifier for the underlying gateway configuration
+  /// that this deployment serves. For Apigee gateway variants, this is typically
+  /// the proxy revision number populated automatically when the deployment is
+  /// discovered.
+  public var sourceRevision: Swift.String = Swift.String()
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -174,6 +188,9 @@ public struct Deployment: Codable, Equatable, GoogleWKT._AnyPackable,
     static let sourceUri = CodingKeys(stringValue: "sourceUri")
     static let sourceProject = CodingKeys(stringValue: "sourceProject")
     static let sourceEnvironment = CodingKeys(stringValue: "sourceEnvironment")
+    static let specs = CodingKeys(stringValue: "specs")
+    static let apiOperations = CodingKeys(stringValue: "apiOperations")
+    static let sourceRevision = CodingKeys(stringValue: "sourceRevision")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -194,6 +211,9 @@ public struct Deployment: Codable, Equatable, GoogleWKT._AnyPackable,
       "sourceUri",
       "sourceProject",
       "sourceEnvironment",
+      "specs",
+      "apiOperations",
+      "sourceRevision",
     ]
   }
 
@@ -242,6 +262,15 @@ public struct Deployment: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .sourceEnvironment) {
       self.sourceEnvironment = value
     }
+    if let value = try container.decodeIfPresent([Swift.String].self, forKey: .specs) {
+      self.specs = value
+    }
+    if let value = try container.decodeIfPresent([Swift.String].self, forKey: .apiOperations) {
+      self.apiOperations = value
+    }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .sourceRevision) {
+      self.sourceRevision = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -268,6 +297,9 @@ public struct Deployment: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.sourceUri, forKey: .sourceUri)
     try container.encode(self.sourceProject, forKey: .sourceProject)
     try container.encode(self.sourceEnvironment, forKey: .sourceEnvironment)
+    try container.encode(self.specs, forKey: .specs)
+    try container.encode(self.apiOperations, forKey: .apiOperations)
+    try container.encode(self.sourceRevision, forKey: .sourceRevision)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

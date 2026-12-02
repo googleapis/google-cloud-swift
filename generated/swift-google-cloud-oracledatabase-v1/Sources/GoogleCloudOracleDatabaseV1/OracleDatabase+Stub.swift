@@ -231,6 +231,10 @@ extension Clients {
       request: CreateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
 
+    func updateOdbDnsZone(
+      request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
     func deleteOdbDnsZone(
       request: DeleteOdbDnsZoneRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation

@@ -10,6 +10,7 @@
 The following types provide methods to make RPCs. They are a good starting point
 to learn about this library.
 
+- `ApiHubAddonClient`: This service is used for managing addons inside the API Hub.
 - `ApiHubClient`: This service provides all methods related to the API hub.
 - `ApiHubDependenciesClient`: This service provides methods for various operations related to a Dependency in the API hub.
 - `ApiHubCollectClient`: This service exposes methods used for collecting various types of data from different first party and third party sources and push it to Hub's collect layer.
@@ -23,19 +24,18 @@ to learn about this library.
 
 ## Quickstart
 
-The following example demonstrates using `ApiHubClient`:
+The following example demonstrates using `ApiHubAddonClient`:
 
 ```swift
 import Foundation
 import GoogleCloudApiHubV1
 import GoogleCloudLocation
 import GoogleLongRunning
-import GoogleWKT
 
 func sample(projectId: String, locationId: String, ) async throws {
-  let client = try GoogleCloudApiHubV1.ApiHubClient()
-  let items = client.listApisByItems(
-    request: ListApisRequest()
+  let client = try GoogleCloudApiHubV1.ApiHubAddonClient()
+  let items = client.listAddonsByItems(
+    request: ListAddonsRequest()
   .with {
     $0.parent = "projects/\(projectId)/locations/\(locationId)"
   }

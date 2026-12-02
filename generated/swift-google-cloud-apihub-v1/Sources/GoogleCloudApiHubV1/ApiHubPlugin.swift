@@ -14,7 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
+public import Foundation
 @_spi(GoogleCloudInternal) public import GoogleCloudLocation
 @_spi(GoogleCloudInternal) public import GoogleLongRunning
 @_spi(GoogleCloudInternal) public import GoogleWKT
@@ -496,7 +496,38 @@ public final class ApiHubPluginClient: Clients.ApiHubPluginProtocol, Sendable {
     try await poller.wait()
   }
 
+  /// Manages data for a given plugin instance.
+  ///
+  /// @Snippet(path: "ApiHubPlugin_ManagePluginInstanceSourceData")
+  ///
+  /// ## See Also
+  ///
+  /// - ``managePluginInstanceSourceData(name:dataType:action:relativePath:data:)``
+  /// - ``managePluginInstanceSourceData(request:)``
+  public func managePluginInstanceSourceData(
+    request: ManagePluginInstanceSourceDataRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse {
+    try await self.inner.managePluginInstanceSourceData(request: request, options: options)
+  }
+
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "ApiHubPlugin_ListLocations")
   ///
@@ -692,6 +723,11 @@ extension Clients {
     func deletePluginInstancePollingUntilDone(
       request: DeletePluginInstanceRequest, options: GoogleGax.RequestOptions
     ) async throws
+
+    /// See `ApiHubPluginClient.managePluginInstanceSourceData`.
+    func managePluginInstanceSourceData(
+      request: ManagePluginInstanceSourceDataRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse
 
     /// See `ApiHubPluginClient.listLocations`.
     func listLocations(
@@ -1464,7 +1500,67 @@ extension Clients.ApiHubPluginProtocol {
     try await self.deletePluginInstancePollingUntilDone(request: request)
   }
 
+  /// Manages data for a given plugin instance.
+  ///
+  /// @Snippet(path: "ApiHubPlugin_ManagePluginInstanceSourceData")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubPluginClient/managePluginInstanceSourceData(request:options:)``
+  public func managePluginInstanceSourceData(request: ManagePluginInstanceSourceDataRequest)
+    async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse
+  {
+    try await self.managePluginInstanceSourceData(request: request, options: .init())
+  }
+
+  public func managePluginInstanceSourceData(
+    request: ManagePluginInstanceSourceDataRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Manages data for a given plugin instance.
+  ///
+  /// @Snippet(path: "ApiHubPlugin_ManagePluginInstanceSourceData")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubPluginClient/managePluginInstanceSourceData(request:options:)``
+  public func managePluginInstanceSourceData(
+    name: Swift.String,
+    dataType: ManagePluginInstanceSourceDataRequest.DataType,
+    action: ManagePluginInstanceSourceDataRequest.Action,
+    relativePath: Swift.String,
+    data: Foundation.Data,
+  ) async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse {
+    let request = ManagePluginInstanceSourceDataRequest().with {
+      $0.name = name
+      $0.dataType = dataType
+      $0.action = action
+      $0.relativePath = relativePath
+      $0.data = data
+    }
+    return try await self.managePluginInstanceSourceData(request: request)
+  }
+
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "ApiHubPlugin_ListLocations")
   ///
@@ -1485,6 +1581,23 @@ extension Clients.ApiHubPluginProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "ApiHubPlugin_ListLocations")
   ///
   /// ## See Also
@@ -1497,6 +1610,23 @@ extension Clients.ApiHubPluginProtocol {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "ApiHubPlugin_ListLocations")
   ///

@@ -44,7 +44,8 @@ public final class AuditManagerClient: Clients.AuditManagerProtocol, Sendable {
     self.pollingBackoffPolicy = options.pollingBackoffPolicy
   }
 
-  /// Creates a new audit schedule in a given project and location.
+  /// Creates a new audit schedule in a given location for an organization,
+  /// folder, or project.
   ///
   /// @Snippet(path: "AuditManager_CreateAuditSchedule")
   ///
@@ -86,7 +87,8 @@ public final class AuditManagerClient: Clients.AuditManagerProtocol, Sendable {
     try await self.inner.getAuditSchedule(request: request, options: options)
   }
 
-  /// Lists audit schedules in a given project and location.
+  /// Lists audit schedules in a given location for an organization, folder, or
+  /// project.
   ///
   /// @Snippet(path: "AuditManager_ListAuditSchedules")
   ///
@@ -482,7 +484,8 @@ extension Clients {
 
 // Default implementations
 extension Clients.AuditManagerProtocol {
-  /// Creates a new audit schedule in a given project and location.
+  /// Creates a new audit schedule in a given location for an organization,
+  /// folder, or project.
   ///
   /// @Snippet(path: "AuditManager_CreateAuditSchedule")
   ///
@@ -501,7 +504,8 @@ extension Clients.AuditManagerProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Creates a new audit schedule in a given project and location.
+  /// Creates a new audit schedule in a given location for an organization,
+  /// folder, or project.
   ///
   /// @Snippet(path: "AuditManager_CreateAuditSchedule")
   ///
@@ -593,7 +597,8 @@ extension Clients.AuditManagerProtocol {
     return try await self.getAuditSchedule(request: request)
   }
 
-  /// Lists audit schedules in a given project and location.
+  /// Lists audit schedules in a given location for an organization, folder, or
+  /// project.
   ///
   /// @Snippet(path: "AuditManager_ListAuditSchedules")
   ///
@@ -612,7 +617,8 @@ extension Clients.AuditManagerProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Lists audit schedules in a given project and location.
+  /// Lists audit schedules in a given location for an organization, folder, or
+  /// project.
   ///
   /// @Snippet(path: "AuditManager_ListAuditSchedules")
   ///
@@ -625,7 +631,8 @@ extension Clients.AuditManagerProtocol {
     self.listAuditSchedulesByItems(request: request, options: .init())
   }
 
-  /// Lists audit schedules in a given project and location.
+  /// Lists audit schedules in a given location for an organization, folder, or
+  /// project.
   ///
   /// @Snippet(path: "AuditManager_ListAuditSchedules")
   ///
@@ -646,7 +653,8 @@ extension Clients.AuditManagerProtocol {
       listRpc: listRpc, initialPageToken: request.pageToken)
   }
 
-  /// Lists audit schedules in a given project and location.
+  /// Lists audit schedules in a given location for an organization, folder, or
+  /// project.
   ///
   /// @Snippet(path: "AuditManager_ListAuditSchedules")
   ///

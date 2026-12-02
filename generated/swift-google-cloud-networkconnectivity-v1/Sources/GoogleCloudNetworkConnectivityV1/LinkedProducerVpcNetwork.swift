@@ -41,12 +41,12 @@ public struct LinkedProducerVpcNetwork: Codable, Equatable, GoogleWKT._AnyPackab
   /// Optional. IP ranges allowed to be included from peering.
   public var includeExportRanges: [Swift.String] = []
 
-  /// Optional. The proposed include export IP ranges waiting for hub
-  /// administration's approval.
+  /// Output only. The proposed include export IP ranges waiting for hub
+  /// administrator's approval.
   public var proposedIncludeExportRanges: [Swift.String] = []
 
   /// Output only. The proposed exclude export IP ranges waiting for hub
-  /// administration's approval.
+  /// administrator's approval.
   public var proposedExcludeExportRanges: [Swift.String] = []
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

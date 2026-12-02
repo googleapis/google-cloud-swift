@@ -9,6 +9,7 @@ learning expertise and effort.
 The following types provide methods to make RPCs. They are a good starting point
 to learn about this library.
 
+- ``AgentAnomalyDetectionServiceClient``: A service for managing Agent Anomaly Detection for monitored agents. (enabled by the `AgentAnomalyDetectionService` trait)
 - ``DataFoundryServiceClient``: Service for generating and preparing datasets for Gen AI evaluation. (enabled by the `DataFoundryService` trait)
 - ``DatasetServiceClient``: The service that manages Vertex AI Dataset and its child resources. (enabled by the `DatasetService` trait)
 - ``DeploymentResourcePoolServiceClient``: A service that manages the DeploymentResourcePool resource. (enabled by the `DeploymentResourcePoolService` trait)

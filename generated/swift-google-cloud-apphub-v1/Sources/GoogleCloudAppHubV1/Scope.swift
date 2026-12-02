@@ -91,6 +91,8 @@ public struct Scope: Codable, Equatable, GoogleWKT._AnyPackable,
     case regional
     /// Global type.
     case global
+    /// Multi-regional type.
+    case multiRegional
     /// Encodes an unknown integer value.
     ///
     /// The most common cause for an unknown value is for the service to send
@@ -122,6 +124,7 @@ public struct Scope: Codable, Equatable, GoogleWKT._AnyPackable,
       case .unspecified: return 0
       case .regional: return 1
       case .global: return 2
+      case .multiRegional: return 3
       case .unknownIntValue(let v): return v
       case .unknownStringValue: return nil
       }
@@ -135,6 +138,7 @@ public struct Scope: Codable, Equatable, GoogleWKT._AnyPackable,
       case .unspecified: return "TYPE_UNSPECIFIED"
       case .regional: return "REGIONAL"
       case .global: return "GLOBAL"
+      case .multiRegional: return "MULTI_REGIONAL"
       case .unknownIntValue: return nil
       case .unknownStringValue(let v): return v
       }
@@ -148,6 +152,7 @@ public struct Scope: Codable, Equatable, GoogleWKT._AnyPackable,
       case "TYPE_UNSPECIFIED": self = .unspecified
       case "REGIONAL": self = .regional
       case "GLOBAL": self = .global
+      case "MULTI_REGIONAL": self = .multiRegional
       default: self = .unknownStringValue(stringValue)
       }
     }
@@ -160,6 +165,7 @@ public struct Scope: Codable, Equatable, GoogleWKT._AnyPackable,
       case 0: self = .unspecified
       case 1: self = .regional
       case 2: self = .global
+      case 3: self = .multiRegional
       default: self = .unknownIntValue(intValue)
       }
     }
@@ -188,6 +194,7 @@ public struct Scope: Codable, Equatable, GoogleWKT._AnyPackable,
       case .unspecified: return try container.encode("TYPE_UNSPECIFIED")
       case .regional: return try container.encode("REGIONAL")
       case .global: return try container.encode("GLOBAL")
+      case .multiRegional: return try container.encode("MULTI_REGIONAL")
       case .unknownIntValue(let v): return try container.encode(v)
       case .unknownStringValue(let v): return try container.encode(v)
       }

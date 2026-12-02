@@ -17,6 +17,7 @@
 import Foundation
 import GoogleCloudLocation
 import GoogleLongRunning
+import GoogleRpc
 import GoogleWKT
 import GoogleGax
 
@@ -73,6 +74,10 @@ extension Clients {
     func getSpecContents(
       request: GetSpecContentsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.SpecContents
+
+    func fetchAdditionalSpecContent(
+      request: FetchAdditionalSpecContentRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse
 
     func listSpecs(
       request: ListSpecsRequest, options: GoogleGax.RequestOptions
@@ -173,6 +178,14 @@ extension Clients {
     func listExternalApis(
       request: ListExternalApisRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.ListExternalApisResponse
+
+    func retrieveApiViews(
+      request: RetrieveApiViewsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.RetrieveApiViewsResponse
+
+    func configureAndDeployServer(
+      request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
 
     func listLocations(
       request: GoogleCloudLocation.ListLocationsRequest, options: GoogleGax.RequestOptions

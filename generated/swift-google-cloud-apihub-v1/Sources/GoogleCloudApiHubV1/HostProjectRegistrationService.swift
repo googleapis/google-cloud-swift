@@ -45,8 +45,9 @@ public final class HostProjectRegistrationServiceClient: Clients
   /// Create a host project registration.
   /// A Google cloud project can be registered as a host project if it is not
   /// attached as a runtime project to another host project.
-  /// A project can be registered as a host project only once. Subsequent
-  /// register calls for the same project will fail.
+  /// A project can have only one host project registration at a time.
+  /// Subsequent register calls for the same project will fail until the
+  /// existing registration is deleted.
   ///
   /// @Snippet(path: "HostProjectRegistrationService_CreateHostProjectRegistration")
   ///
@@ -91,6 +92,23 @@ public final class HostProjectRegistrationServiceClient: Clients
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "HostProjectRegistrationService_ListLocations")
   ///
@@ -234,8 +252,9 @@ extension Clients.HostProjectRegistrationServiceProtocol {
   /// Create a host project registration.
   /// A Google cloud project can be registered as a host project if it is not
   /// attached as a runtime project to another host project.
-  /// A project can be registered as a host project only once. Subsequent
-  /// register calls for the same project will fail.
+  /// A project can have only one host project registration at a time.
+  /// Subsequent register calls for the same project will fail until the
+  /// existing registration is deleted.
   ///
   /// @Snippet(path: "HostProjectRegistrationService_CreateHostProjectRegistration")
   ///
@@ -257,8 +276,9 @@ extension Clients.HostProjectRegistrationServiceProtocol {
   /// Create a host project registration.
   /// A Google cloud project can be registered as a host project if it is not
   /// attached as a runtime project to another host project.
-  /// A project can be registered as a host project only once. Subsequent
-  /// register calls for the same project will fail.
+  /// A project can have only one host project registration at a time.
+  /// Subsequent register calls for the same project will fail until the
+  /// existing registration is deleted.
   ///
   /// @Snippet(path: "HostProjectRegistrationService_CreateHostProjectRegistration")
   ///
@@ -384,6 +404,23 @@ extension Clients.HostProjectRegistrationServiceProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "HostProjectRegistrationService_ListLocations")
   ///
   /// ## See Also
@@ -403,6 +440,23 @@ extension Clients.HostProjectRegistrationServiceProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "HostProjectRegistrationService_ListLocations")
   ///
   /// ## See Also
@@ -415,6 +469,23 @@ extension Clients.HostProjectRegistrationServiceProtocol {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "HostProjectRegistrationService_ListLocations")
   ///
