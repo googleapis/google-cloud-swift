@@ -43,40 +43,41 @@ For Application Default Credentials (`ADC`), `CredentialsConfiguration.adc(_:)` 
   - If the metadata server returns HTTP 404 or a validated 2xx empty/whitespace-only body, `fetchUniverseDomain()` returns `_UniverseDomain.default`.
   - Non-retryable errors (such as 4xx status codes other than 404, 408, and 429, and missing/invalid `Metadata-Flavor` headers on 2xx responses) are cached as permanent errors in `MDSUniverseDomainCache`, while transient 5xx, 408, 429, and network errors propagate without poisoning the cache. Task cancellation (`CancellationError`) is never cached as a permanent error, and `MDSUniverseDomainCache` cancels any in-flight task on `deinit`.
 
-## 2. HTTP Transport and Host Resolution
+## 2. HTTP Transport and Endpoint Resolution
 
-`GoogleGax` provides `ClientOptions.universeDomain` and centralizes endpoint and authority derivation in `_Host`.
+`GoogleGax` provides `ClientOptions.universeDomain` and centralizes single-pass endpoint, HTTP `Host` header, and gRPC `:authority` derivation in `@_spi(GoogleCloudInternal) public struct _ResolvedEndpoint`.
 
-### Host and Endpoint Derivation (`_Host`)
+### Endpoint, Host, and Authority Derivation (`_ResolvedEndpoint`)
 
-- `_Host.defaultUniverseDomain` is `_UniverseDomain.defaultRawValue` (`"googleapis.com"`).
-- `_Host.resolveUniverseDomain(options:environment:)` delegates to `_UniverseDomain.resolveClient(configured:environment:)` in precedence order: `options.universeDomain` (when non-empty), `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (when non-empty), and `_UniverseDomain.default`.
-- `_Host.endpoint(endpoint:defaultEndpoint:universeDomain:)` returns `endpoint` as-is when `endpoint` is non-nil. When `endpoint` is `nil` and `universeDomain` differs from `"googleapis.com"`, it replaces the `.googleapis.com` suffix on `defaultEndpoint`'s host with `.<universeDomain>` while preserving whether `defaultEndpoint` includes a scheme, throwing `ClientError.invalidEndpoint` if a valid URL cannot be constructed.
-- `_Host.header(endpoint:defaultEndpoint:universeDomain:)` and `_Host.authority(endpoint:defaultEndpoint:universeDomain:)` derive the HTTP `Host` header and gRPC authority from the resolved endpoint: regional/locational endpoints and non-universe custom hosts preserve their custom host (and port), while default endpoints and non-regional universe hosts (such as VPC-SC `private.<universeDomain>` or `restricted.<universeDomain>`) use `<service>.<universeDomain>`.
+- Clients resolve the effective universe domain via `_UniverseDomain.resolveClient(configured:environment:)` in precedence order: `options.universeDomain` (when non-empty), `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (when non-empty), and `_UniverseDomain.default` (`"googleapis.com"`).
+- `_ResolvedEndpoint.resolve(endpoint:defaultEndpoint:universeDomain:allowsBareHost:)` validates `defaultEndpoint` and any `endpoint` override against the resolved `universeDomain` in a single pass, storing `baseURL`, `defaultEndpoint`, `service`, `universeDomain`, `hostHeader`, and `authority`:
+  - When `endpoint` is `nil` and `universeDomain` differs from `"googleapis.com"`, it replaces the `.googleapis.com` suffix on `defaultEndpoint`'s host with `.<universeDomain>`, throwing `ClientError.invalidEndpoint` if a valid URL cannot be constructed.
+  - HTTP transport requires explicit `http` or `https` schemes (`allowsBareHost: false`), while gRPC transport permits bare `host[:port]` endpoints (`allowsBareHost: true`, defaulting to `https`).
+  - `hostHeader` and `authority` preserve regional/locational endpoints and non-universe custom hosts (and ports), while default endpoints and non-regional universe hosts (such as VPC-SC `private.<universeDomain>` or `restricted.<universeDomain>`) use `<service>.<universeDomain>`.
 
 ### HTTP Client Universe Validation and Retry Policies
 
-- `_HTTPClient` stores the client's resolved `universeDomain` (defaulting to `_Host.defaultUniverseDomain`) and `defaultEndpoint`.
-- When constructing requests from an absolute session URI via `_HTTPClient.newRequest(uri:options:)` (or validating one upfront via `validateRequestURI(_:)`), `_Host.resolveRequestURI` validates the target URI's scheme, host, port, and universe domain compatibility against the client's configured endpoint and `universeDomain` before invoking credential methods, throwing `RequestError.badURL` on mismatch or HTTP downgrade:
+- `_HTTPClient` stores the resolved `_ResolvedEndpoint` directly.
+- When constructing requests from an absolute session URI via `_HTTPClient.newRequest(uri:options:)` (or validating one upfront via `validateRequestURI(_:)`), `_ResolvedEndpoint.resolveRequestURI(_:)` validates the target URI's scheme, host, port, and universe domain compatibility against the client's configured endpoint and `universeDomain` before invoking credential methods, throwing `RequestError.badURL` on mismatch or HTTP downgrade:
   - Default/global service endpoints accept global (`<service>.<universeDomain>`) and regional/locational (`<service>.<region>.rep.<universeDomain>`, `<region>-<service>.<universeDomain>`) service hosts in the same universe domain and set `Host` to the target service host.
   - Regional/locational service endpoints accept only session URIs matching the configured regional host.
   - VPC-SC, PSC, and private universe endpoints (such as `private.<universeDomain>`, `restricted.<universeDomain>`, and `<psc>.p.<universeDomain>`) accept matching private or `<service>` hosts in the same universe domain, route the connection target (`scheme`, `host`, `port`) through the client's configured `baseURL`, and derive `Host` from the session URI's target service host.
   - Custom non-universe endpoints (such as emulators, `localhost`, and custom proxies) require the session URI's scheme, host, and effective port to match `baseURL`.
-- Before `_HTTPClient` calls `credentials.headers()` on a request, it calls `credentials._validateUniverseDomain(self.universeDomain)`. For non-anonymous credentials, `_validateUniverseDomain(_:)` checks exact case-sensitive `==` equality between the credentials' `_UniverseDomain` and the client's `universeDomain`, throwing `CredentialsError.parseError` on mismatch (which `_HTTPClient` wraps in `RequestError.io`).
+- Before `_HTTPClient` calls `credentials.headers()` on a request, it calls `credentials._validateUniverseDomain(self.endpoint.universeDomain)`. For non-anonymous credentials, `_validateUniverseDomain(_:)` checks exact case-sensitive `==` equality between the credentials' `_UniverseDomain` and the client's `universeDomain`, throwing `CredentialsError.parseError` on mismatch (which `_HTTPClient` wraps in `RequestError.io`).
 - If `Task` cancellation (`CancellationError`) occurs while validating the universe domain or resolving authentication headers, `_HTTPClient` rethrows `CancellationError` directly rather than wrapping it in `RequestError.io`.
 - `ContinueOnIO` (for both `RetryPolicy` and `PollingErrorPolicy`) inspects `RequestError.io(let underlying)` via `RequestError._isPermanentIOError` and returns `.permanent` when `underlying` is `CancellationError` or a non-retryable `CredentialsError` (`!credentialsError._isRetryable`, including `.parseError`, `.notSupported`, `.cannotLoadFile`, `.credentialsNotFound`, permanent HTTP token responses with status codes other than 408, 429, and 5xx, permanent local/URL `URLError`s, and expired static tokens), while allowing transient and unclassified `.cannotFetchToken` failures to be retried on idempotent RPCs.
 
 ## 3. gRPC Transport
 
-`GoogleGaxGRPC._GRPCClient` applies the same universe domain resolution and credential validation rules as `_HTTPClient`:
+`GoogleGaxGRPC._GRPCClient` applies the same endpoint resolution and credential validation rules as `_HTTPClient`:
 
-- `_GRPCClient.init` resolves `universeDomain` via `_UniverseDomain.resolveClient(configured:environment:)`, derives the target endpoint and TLS/channel authority via `_Host.endpoint` and `_Host.authority`, and stores the effective `_UniverseDomain`.
-- In `_GRPCClient.execute`, before calling `credentials.headers()`, it calls `credentials._validateUniverseDomain(self.universeDomain)`. A mismatch throws `RequestError.io(CredentialsError.parseError(...))` before any RPC metadata is sent.
+- `_GRPCClient.init` resolves `universeDomain` via `_UniverseDomain.resolveClient(configured:environment:)` and calls `_ResolvedEndpoint.resolve(endpoint:defaultEndpoint:universeDomain:allowsBareHost: true)`, configures `HTTP2ClientTransport.Posix` with `.dns(host:port:)` and `http2.authority = endpoint.authority`, and stores `endpoint` directly.
+- In `_GRPCClient.execute`, before calling `credentials.headers()`, it calls `credentials._validateUniverseDomain(self.endpoint.universeDomain)`. A mismatch throws `RequestError.io(CredentialsError.parseError(...))` before any RPC metadata is sent.
 
 ## 4. Cloud Storage Client
 
 `GoogleCloudStorage` integrates universe domain support across both the handwritten REST data-plane veneer (`StorageClient`) and the generated gRPC control-plane client (`StorageControlClient`):
 
-- `StorageClient.init(_:mock:)` resolves `universeDomain` and `endpoint` from `options.client` using `_Host.resolveUniverseDomain` and `_Host.endpoint` against `https://storage.googleapis.com` and forwards `universeDomain` and `defaultEndpoint` to `_HTTPClient` (which derives the `Host` header via `_Host.header`).
+- `StorageClient.init` resolves `GoogleGax._ResolvedEndpoint` against `https://storage.googleapis.com` prior to connection pool creation and passes the resolved endpoint directly into `_HTTPClient`.
 - During resumable uploads (`writeObject` and `resumeWriteObject`), `StorageClient` validates session `Location` / `uploadId` URIs via `_HTTPClient.validateRequestURI(_:)` before reading from the local data source or entering retry/resume loops, and delegates status/chunk request construction to `_HTTPClient.newRequest(uri:options:)`.
 - `StorageResumePolicy` consults `RequestError._isPermanentIOError` on `RequestError.io` failures so permanent credential and universe domain mismatch errors fail immediately without consuming upload or download resume attempts, while transient token-refresh failures mid-transfer remain resumable.
