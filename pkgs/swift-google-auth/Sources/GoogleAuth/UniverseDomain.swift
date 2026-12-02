@@ -269,7 +269,10 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
     isDefaultUniverse: Bool,
     allowServiceHyphenPrefix: Bool
   ) -> Bool {
-    if prefixLower == serviceLower || prefixLower == "www" || isSharedGatewayPrefix(prefixLower) {
+    if prefixLower == serviceLower
+      || (isDefaultUniverse && prefixLower == "www")
+      || isSharedGatewayPrefix(prefixLower)
+    {
       return true
     }
     if !prefixLower.contains(".") {
