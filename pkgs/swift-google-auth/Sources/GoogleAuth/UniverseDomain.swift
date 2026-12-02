@@ -240,11 +240,25 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
     return nil
   }
 
+  /// Returns `true` when `prefixLower` (the subdomain before `.<universeDomain>`) is a shared
+  /// multi-service VIP whose requests require an explicit `Host: <service>.<universeDomain>`
+  /// header so Google Front End can route them to the target service.
+  ///
+  /// Matches VPC Service Controls (`private`, `restricted`), `www`, and Private Service Connect
+  /// consumer endpoints (`<endpoint>.p`, requiring non-empty dot-separated labels before `.p`).
   private static func isSharedGatewayPrefix(_ prefixLower: String) -> Bool {
-    prefixLower == "private"
-      || prefixLower == "restricted"
-      || prefixLower == "www"
-      || (prefixLower.hasSuffix(".p") && prefixLower.count > 2)
+    // VPC-SC private/restricted Google Access VIPs and shared `www` gateway.
+    if prefixLower == "private" || prefixLower == "restricted" || prefixLower == "www" {
+      return true
+    }
+    // Private Service Connect consumer endpoints (`<endpoint>.p.<universeDomain>`):
+    // strip the trailing `.p` and ensure every preceding DNS label is non-empty.
+    if prefixLower.hasSuffix(".p") {
+      let psc = prefixLower.dropLast(2)
+      return !psc.isEmpty
+        && !psc.split(separator: ".", omittingEmptySubsequences: false).contains("")
+    }
+    return false
   }
 
   private static func isValidServiceOrGatewayPrefix(
