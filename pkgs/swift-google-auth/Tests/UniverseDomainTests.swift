@@ -335,7 +335,9 @@ import Testing
     )
     #expect(endpoint.url.absoluteString == "https://www.googleapis.com/oauth2/v4/token")
     #expect(endpoint.hostHeader == nil)
+  }
 
+  @Test func resolveServiceEndpointRejectsWWWInCustomUniverse() {
     #expect(throws: CredentialsError.self) {
       _ = try _UniverseDomain("apis-tpclp.goog").resolveServiceEndpoint(
         override: "https://www.apis-tpclp.goog/v1/token",
