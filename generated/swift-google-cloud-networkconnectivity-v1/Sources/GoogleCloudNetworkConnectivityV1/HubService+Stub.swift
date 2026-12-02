@@ -116,6 +116,26 @@ extension Clients {
       request: UpdateGroupRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
 
+    func createGatewayAdvertisedRoute(
+      request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func getGatewayAdvertisedRoute(
+      request: GetGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute
+
+    func listGatewayAdvertisedRoutes(
+      request: ListGatewayAdvertisedRoutesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse
+
+    func updateGatewayAdvertisedRoute(
+      request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func deleteGatewayAdvertisedRoute(
+      request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
     func listLocations(
       request: GoogleCloudLocation.ListLocationsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudLocation.ListLocationsResponse

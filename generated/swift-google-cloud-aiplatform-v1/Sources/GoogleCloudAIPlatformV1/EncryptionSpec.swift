@@ -14,7 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#if DatasetService || DeploymentResourcePoolService || EndpointService || FeatureOnlineStoreAdminService || FeaturestoreService || GenAiCacheService || GenAiTuningService || IndexEndpointService || IndexService || JobService || MetadataService || ModelService || NotebookService || PersistentResourceService || PipelineService || ReasoningEngineService || ScheduleService || TensorboardService || VertexRagDataService
+#if AgentAnomalyDetectionService || DatasetService || DeploymentResourcePoolService || EndpointService || FeatureOnlineStoreAdminService || FeaturestoreService || GenAiCacheService || GenAiTuningService || IndexEndpointService || IndexService || JobService || MetadataService || ModelService || NotebookService || PersistentResourceService || PipelineService || ReasoningEngineService || ScheduleService || TensorboardService || VertexRagDataService
   import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

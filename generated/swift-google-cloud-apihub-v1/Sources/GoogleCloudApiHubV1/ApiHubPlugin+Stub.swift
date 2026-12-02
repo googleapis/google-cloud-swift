@@ -79,6 +79,10 @@ extension Clients {
       request: DeletePluginInstanceRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
 
+    func managePluginInstanceSourceData(
+      request: ManagePluginInstanceSourceDataRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse
+
     func listLocations(
       request: GoogleCloudLocation.ListLocationsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudLocation.ListLocationsResponse

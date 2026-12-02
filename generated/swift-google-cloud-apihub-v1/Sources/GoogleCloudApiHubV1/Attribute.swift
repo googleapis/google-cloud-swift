@@ -201,8 +201,8 @@ public struct Attribute: Codable, Equatable, GoogleWKT._AnyPackable,
     /// will be used. In this case, the service will handle conflict resolution
     /// by adding a system generated suffix in case of duplicates.
     ///
-    /// This value should be 4-63 characters, and valid characters
-    /// are /[a-z][0-9]-/.
+    /// This value should be 3-500 characters, and valid characters
+    /// are /[a-z][A-Z][0-9]-_/.
     public var id: Swift.String = Swift.String()
 
     /// Required. The display name of the allowed value.

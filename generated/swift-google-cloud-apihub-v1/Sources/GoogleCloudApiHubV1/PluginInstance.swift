@@ -28,7 +28,7 @@ public struct PluginInstance: Codable, Equatable, GoogleWKT._AnyPackable,
   /// `projects/{project}/locations/{location}/plugins/{plugin}/instances/{instance}`
   public var name: Swift.String = Swift.String()
 
-  /// Required. The display name for this plugin instance. Max length is 255
+  /// Required. The display name for this plugin instance. Max length is 500
   /// characters.
   public var displayName: Swift.String = Swift.String()
 
@@ -63,10 +63,15 @@ public struct PluginInstance: Codable, Equatable, GoogleWKT._AnyPackable,
   public var updateTime: GoogleWKT.WKTTimestamp? = nil
 
   /// Optional. The source project id of the plugin instance. This will be the id
-  /// of runtime project in case of gcp based plugins and org id in case of non
-  /// gcp based plugins. This field will be a required field for Google provided
-  /// on-ramp plugins.
+  /// of runtime project in case of Google Cloud based plugins and org id in case
+  /// of non-Google Cloud based plugins. This field will be a required field for
+  /// Google provided on-ramp plugins.
   public var sourceProjectId: Swift.String = Swift.String()
+
+  /// Optional. The source environment's config present in the gateway instance
+  /// linked to the plugin instance. The key is the `source_environment` name
+  /// from the SourceEnvironment message.
+  public var sourceEnvironmentsConfig: [Swift.String: SourceEnvironment] = [:]
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -103,6 +108,7 @@ public struct PluginInstance: Codable, Equatable, GoogleWKT._AnyPackable,
     static let createTime = CodingKeys(stringValue: "createTime")
     static let updateTime = CodingKeys(stringValue: "updateTime")
     static let sourceProjectId = CodingKeys(stringValue: "sourceProjectId")
+    static let sourceEnvironmentsConfig = CodingKeys(stringValue: "sourceEnvironmentsConfig")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -115,6 +121,7 @@ public struct PluginInstance: Codable, Equatable, GoogleWKT._AnyPackable,
       "createTime",
       "updateTime",
       "sourceProjectId",
+      "sourceEnvironmentsConfig",
     ]
   }
 
@@ -148,6 +155,11 @@ public struct PluginInstance: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .sourceProjectId) {
       self.sourceProjectId = value
     }
+    if let value = try container.decodeIfPresent(
+      [Swift.String: SourceEnvironment].self, forKey: .sourceEnvironmentsConfig)
+    {
+      self.sourceEnvironmentsConfig = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -168,6 +180,7 @@ public struct PluginInstance: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.createTime, forKey: .createTime)
     try container.encodeIfPresent(self.updateTime, forKey: .updateTime)
     try container.encode(self.sourceProjectId, forKey: .sourceProjectId)
+    try container.encode(self.sourceEnvironmentsConfig, forKey: .sourceEnvironmentsConfig)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

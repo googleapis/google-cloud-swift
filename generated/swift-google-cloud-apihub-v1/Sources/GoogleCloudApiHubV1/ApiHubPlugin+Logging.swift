@@ -266,6 +266,21 @@ extension Clients {
         })
     }
 
+    public func managePluginInstanceSourceData(
+      request: ManagePluginInstanceSourceDataRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "managePluginInstanceSourceData",
+        action: {
+          (r: ManagePluginInstanceSourceDataRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse
+          in
+          return try await self.inner.managePluginInstanceSourceData(request: r, options: o)
+        })
+    }
+
     public func listLocations(
       request: GoogleCloudLocation.ListLocationsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudLocation.ListLocationsResponse {

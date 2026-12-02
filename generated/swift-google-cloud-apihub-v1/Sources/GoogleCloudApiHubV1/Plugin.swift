@@ -25,7 +25,7 @@ public struct Plugin: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Format: `projects/{project}/locations/{location}/plugins/{plugin}`
   public var name: Swift.String = Swift.String()
 
-  /// Required. The display name of the plugin. Max length is 50 characters
+  /// Required. The display name of the plugin. Max length is 500 characters
   /// (Unicode code points).
   public var displayName: Swift.String = Swift.String()
 
@@ -40,7 +40,7 @@ public struct Plugin: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Note this field is not required for plugins developed via plugin framework.
   public var type: AttributeValues? = nil
 
-  /// Optional. The plugin description. Max length is 2000 characters (Unicode
+  /// Optional. The plugin description. Max length is 500000 characters (Unicode
   /// code points).
   public var description: Swift.String = Swift.String()
 

@@ -20,6 +20,7 @@ import Foundation
 import GoogleCloudApiHubV1
 import GoogleCloudLocation
 import GoogleLongRunning
+import GoogleWKT
 
 func sample(client: ProvisioningClient, parent: String) async throws {
   let response = try await client.createApiHubInstancePollingUntilDone(

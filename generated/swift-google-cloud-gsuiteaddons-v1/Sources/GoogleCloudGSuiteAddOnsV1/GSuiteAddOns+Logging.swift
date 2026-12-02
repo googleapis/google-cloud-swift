@@ -179,5 +179,35 @@ extension Clients {
           return try await self.inner.getInstallStatus(request: r, options: o)
         })
     }
+
+    public func getChatAppConfig(
+      request: GetChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "getChatAppConfig",
+        action: {
+          (r: GetChatAppConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
+          in
+          return try await self.inner.getChatAppConfig(request: r, options: o)
+        })
+    }
+
+    public func updateChatAppConfig(
+      request: UpdateChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "updateChatAppConfig",
+        action: {
+          (r: UpdateChatAppConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
+          in
+          return try await self.inner.updateChatAppConfig(request: r, options: o)
+        })
+    }
   }
 }

@@ -35,6 +35,10 @@ extension Clients {
       request: GetApiHubInstanceRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.ApiHubInstance
 
+    func updateApiHubInstance(
+      request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
     func lookupApiHubInstance(
       request: LookupApiHubInstanceRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.LookupApiHubInstanceResponse

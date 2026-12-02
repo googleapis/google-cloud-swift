@@ -1848,6 +1848,56 @@ public final class OracleDatabaseClient: Clients.OracleDatabaseProtocol, Sendabl
     return try await poller.wait()
   }
 
+  /// Updates the `labels` of a single ODB DNS Zone.
+  ///
+  /// @Snippet(path: "OracleDatabase_UpdateOdbDnsZone")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateOdbDnsZone(request:)``
+  /// - ``updateOdbDnsZonePollingUntilDone(odbDnsZone:updateMask:)``
+  /// - ``updateOdbDnsZonePollingUntilDone(request:)``
+  /// - ``updateOdbDnsZonePollingUntilDone(request:options:)``
+  public func updateOdbDnsZone(
+    request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.updateOdbDnsZone(request: request, options: options)
+  }
+
+  /// Updates the `labels` of a single ODB DNS Zone.
+  ///
+  /// @Snippet(path: "OracleDatabase_UpdateOdbDnsZone")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateOdbDnsZone(request:)``
+  /// - ``updateOdbDnsZone(request:options:)``
+  /// - ``updateOdbDnsZonePollingUntilDone(odbDnsZone:updateMask:)``
+  /// - ``updateOdbDnsZonePollingUntilDone(request:)``
+  public func updateOdbDnsZonePollingUntilDone(
+    request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+  ) async throws -> OdbDnsZone {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<OdbDnsZone>.State in
+      return try op._extractStatus(OdbDnsZone.self)
+    }
+    let rawOp = try await self.updateOdbDnsZone(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = { @Sendable () async throws -> GoogleGax._PollableOperationImpl<OdbDnsZone>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
   /// Deletes a single ODB DNS Zone.
   ///
   /// @Snippet(path: "OracleDatabase_DeleteOdbDnsZone")
@@ -4080,6 +4130,16 @@ extension Clients {
     /// See `OracleDatabaseClient.createOdbDnsZone`.
     func createOdbDnsZonePollingUntilDone(
       request: CreateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+    ) async throws -> OdbDnsZone
+
+    /// See `OracleDatabaseClient.updateOdbDnsZone`.
+    func updateOdbDnsZone(
+      request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `OracleDatabaseClient.updateOdbDnsZone`.
+    func updateOdbDnsZonePollingUntilDone(
+      request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
     ) async throws -> OdbDnsZone
 
     /// See `OracleDatabaseClient.deleteOdbDnsZone`.
@@ -7484,6 +7544,62 @@ extension Clients.OracleDatabaseProtocol {
       $0.odbDnsZoneId = odbDnsZoneId
     }
     return try await self.createOdbDnsZonePollingUntilDone(request: request)
+  }
+
+  /// Updates the `labels` of a single ODB DNS Zone.
+  ///
+  /// @Snippet(path: "OracleDatabase_UpdateOdbDnsZone")
+  ///
+  /// ## See Also
+  ///
+  /// - ``OracleDatabaseClient/updateOdbDnsZone(request:options:)``
+  public func updateOdbDnsZone(request: UpdateOdbDnsZoneRequest) async throws
+    -> GoogleLongRunning.Operation
+  {
+    try await self.updateOdbDnsZone(request: request, options: .init())
+  }
+
+  public func updateOdbDnsZone(
+    request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Updates the `labels` of a single ODB DNS Zone.
+  ///
+  /// @Snippet(path: "OracleDatabase_UpdateOdbDnsZone")
+  ///
+  /// ## See Also
+  ///
+  /// - ``OracleDatabaseClient/updateOdbDnsZonePollingUntilDone(request:options:)``
+  public func updateOdbDnsZonePollingUntilDone(request: UpdateOdbDnsZoneRequest) async throws
+    -> OdbDnsZone
+  {
+    return try await self.updateOdbDnsZonePollingUntilDone(request: request, options: .init())
+  }
+
+  public func updateOdbDnsZonePollingUntilDone(
+    request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+  ) async throws -> OdbDnsZone {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Updates the `labels` of a single ODB DNS Zone.
+  ///
+  /// @Snippet(path: "OracleDatabase_UpdateOdbDnsZone")
+  ///
+  /// ## See Also
+  ///
+  /// - ``OracleDatabaseClient/updateOdbDnsZonePollingUntilDone(request:options:)``
+  public func updateOdbDnsZonePollingUntilDone(
+    odbDnsZone: OdbDnsZone?,
+    updateMask: GoogleWKT.WKTFieldMask?,
+  ) async throws -> OdbDnsZone {
+    let request = UpdateOdbDnsZoneRequest().with {
+      $0.odbDnsZone = odbDnsZone
+      $0.updateMask = updateMask
+    }
+    return try await self.updateOdbDnsZonePollingUntilDone(request: request)
   }
 
   /// Deletes a single ODB DNS Zone.

@@ -48,6 +48,32 @@
     /// Optional. Parameters for Agentspace.
     public var saasParams: ProvisionProjectRequest.SaasParams? = nil
 
+    /// Optional. The caller states whether the provisioning is for the new or the
+    /// classic Gemini Enterprise experience.
+    public var provisionIntent: ProvisionProjectRequest.ProvisionIntent =
+      ProvisionProjectRequest.ProvisionIntent()
+
+    /// Optional. The identity provider for this location. When provided, the
+    /// location's [AclConfig][google.cloud.discoveryengine.v1.AclConfig] is
+    /// set from it as part of provisioning.
+    ///
+    /// [google.cloud.discoveryengine.v1.AclConfig]: <doc:AclConfig>
+    public var idpConfig: IdpConfig? = nil
+
+    /// Optional. Runs only the common project-level pre-provisioning steps
+    /// (service agents, agent identity pools, project-scoped extension bindings,
+    /// App Hub registry, Sobi agent default identity, and Sobi default Model Armor
+    /// template) without reading or writing the Customer, Collection, or UserStore
+    /// tables, CapabilityConfig, tenant project, default engine, or trial licenses
+    /// when `true`.
+    ///
+    /// Assumes no customer exists yet. Customer-level or non-SOBI fields
+    /// (`accept_data_use_terms`, `data_use_terms_version`, `saas_params`,
+    /// `idp_config`, and `PROVISION_INTENT_LEGACY`) are rejected with
+    /// `INVALID_ARGUMENT`, and the returned completed `Operation` has an empty
+    /// response.
+    public var preProvisionMode: Swift.Bool = Swift.Bool()
+
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
     /// Initialize a new instance of `ProvisionProjectRequest`.
@@ -77,12 +103,18 @@
       static let acceptDataUseTerms = CodingKeys(stringValue: "acceptDataUseTerms")
       static let dataUseTermsVersion = CodingKeys(stringValue: "dataUseTermsVersion")
       static let saasParams = CodingKeys(stringValue: "saasParams")
+      static let provisionIntent = CodingKeys(stringValue: "provisionIntent")
+      static let idpConfig = CodingKeys(stringValue: "idpConfig")
+      static let preProvisionMode = CodingKeys(stringValue: "preProvisionMode")
 
       static let _knownKeys: Set<Swift.String> = [
         "name",
         "acceptDataUseTerms",
         "dataUseTermsVersion",
         "saasParams",
+        "provisionIntent",
+        "idpConfig",
+        "preProvisionMode",
       ]
     }
 
@@ -100,6 +132,15 @@
       }
       self.saasParams = try container.decodeIfPresent(
         ProvisionProjectRequest.SaasParams.self, forKey: .saasParams)
+      if let value = try container.decodeIfPresent(
+        ProvisionProjectRequest.ProvisionIntent.self, forKey: .provisionIntent)
+      {
+        self.provisionIntent = value
+      }
+      self.idpConfig = try container.decodeIfPresent(IdpConfig.self, forKey: .idpConfig)
+      if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .preProvisionMode) {
+        self.preProvisionMode = value
+      }
       for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
         self._unknownFields.json[key.stringValue] = try container.decode(
           GoogleWKT.WKTValue.self, forKey: key)
@@ -112,6 +153,11 @@
       try container.encode(self.acceptDataUseTerms, forKey: .acceptDataUseTerms)
       try container.encode(self.dataUseTermsVersion, forKey: .dataUseTermsVersion)
       try container.encodeIfPresent(self.saasParams, forKey: .saasParams)
+      if self.provisionIntent != ProvisionProjectRequest.ProvisionIntent() {
+        try container.encode(self.provisionIntent, forKey: .provisionIntent)
+      }
+      try container.encodeIfPresent(self.idpConfig, forKey: .idpConfig)
+      try container.encode(self.preProvisionMode, forKey: .preProvisionMode)
       for (key, value) in self._unknownFields.json {
         try container.encode(value, forKey: CodingKeys(stringValue: key))
       }
@@ -207,6 +253,124 @@
       /// - Throws: An error if serialization fails.
       public func _pack() throws -> GoogleWKT.WKTStruct {
         return try GoogleWKT._anySerialize(message: self)
+      }
+    }
+
+    /// Which experience the caller is provisioning.
+    ///
+    /// - Note: Adding cases to this enumeration is not considered a breaking change.
+    ///   Always include an `@unknown default:` case when switching over this type.
+    ///   Do not pattern-match against `unknownStringValue` or `unknownIntValue`
+    ///   expecting specific values to remain unparsed; future releases may promote
+    ///   them to named cases.
+    public enum ProvisionIntent: Codable, Equatable, Hashable, Sendable {
+      /// Unspecified.
+      case unspecified
+      /// The caller is provisioning for the new Gemini Enterprise experience.
+      case sobi
+      /// The caller is provisioning for the classic Gemini Enterprise
+      /// experience.
+      case legacy
+      /// Encodes an unknown integer value.
+      ///
+      /// The most common cause for an unknown value is for the service to send
+      /// a value unknown to the library. We recommend you update your library to
+      /// the latest version.
+      ///
+      /// - Warning: Do not pattern-match specific integer values in this case;
+      ///   future releases may promote them to named enum cases.
+      case unknownIntValue(Int)
+      /// Encodes an unknown string value.
+      ///
+      /// The most common cause for an unknown value is for the service to send
+      /// a value unknown to the library. We recommend you update your library to
+      /// the latest version.
+      ///
+      /// - Warning: Do not pattern-match specific string literals in this case;
+      ///   future releases may promote them to named enum cases.
+      case unknownStringValue(String)
+
+      public init() {
+        self = .unspecified
+      }
+
+      /// Returns the integer value associated with the enumeration.
+      ///
+      /// If the enumeration was initialized with an unknown string value, this returns `nil`.
+      public var intValue: Int? {
+        switch self {
+        case .unspecified: return 0
+        case .sobi: return 1
+        case .legacy: return 2
+        case .unknownIntValue(let v): return v
+        case .unknownStringValue: return nil
+        }
+      }
+
+      /// Returns the string value (or name) associated with the enumeration.
+      ///
+      /// If the enumeration was initialized with an unknown integer value, this returns `nil`.
+      public var stringValue: Swift.String? {
+        switch self {
+        case .unspecified: return "PROVISION_INTENT_UNSPECIFIED"
+        case .sobi: return "PROVISION_INTENT_SOBI"
+        case .legacy: return "PROVISION_INTENT_LEGACY"
+        case .unknownIntValue: return nil
+        case .unknownStringValue(let v): return v
+        }
+      }
+
+      /// Initialize from a string value.
+      ///
+      /// If the value is unknown, this initializes to [`unknownStringValue`](doc:ProvisionIntent/unknownStringValue(_:)).
+      public init(stringValue: Swift.String) {
+        switch stringValue {
+        case "PROVISION_INTENT_UNSPECIFIED": self = .unspecified
+        case "PROVISION_INTENT_SOBI": self = .sobi
+        case "PROVISION_INTENT_LEGACY": self = .legacy
+        default: self = .unknownStringValue(stringValue)
+        }
+      }
+
+      /// Initialize from an integer value.
+      ///
+      /// If the value is unknown, this initializes to [`unknownIntValue`](doc:ProvisionIntent/unknownIntValue(_:)).
+      public init(intValue: Int) {
+        switch intValue {
+        case 0: self = .unspecified
+        case 1: self = .sobi
+        case 2: self = .legacy
+        default: self = .unknownIntValue(intValue)
+        }
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let v = try? container.decode(Int.self) {
+          self.init(intValue: v)
+          return
+        }
+        if let s = try? container.decode(String.self) {
+          if let v = Int(s) {
+            self.init(intValue: v)
+          } else {
+            self.init(stringValue: s)
+          }
+          return
+        }
+        throw DecodingError.dataCorruptedError(
+          in: container, debugDescription: "Expected enum value, must be integer or string.")
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .unspecified: return try container.encode("PROVISION_INTENT_UNSPECIFIED")
+        case .sobi: return try container.encode("PROVISION_INTENT_SOBI")
+        case .legacy: return try container.encode("PROVISION_INTENT_LEGACY")
+        case .unknownIntValue(let v): return try container.encode(v)
+        case .unknownStringValue(let v): return try container.encode(v)
+        }
       }
     }
 

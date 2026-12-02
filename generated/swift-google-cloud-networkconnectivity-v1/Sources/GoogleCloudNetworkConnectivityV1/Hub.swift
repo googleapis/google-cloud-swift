@@ -54,7 +54,7 @@ public struct Hub: Codable, Equatable, GoogleWKT._AnyPackable,
   public var state: GoogleCloudNetworkConnectivityV1.State =
     GoogleCloudNetworkConnectivityV1.State()
 
-  /// The VPC networks associated with this hub's spokes.
+  /// Output only. The VPC networks associated with this hub's spokes.
   ///
   /// This field is read-only. Network Connectivity Center automatically
   /// populates it based on the set of spokes attached to the hub.
@@ -92,6 +92,10 @@ public struct Hub: Codable, Equatable, GoogleWKT._AnyPackable,
   /// attached to the hub are made accessible to other VPC spokes attached to the
   /// hub. The default value is false.
   public var exportPsc: Swift.Bool? = nil
+
+  /// Optional. Config for more granular control of Private Service Connect
+  /// transitivity.
+  public var exportPscConfig: Hub.ExportPscConfig? = nil
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -131,6 +135,7 @@ public struct Hub: Codable, Equatable, GoogleWKT._AnyPackable,
     static let policyMode = CodingKeys(stringValue: "policyMode")
     static let presetTopology = CodingKeys(stringValue: "presetTopology")
     static let exportPsc = CodingKeys(stringValue: "exportPsc")
+    static let exportPscConfig = CodingKeys(stringValue: "exportPscConfig")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -146,6 +151,7 @@ public struct Hub: Codable, Equatable, GoogleWKT._AnyPackable,
       "policyMode",
       "presetTopology",
       "exportPsc",
+      "exportPscConfig",
     ]
   }
 
@@ -187,6 +193,8 @@ public struct Hub: Codable, Equatable, GoogleWKT._AnyPackable,
       self.presetTopology = value
     }
     self.exportPsc = try container.decodeIfPresent(Swift.Bool.self, forKey: .exportPsc)
+    self.exportPscConfig = try container.decodeIfPresent(
+      Hub.ExportPscConfig.self, forKey: .exportPscConfig)
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -214,8 +222,105 @@ public struct Hub: Codable, Equatable, GoogleWKT._AnyPackable,
       try container.encode(self.presetTopology, forKey: .presetTopology)
     }
     try container.encodeIfPresent(self.exportPsc, forKey: .exportPsc)
+    try container.encodeIfPresent(self.exportPscConfig, forKey: .exportPscConfig)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
+    }
+  }
+
+  /// Configuration for more granular control of Private Service Connect
+  /// connection propagation.
+  /// This allows enabling or disabling connection propagation for specific types
+  /// of Private Service Connect endpoints.
+  public struct ExportPscConfig: Codable, Equatable, GoogleWKT._AnyPackable,
+    Sendable
+  {
+    /// Optional. Controls whether Private Service Connect endpoints for regional
+    /// ILBs and regional Google APIs should be propagated. Default value is true
+    /// if export_psc is true. Otherwise, the default value is false.
+    public var publishedServicesAndRegionalGoogleApis: Swift.Bool? = nil
+
+    /// Optional. Controls whether Private Service Connect endpoints for global
+    /// Google APIs should be propagated. The default value is false.
+    public var globalGoogleApis: Swift.Bool? = nil
+
+    @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+    /// Initialize a new instance of `ExportPscConfig`.
+    public init() {}
+
+    /// Use `config` to return a new instance of this object, with some fields updated.
+    ///
+    /// Commonly used to initialize the value, for example:
+    ///
+    /// ```
+    /// let value = ExportPscConfig().with { $0.publishedServicesAndRegionalGoogleApis = ... }
+    /// ```
+    @inlinable
+    public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+      var copy = self
+      try config(&copy)
+      return copy
+    }
+
+    private struct CodingKeys: CodingKey {
+      var stringValue: Swift.String
+      var intValue: Swift.Int? { nil }
+      init(stringValue: Swift.String) { self.stringValue = stringValue }
+      init?(intValue: Swift.Int) { nil }
+
+      static let publishedServicesAndRegionalGoogleApis = CodingKeys(
+        stringValue: "publishedServicesAndRegionalGoogleApis")
+      static let globalGoogleApis = CodingKeys(stringValue: "globalGoogleApis")
+
+      static let _knownKeys: Set<Swift.String> = [
+        "publishedServicesAndRegionalGoogleApis",
+        "globalGoogleApis",
+      ]
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.publishedServicesAndRegionalGoogleApis = try container.decodeIfPresent(
+        Swift.Bool.self, forKey: .publishedServicesAndRegionalGoogleApis)
+      self.globalGoogleApis = try container.decodeIfPresent(
+        Swift.Bool.self, forKey: .globalGoogleApis)
+      for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+        self._unknownFields.json[key.stringValue] = try container.decode(
+          GoogleWKT.WKTValue.self, forKey: key)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encodeIfPresent(
+        self.publishedServicesAndRegionalGoogleApis, forKey: .publishedServicesAndRegionalGoogleApis
+      )
+      try container.encodeIfPresent(self.globalGoogleApis, forKey: .globalGoogleApis)
+      for (key, value) in self._unknownFields.json {
+        try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// The type URL for `ExportPscConfig`: `"type.googleapis.com/google.cloud.networkconnectivity.v1.Hub.ExportPscConfig"`.
+    public static var _anyTypeUrl: Swift.String {
+      return "type.googleapis.com/google.cloud.networkconnectivity.v1.Hub.ExportPscConfig"
+    }
+
+    /// Initialize an instance of `ExportPscConfig` by unpacking from a `GoogleWKT.WKTAny`.
+    ///
+    /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+    /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.networkconnectivity.v1.Hub.ExportPscConfig"`,
+    ///   or if deserialization fails.
+    public init(fromAny any: GoogleWKT.WKTAny) throws {
+      self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+    }
+
+    /// Packs this `ExportPscConfig` into a `GoogleWKT.WKTStruct` representation.
+    ///
+    /// - Throws: An error if serialization fails.
+    public func _pack() throws -> GoogleWKT.WKTStruct {
+      return try GoogleWKT._anySerialize(message: self)
     }
   }
 

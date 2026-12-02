@@ -35,6 +35,8 @@ public enum SpokeType: Codable, Equatable, Hashable, Sendable {
   case routerAppliance
   /// Spokes associated with VPC networks.
   case vpcNetwork
+  /// Spokes that are NCC gateways.
+  case gateway
   /// Spokes that are backed by a producer VPC network.
   case producerVpcNetwork
   /// Encodes an unknown integer value.
@@ -70,6 +72,7 @@ public enum SpokeType: Codable, Equatable, Hashable, Sendable {
     case .interconnectAttachment: return 2
     case .routerAppliance: return 3
     case .vpcNetwork: return 4
+    case .gateway: return 5
     case .producerVpcNetwork: return 7
     case .unknownIntValue(let v): return v
     case .unknownStringValue: return nil
@@ -86,6 +89,7 @@ public enum SpokeType: Codable, Equatable, Hashable, Sendable {
     case .interconnectAttachment: return "INTERCONNECT_ATTACHMENT"
     case .routerAppliance: return "ROUTER_APPLIANCE"
     case .vpcNetwork: return "VPC_NETWORK"
+    case .gateway: return "GATEWAY"
     case .producerVpcNetwork: return "PRODUCER_VPC_NETWORK"
     case .unknownIntValue: return nil
     case .unknownStringValue(let v): return v
@@ -102,6 +106,7 @@ public enum SpokeType: Codable, Equatable, Hashable, Sendable {
     case "INTERCONNECT_ATTACHMENT": self = .interconnectAttachment
     case "ROUTER_APPLIANCE": self = .routerAppliance
     case "VPC_NETWORK": self = .vpcNetwork
+    case "GATEWAY": self = .gateway
     case "PRODUCER_VPC_NETWORK": self = .producerVpcNetwork
     default: self = .unknownStringValue(stringValue)
     }
@@ -117,6 +122,7 @@ public enum SpokeType: Codable, Equatable, Hashable, Sendable {
     case 2: self = .interconnectAttachment
     case 3: self = .routerAppliance
     case 4: self = .vpcNetwork
+    case 5: self = .gateway
     case 7: self = .producerVpcNetwork
     default: self = .unknownIntValue(intValue)
     }
@@ -148,6 +154,7 @@ public enum SpokeType: Codable, Equatable, Hashable, Sendable {
     case .interconnectAttachment: return try container.encode("INTERCONNECT_ATTACHMENT")
     case .routerAppliance: return try container.encode("ROUTER_APPLIANCE")
     case .vpcNetwork: return try container.encode("VPC_NETWORK")
+    case .gateway: return try container.encode("GATEWAY")
     case .producerVpcNetwork: return try container.encode("PRODUCER_VPC_NETWORK")
     case .unknownIntValue(let v): return try container.encode(v)
     case .unknownStringValue(let v): return try container.encode(v)

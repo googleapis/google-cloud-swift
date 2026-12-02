@@ -34,6 +34,9 @@ public enum PresetTopology: Codable, Equatable, Hashable, Sendable {
   /// automatically created along with hub creation. Spokes have to join one of
   /// the groups during creation.
   case star
+  /// Hybrid inspection has 4 groups ('non-prod', 'prod', 'services', and
+  /// 'untrusted') that are automatically created along with hub creation.
+  case hybridInspection
   /// Encodes an unknown integer value.
   ///
   /// The most common cause for an unknown value is for the service to send
@@ -65,6 +68,7 @@ public enum PresetTopology: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return 0
     case .mesh: return 2
     case .star: return 3
+    case .hybridInspection: return 4
     case .unknownIntValue(let v): return v
     case .unknownStringValue: return nil
     }
@@ -78,6 +82,7 @@ public enum PresetTopology: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return "PRESET_TOPOLOGY_UNSPECIFIED"
     case .mesh: return "MESH"
     case .star: return "STAR"
+    case .hybridInspection: return "HYBRID_INSPECTION"
     case .unknownIntValue: return nil
     case .unknownStringValue(let v): return v
     }
@@ -91,6 +96,7 @@ public enum PresetTopology: Codable, Equatable, Hashable, Sendable {
     case "PRESET_TOPOLOGY_UNSPECIFIED": self = .unspecified
     case "MESH": self = .mesh
     case "STAR": self = .star
+    case "HYBRID_INSPECTION": self = .hybridInspection
     default: self = .unknownStringValue(stringValue)
     }
   }
@@ -103,6 +109,7 @@ public enum PresetTopology: Codable, Equatable, Hashable, Sendable {
     case 0: self = .unspecified
     case 2: self = .mesh
     case 3: self = .star
+    case 4: self = .hybridInspection
     default: self = .unknownIntValue(intValue)
     }
   }
@@ -131,6 +138,7 @@ public enum PresetTopology: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return try container.encode("PRESET_TOPOLOGY_UNSPECIFIED")
     case .mesh: return try container.encode("MESH")
     case .star: return try container.encode("STAR")
+    case .hybridInspection: return try container.encode("HYBRID_INSPECTION")
     case .unknownIntValue(let v): return try container.encode(v)
     case .unknownStringValue(let v): return try container.encode(v)
     }

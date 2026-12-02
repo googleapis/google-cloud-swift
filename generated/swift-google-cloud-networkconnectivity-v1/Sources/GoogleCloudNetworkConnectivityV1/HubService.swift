@@ -799,6 +799,188 @@ public final class HubServiceClient: Clients.HubServiceProtocol, Sendable {
     return try await poller.wait()
   }
 
+  /// Create a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_CreateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``createGatewayAdvertisedRoute(request:)``
+  /// - ``createGatewayAdvertisedRoutePollingUntilDone(parent:gatewayAdvertisedRoute:gatewayAdvertisedRouteId:)``
+  /// - ``createGatewayAdvertisedRoutePollingUntilDone(request:)``
+  /// - ``createGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func createGatewayAdvertisedRoute(
+    request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.createGatewayAdvertisedRoute(request: request, options: options)
+  }
+
+  /// Create a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_CreateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``createGatewayAdvertisedRoute(request:)``
+  /// - ``createGatewayAdvertisedRoute(request:options:)``
+  /// - ``createGatewayAdvertisedRoutePollingUntilDone(parent:gatewayAdvertisedRoute:gatewayAdvertisedRouteId:)``
+  /// - ``createGatewayAdvertisedRoutePollingUntilDone(request:)``
+  public func createGatewayAdvertisedRoutePollingUntilDone(
+    request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GatewayAdvertisedRoute {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<GatewayAdvertisedRoute>.State in
+      return try op._extractStatus(GatewayAdvertisedRoute.self)
+    }
+    let rawOp = try await self.createGatewayAdvertisedRoute(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws -> GoogleGax._PollableOperationImpl<GatewayAdvertisedRoute>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Get a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_GetGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``getGatewayAdvertisedRoute(name:)``
+  /// - ``getGatewayAdvertisedRoute(request:)``
+  public func getGatewayAdvertisedRoute(
+    request: GetGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute {
+    try await self.inner.getGatewayAdvertisedRoute(request: request, options: options)
+  }
+
+  /// List GatewayAdvertisedRoutes
+  ///
+  /// @Snippet(path: "HubService_ListGatewayAdvertisedRoutes")
+  ///
+  /// ## See Also
+  ///
+  /// - ``listGatewayAdvertisedRoutes(request:)``
+  /// - ``listGatewayAdvertisedRoutesByItems(parent:)``
+  /// - ``listGatewayAdvertisedRoutesByItems(request:)``
+  /// - ``listGatewayAdvertisedRoutesByItems(request:options:)``
+  public func listGatewayAdvertisedRoutes(
+    request: ListGatewayAdvertisedRoutesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse {
+    try await self.inner.listGatewayAdvertisedRoutes(request: request, options: options)
+  }
+
+  /// Update a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_UpdateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateGatewayAdvertisedRoute(request:)``
+  /// - ``updateGatewayAdvertisedRoutePollingUntilDone(gatewayAdvertisedRoute:updateMask:)``
+  /// - ``updateGatewayAdvertisedRoutePollingUntilDone(request:)``
+  /// - ``updateGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func updateGatewayAdvertisedRoute(
+    request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.updateGatewayAdvertisedRoute(request: request, options: options)
+  }
+
+  /// Update a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_UpdateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateGatewayAdvertisedRoute(request:)``
+  /// - ``updateGatewayAdvertisedRoute(request:options:)``
+  /// - ``updateGatewayAdvertisedRoutePollingUntilDone(gatewayAdvertisedRoute:updateMask:)``
+  /// - ``updateGatewayAdvertisedRoutePollingUntilDone(request:)``
+  public func updateGatewayAdvertisedRoutePollingUntilDone(
+    request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GatewayAdvertisedRoute {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<GatewayAdvertisedRoute>.State in
+      return try op._extractStatus(GatewayAdvertisedRoute.self)
+    }
+    let rawOp = try await self.updateGatewayAdvertisedRoute(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws -> GoogleGax._PollableOperationImpl<GatewayAdvertisedRoute>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Delete a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_DeleteGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``deleteGatewayAdvertisedRoute(request:)``
+  /// - ``deleteGatewayAdvertisedRoutePollingUntilDone(name:)``
+  /// - ``deleteGatewayAdvertisedRoutePollingUntilDone(request:)``
+  /// - ``deleteGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func deleteGatewayAdvertisedRoute(
+    request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.deleteGatewayAdvertisedRoute(request: request, options: options)
+  }
+
+  /// Delete a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_DeleteGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``deleteGatewayAdvertisedRoute(request:)``
+  /// - ``deleteGatewayAdvertisedRoute(request:options:)``
+  /// - ``deleteGatewayAdvertisedRoutePollingUntilDone(name:)``
+  /// - ``deleteGatewayAdvertisedRoutePollingUntilDone(request:)``
+  public func deleteGatewayAdvertisedRoutePollingUntilDone(
+    request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<Swift.Void>.State in
+      return try op._extractStatusEmpty()
+    }
+    let rawOp = try await self.deleteGatewayAdvertisedRoute(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = { @Sendable () async throws -> GoogleGax._PollableOperationImpl<Swift.Void>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    try await poller.wait()
+  }
+
   /// Lists information about the supported locations for this service.
   ///
   /// @Snippet(path: "HubService_ListLocations")
@@ -1115,6 +1297,46 @@ extension Clients {
     func updateGroupPollingUntilDone(
       request: UpdateGroupRequest, options: GoogleGax.RequestOptions
     ) async throws -> Group
+
+    /// See `HubServiceClient.createGatewayAdvertisedRoute`.
+    func createGatewayAdvertisedRoute(
+      request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `HubServiceClient.createGatewayAdvertisedRoute`.
+    func createGatewayAdvertisedRoutePollingUntilDone(
+      request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GatewayAdvertisedRoute
+
+    /// See `HubServiceClient.getGatewayAdvertisedRoute`.
+    func getGatewayAdvertisedRoute(
+      request: GetGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute
+
+    /// See `HubServiceClient.listGatewayAdvertisedRoutes`.
+    func listGatewayAdvertisedRoutes(
+      request: ListGatewayAdvertisedRoutesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse
+
+    /// See `HubServiceClient.updateGatewayAdvertisedRoute`.
+    func updateGatewayAdvertisedRoute(
+      request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `HubServiceClient.updateGatewayAdvertisedRoute`.
+    func updateGatewayAdvertisedRoutePollingUntilDone(
+      request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GatewayAdvertisedRoute
+
+    /// See `HubServiceClient.deleteGatewayAdvertisedRoute`.
+    func deleteGatewayAdvertisedRoute(
+      request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `HubServiceClient.deleteGatewayAdvertisedRoute`.
+    func deleteGatewayAdvertisedRoutePollingUntilDone(
+      request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws
 
     /// See `HubServiceClient.listLocations`.
     func listLocations(
@@ -2437,6 +2659,280 @@ extension Clients.HubServiceProtocol {
       $0.updateMask = updateMask
     }
     return try await self.updateGroupPollingUntilDone(request: request)
+  }
+
+  /// Create a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_CreateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/createGatewayAdvertisedRoute(request:options:)``
+  public func createGatewayAdvertisedRoute(request: CreateGatewayAdvertisedRouteRequest)
+    async throws -> GoogleLongRunning.Operation
+  {
+    try await self.createGatewayAdvertisedRoute(request: request, options: .init())
+  }
+
+  public func createGatewayAdvertisedRoute(
+    request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Create a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_CreateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/createGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func createGatewayAdvertisedRoutePollingUntilDone(
+    request: CreateGatewayAdvertisedRouteRequest
+  ) async throws -> GatewayAdvertisedRoute {
+    return try await self.createGatewayAdvertisedRoutePollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func createGatewayAdvertisedRoutePollingUntilDone(
+    request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GatewayAdvertisedRoute {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Create a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_CreateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/createGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func createGatewayAdvertisedRoutePollingUntilDone(
+    parent: Swift.String,
+    gatewayAdvertisedRoute: GatewayAdvertisedRoute?,
+    gatewayAdvertisedRouteId: Swift.String,
+  ) async throws -> GatewayAdvertisedRoute {
+    let request = CreateGatewayAdvertisedRouteRequest().with {
+      $0.parent = parent
+      $0.gatewayAdvertisedRoute = gatewayAdvertisedRoute
+      $0.gatewayAdvertisedRouteId = gatewayAdvertisedRouteId
+    }
+    return try await self.createGatewayAdvertisedRoutePollingUntilDone(request: request)
+  }
+
+  /// Get a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_GetGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/getGatewayAdvertisedRoute(request:options:)``
+  public func getGatewayAdvertisedRoute(request: GetGatewayAdvertisedRouteRequest) async throws
+    -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute
+  {
+    try await self.getGatewayAdvertisedRoute(request: request, options: .init())
+  }
+
+  public func getGatewayAdvertisedRoute(
+    request: GetGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Get a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_GetGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/getGatewayAdvertisedRoute(request:options:)``
+  public func getGatewayAdvertisedRoute(
+    name: Swift.String,
+  ) async throws -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute {
+    let request = GetGatewayAdvertisedRouteRequest().with {
+      $0.name = name
+    }
+    return try await self.getGatewayAdvertisedRoute(request: request)
+  }
+
+  /// List GatewayAdvertisedRoutes
+  ///
+  /// @Snippet(path: "HubService_ListGatewayAdvertisedRoutes")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/listGatewayAdvertisedRoutes(request:options:)``
+  public func listGatewayAdvertisedRoutes(request: ListGatewayAdvertisedRoutesRequest) async throws
+    -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse
+  {
+    try await self.listGatewayAdvertisedRoutes(request: request, options: .init())
+  }
+
+  public func listGatewayAdvertisedRoutes(
+    request: ListGatewayAdvertisedRoutesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// List GatewayAdvertisedRoutes
+  ///
+  /// @Snippet(path: "HubService_ListGatewayAdvertisedRoutes")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/listGatewayAdvertisedRoutes(request:options:)``
+  public func listGatewayAdvertisedRoutesByItems(
+    request: ListGatewayAdvertisedRoutesRequest
+  ) -> some AsyncSequence<GatewayAdvertisedRoute, any Swift.Error> & Sendable {
+    self.listGatewayAdvertisedRoutesByItems(request: request, options: .init())
+  }
+
+  /// List GatewayAdvertisedRoutes
+  ///
+  /// @Snippet(path: "HubService_ListGatewayAdvertisedRoutes")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/listGatewayAdvertisedRoutes(request:options:)``
+  public func listGatewayAdvertisedRoutesByItems(
+    request: ListGatewayAdvertisedRoutesRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<GatewayAdvertisedRoute, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.listGatewayAdvertisedRoutes(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// List GatewayAdvertisedRoutes
+  ///
+  /// @Snippet(path: "HubService_ListGatewayAdvertisedRoutes")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/listGatewayAdvertisedRoutes(request:options:)``
+  public func listGatewayAdvertisedRoutesByItems(
+    parent: Swift.String,
+  ) -> some AsyncSequence<GatewayAdvertisedRoute, any Swift.Error> & Sendable {
+    let request = ListGatewayAdvertisedRoutesRequest().with {
+      $0.parent = parent
+    }
+    return self.listGatewayAdvertisedRoutesByItems(request: request)
+  }
+
+  /// Update a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_UpdateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/updateGatewayAdvertisedRoute(request:options:)``
+  public func updateGatewayAdvertisedRoute(request: UpdateGatewayAdvertisedRouteRequest)
+    async throws -> GoogleLongRunning.Operation
+  {
+    try await self.updateGatewayAdvertisedRoute(request: request, options: .init())
+  }
+
+  public func updateGatewayAdvertisedRoute(
+    request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Update a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_UpdateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/updateGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func updateGatewayAdvertisedRoutePollingUntilDone(
+    request: UpdateGatewayAdvertisedRouteRequest
+  ) async throws -> GatewayAdvertisedRoute {
+    return try await self.updateGatewayAdvertisedRoutePollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func updateGatewayAdvertisedRoutePollingUntilDone(
+    request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GatewayAdvertisedRoute {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Update a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_UpdateGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/updateGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func updateGatewayAdvertisedRoutePollingUntilDone(
+    gatewayAdvertisedRoute: GatewayAdvertisedRoute?,
+    updateMask: GoogleWKT.WKTFieldMask?,
+  ) async throws -> GatewayAdvertisedRoute {
+    let request = UpdateGatewayAdvertisedRouteRequest().with {
+      $0.gatewayAdvertisedRoute = gatewayAdvertisedRoute
+      $0.updateMask = updateMask
+    }
+    return try await self.updateGatewayAdvertisedRoutePollingUntilDone(request: request)
+  }
+
+  /// Delete a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_DeleteGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/deleteGatewayAdvertisedRoute(request:options:)``
+  public func deleteGatewayAdvertisedRoute(request: DeleteGatewayAdvertisedRouteRequest)
+    async throws -> GoogleLongRunning.Operation
+  {
+    try await self.deleteGatewayAdvertisedRoute(request: request, options: .init())
+  }
+
+  public func deleteGatewayAdvertisedRoute(
+    request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Delete a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_DeleteGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/deleteGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func deleteGatewayAdvertisedRoutePollingUntilDone(
+    request: DeleteGatewayAdvertisedRouteRequest
+  ) async throws {
+    try await self.deleteGatewayAdvertisedRoutePollingUntilDone(request: request, options: .init())
+  }
+
+  public func deleteGatewayAdvertisedRoutePollingUntilDone(
+    request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Delete a GatewayAdvertisedRoute
+  ///
+  /// @Snippet(path: "HubService_DeleteGatewayAdvertisedRoute")
+  ///
+  /// ## See Also
+  ///
+  /// - ``HubServiceClient/deleteGatewayAdvertisedRoutePollingUntilDone(request:options:)``
+  public func deleteGatewayAdvertisedRoutePollingUntilDone(
+    name: Swift.String,
+  ) async throws {
+    let request = DeleteGatewayAdvertisedRouteRequest().with {
+      $0.name = name
+    }
+    try await self.deleteGatewayAdvertisedRoutePollingUntilDone(request: request)
   }
 
   /// Lists information about the supported locations for this service.
