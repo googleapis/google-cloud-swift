@@ -65,6 +65,9 @@ default:
       - name: GoogleAppsScriptTypeGmail
         url: https://github.com/googleapis/swift-google-apps-script-type-gmail
         api_package: google.apps.script.type.gmail
+      - name: GoogleAppsScriptTypeMeet
+        url: https://github.com/googleapis/swift-google-apps-script-type-meet
+        api_package: google.apps.script.type.meet
       - name: GoogleAppsScriptTypeSheets
         url: https://github.com/googleapis/swift-google-apps-script-type-sheets
         api_package: google.apps.script.type.sheets
@@ -223,6 +226,9 @@ libraries:
     copyright_year: "2026"
   - name: google-apps-script-type-gmail
     version: 0.7.0
+    copyright_year: "2026"
+  - name: google-apps-script-type-meet
+    version: 0.3.0
     copyright_year: "2026"
   - name: google-apps-script-type-sheets
     version: 0.7.0
