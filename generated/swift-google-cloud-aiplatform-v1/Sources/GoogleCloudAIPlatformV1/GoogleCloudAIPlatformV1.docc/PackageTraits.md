@@ -16,6 +16,7 @@ To enable additional traits alongside the defaults, specify them in `Package.swi
 
 | Trait | Default | Enabled Client |
 |---|:---:|---|
+| `AgentAnomalyDetectionService` | No | ``AgentAnomalyDetectionServiceClient`` |
 | `DataFoundryService` | No | ``DataFoundryServiceClient`` |
 | `DatasetService` | No | ``DatasetServiceClient`` |
 | `DeploymentResourcePoolService` | No | ``DeploymentResourcePoolServiceClient`` |

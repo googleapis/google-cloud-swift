@@ -15,36 +15,10 @@
 // limitations under the License.
 
 import Foundation
+@_spi(GoogleCloudInternal) public import GoogleWKT
 @_spi(GoogleCloudInternal) public import GoogleGax
 
-/// A service for managing Google Workspace add-ons deployments.
-///
-/// A Google Workspace add-on is a third-party embedded component that can be
-/// installed in Google Workspace Applications like Gmail, Calendar, Drive, and
-/// the Google Docs, Sheets, and Slides editors. Google Workspace add-ons can
-/// display UI cards, receive contextual information from the host application,
-/// and perform actions in the host application (See:
-/// https://developers.google.com/gsuite/add-ons/overview for more information).
-///
-/// A Google Workspace add-on deployment resource specifies metadata about the
-/// add-on, including a specification of the entry points in the host application
-/// that trigger add-on executions (see:
-/// https://developers.google.com/gsuite/add-ons/concepts/gsuite-manifests).
-/// Add-on deployments defined via the Google Workspace add-ons API define their
-/// entrypoints using HTTPS URLs (See:
-/// https://developers.google.com/gsuite/add-ons/guides/alternate-runtimes),
-///
-/// A Google Workspace add-on deployment can be installed in developer mode,
-/// which allows an add-on developer to test the experience an end-user would see
-/// when installing and running the add-on in their G Suite applications.  When
-/// running in developer mode, more detailed error messages are exposed in the
-/// add-on UI to aid in debugging.
-///
-/// A Google Workspace add-on deployment can be published to Google Workspace
-/// Marketplace, which allows other Google Workspace users to discover and
-/// install the add-on.  See:
-/// https://developers.google.com/gsuite/add-ons/how-tos/publish-add-on-overview
-/// for details.
+/// A service for managing Google Workspace add-ons.
 ///
 /// @Snippet(path: "GSuiteAddOnsQuickstart")
 ///
@@ -195,6 +169,46 @@ public final class GSuiteAddOnsClient: Clients.GSuiteAddOnsProtocol, Sendable {
   ) async throws -> GoogleCloudGSuiteAddOnsV1.InstallStatus {
     try await self.inner.getInstallStatus(request: request, options: options)
   }
+
+  /// Gets the Chat app configuration of a project. Only Chat apps built as
+  /// Google Workspace add-ons are supported. Each Google Cloud project has
+  /// exactly one Chat app configuration.
+  ///
+  /// Requires authenticating and authorizing with user credentials and the
+  /// `gsuiteaddons.chatAppConfigs.get` and `chat.bots.get` IAM permissions on
+  /// the project.
+  ///
+  /// @Snippet(path: "GSuiteAddOns_GetChatAppConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``getChatAppConfig(name:)``
+  /// - ``getChatAppConfig(request:)``
+  public func getChatAppConfig(
+    request: GetChatAppConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+    try await self.inner.getChatAppConfig(request: request, options: options)
+  }
+
+  /// Updates the Chat app configuration of a project. Only Chat apps built as
+  /// Google Workspace add-ons are supported. Each Google Cloud project has
+  /// exactly one Chat app configuration.
+  ///
+  /// Requires authenticating and authorizing with user credentials and the
+  /// `gsuiteaddons.chatAppConfigs.update`, `chat.bots.update` and
+  /// `chat.bots.get` IAM permissions on the project.
+  ///
+  /// @Snippet(path: "GSuiteAddOns_UpdateChatAppConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateChatAppConfig(chatAppConfig:updateMask:)``
+  /// - ``updateChatAppConfig(request:)``
+  public func updateChatAppConfig(
+    request: UpdateChatAppConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+    try await self.inner.updateChatAppConfig(request: request, options: options)
+  }
 }
 
 extension Clients {
@@ -248,6 +262,16 @@ extension Clients {
     func getInstallStatus(
       request: GetInstallStatusRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudGSuiteAddOnsV1.InstallStatus
+
+    /// See `GSuiteAddOnsClient.getChatAppConfig`.
+    func getChatAppConfig(
+      request: GetChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
+
+    /// See `GSuiteAddOnsClient.updateChatAppConfig`.
+    func updateChatAppConfig(
+      request: UpdateChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
   }
 }
 
@@ -606,5 +630,101 @@ extension Clients.GSuiteAddOnsProtocol {
       $0.name = name
     }
     return try await self.getInstallStatus(request: request)
+  }
+
+  /// Gets the Chat app configuration of a project. Only Chat apps built as
+  /// Google Workspace add-ons are supported. Each Google Cloud project has
+  /// exactly one Chat app configuration.
+  ///
+  /// Requires authenticating and authorizing with user credentials and the
+  /// `gsuiteaddons.chatAppConfigs.get` and `chat.bots.get` IAM permissions on
+  /// the project.
+  ///
+  /// @Snippet(path: "GSuiteAddOns_GetChatAppConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``GSuiteAddOnsClient/getChatAppConfig(request:options:)``
+  public func getChatAppConfig(request: GetChatAppConfigRequest) async throws
+    -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
+  {
+    try await self.getChatAppConfig(request: request, options: .init())
+  }
+
+  public func getChatAppConfig(
+    request: GetChatAppConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Gets the Chat app configuration of a project. Only Chat apps built as
+  /// Google Workspace add-ons are supported. Each Google Cloud project has
+  /// exactly one Chat app configuration.
+  ///
+  /// Requires authenticating and authorizing with user credentials and the
+  /// `gsuiteaddons.chatAppConfigs.get` and `chat.bots.get` IAM permissions on
+  /// the project.
+  ///
+  /// @Snippet(path: "GSuiteAddOns_GetChatAppConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``GSuiteAddOnsClient/getChatAppConfig(request:options:)``
+  public func getChatAppConfig(
+    name: Swift.String,
+  ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+    let request = GetChatAppConfigRequest().with {
+      $0.name = name
+    }
+    return try await self.getChatAppConfig(request: request)
+  }
+
+  /// Updates the Chat app configuration of a project. Only Chat apps built as
+  /// Google Workspace add-ons are supported. Each Google Cloud project has
+  /// exactly one Chat app configuration.
+  ///
+  /// Requires authenticating and authorizing with user credentials and the
+  /// `gsuiteaddons.chatAppConfigs.update`, `chat.bots.update` and
+  /// `chat.bots.get` IAM permissions on the project.
+  ///
+  /// @Snippet(path: "GSuiteAddOns_UpdateChatAppConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``GSuiteAddOnsClient/updateChatAppConfig(request:options:)``
+  public func updateChatAppConfig(request: UpdateChatAppConfigRequest) async throws
+    -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
+  {
+    try await self.updateChatAppConfig(request: request, options: .init())
+  }
+
+  public func updateChatAppConfig(
+    request: UpdateChatAppConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Updates the Chat app configuration of a project. Only Chat apps built as
+  /// Google Workspace add-ons are supported. Each Google Cloud project has
+  /// exactly one Chat app configuration.
+  ///
+  /// Requires authenticating and authorizing with user credentials and the
+  /// `gsuiteaddons.chatAppConfigs.update`, `chat.bots.update` and
+  /// `chat.bots.get` IAM permissions on the project.
+  ///
+  /// @Snippet(path: "GSuiteAddOns_UpdateChatAppConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``GSuiteAddOnsClient/updateChatAppConfig(request:options:)``
+  public func updateChatAppConfig(
+    chatAppConfig: ChatAppConfig?,
+    updateMask: GoogleWKT.WKTFieldMask?,
+  ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+    let request = UpdateChatAppConfigRequest().with {
+      $0.chatAppConfig = chatAppConfig
+      $0.updateMask = updateMask
+    }
+    return try await self.updateChatAppConfig(request: request)
   }
 }

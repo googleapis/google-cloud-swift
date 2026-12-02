@@ -20,6 +20,7 @@ import Foundation
 import GoogleCloudSecretManagerV1
 import GoogleCloudLocation
 import GoogleIAMV1
+import GoogleLongRunning
 import GoogleWKT
 
 func sample(client: SecretManagerServiceClient, projectId: String) async throws {

@@ -36,6 +36,9 @@ public enum RouteType: Codable, Equatable, Hashable, Sendable {
   /// derived from Border Gateway Protocol (BGP) advertisements received from an
   /// NCC hybrid spoke.
   case dynamicRoute
+  /// The route leads to a destination within the Private Service Connect
+  /// Global Google API range of the VPC network.
+  case pscGlobalGapi
   /// Encodes an unknown integer value.
   ///
   /// The most common cause for an unknown value is for the service to send
@@ -68,6 +71,7 @@ public enum RouteType: Codable, Equatable, Hashable, Sendable {
     case .vpcPrimarySubnet: return 1
     case .vpcSecondarySubnet: return 2
     case .dynamicRoute: return 3
+    case .pscGlobalGapi: return 4
     case .unknownIntValue(let v): return v
     case .unknownStringValue: return nil
     }
@@ -82,6 +86,7 @@ public enum RouteType: Codable, Equatable, Hashable, Sendable {
     case .vpcPrimarySubnet: return "VPC_PRIMARY_SUBNET"
     case .vpcSecondarySubnet: return "VPC_SECONDARY_SUBNET"
     case .dynamicRoute: return "DYNAMIC_ROUTE"
+    case .pscGlobalGapi: return "PSC_GLOBAL_GAPI"
     case .unknownIntValue: return nil
     case .unknownStringValue(let v): return v
     }
@@ -96,6 +101,7 @@ public enum RouteType: Codable, Equatable, Hashable, Sendable {
     case "VPC_PRIMARY_SUBNET": self = .vpcPrimarySubnet
     case "VPC_SECONDARY_SUBNET": self = .vpcSecondarySubnet
     case "DYNAMIC_ROUTE": self = .dynamicRoute
+    case "PSC_GLOBAL_GAPI": self = .pscGlobalGapi
     default: self = .unknownStringValue(stringValue)
     }
   }
@@ -109,6 +115,7 @@ public enum RouteType: Codable, Equatable, Hashable, Sendable {
     case 1: self = .vpcPrimarySubnet
     case 2: self = .vpcSecondarySubnet
     case 3: self = .dynamicRoute
+    case 4: self = .pscGlobalGapi
     default: self = .unknownIntValue(intValue)
     }
   }
@@ -138,6 +145,7 @@ public enum RouteType: Codable, Equatable, Hashable, Sendable {
     case .vpcPrimarySubnet: return try container.encode("VPC_PRIMARY_SUBNET")
     case .vpcSecondarySubnet: return try container.encode("VPC_SECONDARY_SUBNET")
     case .dynamicRoute: return try container.encode("DYNAMIC_ROUTE")
+    case .pscGlobalGapi: return try container.encode("PSC_GLOBAL_GAPI")
     case .unknownIntValue(let v): return try container.encode(v)
     case .unknownStringValue(let v): return try container.encode(v)
     }

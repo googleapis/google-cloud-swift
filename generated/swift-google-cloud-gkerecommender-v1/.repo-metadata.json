@@ -1,5 +1,5 @@
 {
-    "api_description": "GKE Recommender API",
+    "api_description": "GKE Recommender API.",
     "api_id": "gkerecommender.googleapis.com",
     "api_shortname": "gkerecommender",
     "client_documentation": "https://swiftpackageindex.com/googleapis/swift-google-cloud-gkerecommender-v1/0.7.0/documentation",

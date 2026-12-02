@@ -67,6 +67,13 @@ public struct ApiOperation: Codable, Equatable, GoogleWKT._AnyPackable,
   /// operation.
   public var sourceMetadata: [SourceMetadata] = []
 
+  /// Optional. The deployments linked directly to this API operation. For
+  /// operations parsed from a spec, `UpdateApiOperation` returns
+  /// `FAILED_PRECONDITION`; link the parent spec to the deployment via
+  /// `Spec.deployments` instead. Format is
+  /// `projects/{project}/locations/{location}/deployments/{deployment}`
+  public var deployments: [Swift.String] = []
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `ApiOperation`.
@@ -99,6 +106,7 @@ public struct ApiOperation: Codable, Equatable, GoogleWKT._AnyPackable,
     static let updateTime = CodingKeys(stringValue: "updateTime")
     static let attributes = CodingKeys(stringValue: "attributes")
     static let sourceMetadata = CodingKeys(stringValue: "sourceMetadata")
+    static let deployments = CodingKeys(stringValue: "deployments")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -108,6 +116,7 @@ public struct ApiOperation: Codable, Equatable, GoogleWKT._AnyPackable,
       "updateTime",
       "attributes",
       "sourceMetadata",
+      "deployments",
     ]
   }
 
@@ -132,6 +141,9 @@ public struct ApiOperation: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent([SourceMetadata].self, forKey: .sourceMetadata) {
       self.sourceMetadata = value
     }
+    if let value = try container.decodeIfPresent([Swift.String].self, forKey: .deployments) {
+      self.deployments = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -147,6 +159,7 @@ public struct ApiOperation: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.updateTime, forKey: .updateTime)
     try container.encode(self.attributes, forKey: .attributes)
     try container.encode(self.sourceMetadata, forKey: .sourceMetadata)
+    try container.encode(self.deployments, forKey: .deployments)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

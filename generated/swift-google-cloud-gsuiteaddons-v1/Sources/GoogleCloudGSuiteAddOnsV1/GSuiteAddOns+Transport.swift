@@ -470,5 +470,100 @@ extension Clients {
         GoogleCloudGSuiteAddOnsV1.InstallStatus.self, timeout: options.attemptTimeout
       ).get()
     }
+
+    @concurrent
+    public func getChatAppConfig(
+      request: GetChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+      let (path, query, configure) = try {
+        () throws -> (Swift.String, [URLQueryItem], (inout GoogleGax._HTTPClientRequest) -> Void) in
+        if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+          guard
+            let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+              request.name as Swift.String?,
+              matching: [.literal("projects/"), .singleWildcard, .literal("/chatAppConfig")],
+              fieldName: "name")
+          else {
+            return nil
+          }
+          let path = "/v1/\(pathVariable0)"
+          var query = [
+            URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+          ]
+          let encoder = GoogleGax._QueryParameterEncoder()
+          query.append(contentsOf: try encoder.encode(request.view, prefix: "view"))
+          return (path, query)
+        }() {
+          return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+        }
+        var paths: [GoogleGax.PathMismatch] = []
+        do {
+          var builder = GoogleGax._PathMismatchBuilder()
+          builder.maybeAdd(
+            request.name as Swift.String?,
+            matching: [.literal("projects/"), .singleWildcard, .literal("/chatAppConfig")],
+            fieldName: "name",
+            expecting: "projects/*/chatAppConfig"
+          )
+          paths.append(builder.build())
+        }
+        throw GoogleGax.RequestError.binding(GoogleGax.BindingError(paths: paths))
+      }()
+      var req = try await self.inner.newRequest(
+        percentEncodedPath: path, query: query, options: options)
+      configure(&req)
+      return try await req.rpc(
+        GoogleCloudGSuiteAddOnsV1.ChatAppConfig.self, timeout: options.attemptTimeout
+      ).get()
+    }
+
+    @concurrent
+    public func updateChatAppConfig(
+      request: UpdateChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig {
+      let (path, query, configure) = try {
+        () throws -> (Swift.String, [URLQueryItem], (inout GoogleGax._HTTPClientRequest) -> Void) in
+        if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+          guard
+            let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+              request.chatAppConfig.map({ $0.name }),
+              matching: [.literal("projects/"), .singleWildcard, .literal("/chatAppConfig")],
+              fieldName: "chat_app_config.name")
+          else {
+            return nil
+          }
+          let path = "/v1/\(pathVariable0)"
+          var query = [
+            URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+          ]
+          let encoder = GoogleGax._QueryParameterEncoder()
+          query.append(contentsOf: try encoder.encode(request.updateMask, prefix: "updateMask"))
+          return (path, query)
+        }() {
+          return (candidate.0, candidate.1, { $0.setMethod(.PATCH) })
+        }
+        var paths: [GoogleGax.PathMismatch] = []
+        do {
+          var builder = GoogleGax._PathMismatchBuilder()
+          builder.maybeAdd(
+            request.chatAppConfig.map({ $0.name }),
+            matching: [.literal("projects/"), .singleWildcard, .literal("/chatAppConfig")],
+            fieldName: "chat_app_config.name",
+            expecting: "projects/*/chatAppConfig"
+          )
+          paths.append(builder.build())
+        }
+        throw GoogleGax.RequestError.binding(GoogleGax.BindingError(paths: paths))
+      }()
+      var req = try await self.inner.newRequest(
+        percentEncodedPath: path, query: query, options: options)
+      configure(&req)
+      if let body = request.chatAppConfig {
+        try req.setBody(json: body)
+      }
+      return try await req.rpc(
+        GoogleCloudGSuiteAddOnsV1.ChatAppConfig.self, timeout: options.attemptTimeout
+      ).get()
+    }
   }
 }

@@ -72,6 +72,11 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
   /// [RFC1035](https://www.ietf.org/rfc/rfc1035.txt).
   public var tags: [Swift.String] = []
 
+  /// Optional. The instance flexibility policy for the job. This configuration
+  /// overrides the `instances` configuration. Only allowed in job level. Not
+  /// allowed in task group level.
+  public var instanceFlexibilityPolicy: AllocationPolicy.InstanceFlexibilityPolicy? = nil
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `AllocationPolicy`.
@@ -104,6 +109,7 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
     static let network = CodingKeys(stringValue: "network")
     static let placement = CodingKeys(stringValue: "placement")
     static let tags = CodingKeys(stringValue: "tags")
+    static let instanceFlexibilityPolicy = CodingKeys(stringValue: "instanceFlexibilityPolicy")
 
     static let _knownKeys: Set<Swift.String> = [
       "location",
@@ -113,6 +119,7 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
       "network",
       "placement",
       "tags",
+      "instanceFlexibilityPolicy",
     ]
   }
 
@@ -138,6 +145,8 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent([Swift.String].self, forKey: .tags) {
       self.tags = value
     }
+    self.instanceFlexibilityPolicy = try container.decodeIfPresent(
+      AllocationPolicy.InstanceFlexibilityPolicy.self, forKey: .instanceFlexibilityPolicy)
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -153,6 +162,8 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.network, forKey: .network)
     try container.encodeIfPresent(self.placement, forKey: .placement)
     try container.encode(self.tags, forKey: .tags)
+    try container.encodeIfPresent(
+      self.instanceFlexibilityPolicy, forKey: .instanceFlexibilityPolicy)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }
@@ -1443,6 +1454,193 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
     }
 
     /// Packs this `PlacementPolicy` into a `GoogleWKT.WKTStruct` representation.
+    ///
+    /// - Throws: An error if serialization fails.
+    public func _pack() throws -> GoogleWKT.WKTStruct {
+      return try GoogleWKT._anySerialize(message: self)
+    }
+  }
+
+  /// Allows creating VMs from multiple types of machines. Instance flexibility
+  /// configuration overrides instances configuration.
+  public struct InstanceFlexibilityPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
+    Sendable
+  {
+    /// Required. Named instance selections configuring properties that the group
+    /// will use when creating new VMs. The map key is a user-specified name for
+    /// the instance selection. The key must be 1-63 characters long, and comply
+    /// with [RFC1035](https://www.ietf.org/rfc/rfc1035.txt). Specifically, the
+    /// key must consist of lowercase letters, numbers, and hyphens. The first
+    /// character must be a lowercase letter, and the last character must be a
+    /// lowercase letter or number.
+    /// The maximum number of instance selections is 50. Exceeding this limit
+    /// results in a validation error with code `INVALID_ARGUMENT`.
+    public var instanceSelections: [Swift.String: AllocationPolicy.InstanceSelection] = [:]
+
+    @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+    /// Initialize a new instance of `InstanceFlexibilityPolicy`.
+    public init() {}
+
+    /// Use `config` to return a new instance of this object, with some fields updated.
+    ///
+    /// Commonly used to initialize the value, for example:
+    ///
+    /// ```
+    /// let value = InstanceFlexibilityPolicy().with { $0.instanceSelections = ... }
+    /// ```
+    @inlinable
+    public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+      var copy = self
+      try config(&copy)
+      return copy
+    }
+
+    private struct CodingKeys: CodingKey {
+      var stringValue: Swift.String
+      var intValue: Swift.Int? { nil }
+      init(stringValue: Swift.String) { self.stringValue = stringValue }
+      init?(intValue: Swift.Int) { nil }
+
+      static let instanceSelections = CodingKeys(stringValue: "instanceSelections")
+
+      static let _knownKeys: Set<Swift.String> = [
+        "instanceSelections"
+      ]
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let value = try container.decodeIfPresent(
+        [Swift.String: AllocationPolicy.InstanceSelection].self, forKey: .instanceSelections)
+      {
+        self.instanceSelections = value
+      }
+      for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+        self._unknownFields.json[key.stringValue] = try container.decode(
+          GoogleWKT.WKTValue.self, forKey: key)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(self.instanceSelections, forKey: .instanceSelections)
+      for (key, value) in self._unknownFields.json {
+        try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// The type URL for `InstanceFlexibilityPolicy`: `"type.googleapis.com/google.cloud.batch.v1.AllocationPolicy.InstanceFlexibilityPolicy"`.
+    public static var _anyTypeUrl: Swift.String {
+      return "type.googleapis.com/google.cloud.batch.v1.AllocationPolicy.InstanceFlexibilityPolicy"
+    }
+
+    /// Initialize an instance of `InstanceFlexibilityPolicy` by unpacking from a `GoogleWKT.WKTAny`.
+    ///
+    /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+    /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.batch.v1.AllocationPolicy.InstanceFlexibilityPolicy"`,
+    ///   or if deserialization fails.
+    public init(fromAny any: GoogleWKT.WKTAny) throws {
+      self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+    }
+
+    /// Packs this `InstanceFlexibilityPolicy` into a `GoogleWKT.WKTStruct` representation.
+    ///
+    /// - Throws: An error if serialization fails.
+    public func _pack() throws -> GoogleWKT.WKTStruct {
+      return try GoogleWKT._anySerialize(message: self)
+    }
+  }
+
+  /// Defines an instance selection for a given instance flexibility policy.
+  public struct InstanceSelection: Codable, Equatable, GoogleWKT._AnyPackable,
+    Sendable
+  {
+    /// Required. The Compute Engine machine type IDs.
+    /// Only the machine type ID is supported, such as `n1-standard-16`.
+    /// Full or partial URLs are not accepted.
+    /// The total maximum number of machine types across all instance selections
+    /// is 200. Exceeding this limit results in a validation error with code
+    /// `INVALID_ARGUMENT`.
+    public var machineTypes: [Swift.String] = []
+
+    /// Optional. Indicates the preference of this instance selection. Lower
+    /// number means higher preference. First try is to create a VM based on the
+    /// machine-type with lowest rank and fallback to next rank based on
+    /// availability. Machine types and instance selections with the same rank
+    /// have the same preference.
+    public var rank: Swift.Int32? = nil
+
+    @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+    /// Initialize a new instance of `InstanceSelection`.
+    public init() {}
+
+    /// Use `config` to return a new instance of this object, with some fields updated.
+    ///
+    /// Commonly used to initialize the value, for example:
+    ///
+    /// ```
+    /// let value = InstanceSelection().with { $0.machineTypes = ... }
+    /// ```
+    @inlinable
+    public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+      var copy = self
+      try config(&copy)
+      return copy
+    }
+
+    private struct CodingKeys: CodingKey {
+      var stringValue: Swift.String
+      var intValue: Swift.Int? { nil }
+      init(stringValue: Swift.String) { self.stringValue = stringValue }
+      init?(intValue: Swift.Int) { nil }
+
+      static let machineTypes = CodingKeys(stringValue: "machineTypes")
+      static let rank = CodingKeys(stringValue: "rank")
+
+      static let _knownKeys: Set<Swift.String> = [
+        "machineTypes",
+        "rank",
+      ]
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let value = try container.decodeIfPresent([Swift.String].self, forKey: .machineTypes) {
+        self.machineTypes = value
+      }
+      self.rank = try container.decodeIfPresent(Swift.Int32.self, forKey: .rank)
+      for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+        self._unknownFields.json[key.stringValue] = try container.decode(
+          GoogleWKT.WKTValue.self, forKey: key)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(self.machineTypes, forKey: .machineTypes)
+      try container.encodeIfPresent(self.rank, forKey: .rank)
+      for (key, value) in self._unknownFields.json {
+        try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// The type URL for `InstanceSelection`: `"type.googleapis.com/google.cloud.batch.v1.AllocationPolicy.InstanceSelection"`.
+    public static var _anyTypeUrl: Swift.String {
+      return "type.googleapis.com/google.cloud.batch.v1.AllocationPolicy.InstanceSelection"
+    }
+
+    /// Initialize an instance of `InstanceSelection` by unpacking from a `GoogleWKT.WKTAny`.
+    ///
+    /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+    /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.batch.v1.AllocationPolicy.InstanceSelection"`,
+    ///   or if deserialization fails.
+    public init(fromAny any: GoogleWKT.WKTAny) throws {
+      self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+    }
+
+    /// Packs this `InstanceSelection` into a `GoogleWKT.WKTStruct` representation.
     ///
     /// - Throws: An error if serialization fails.
     public func _pack() throws -> GoogleWKT.WKTStruct {

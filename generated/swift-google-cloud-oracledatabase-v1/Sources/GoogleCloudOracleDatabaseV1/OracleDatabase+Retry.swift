@@ -829,6 +829,21 @@ extension Clients {
         })
     }
 
+    public func updateOdbDnsZone(
+      request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: false,
+        action: {
+          (r: UpdateOdbDnsZoneRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.updateOdbDnsZone(request: r, options: o)
+        })
+    }
+
     public func deleteOdbDnsZone(
       request: DeleteOdbDnsZoneRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation {

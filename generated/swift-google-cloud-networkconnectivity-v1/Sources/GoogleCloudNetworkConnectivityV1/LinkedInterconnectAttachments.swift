@@ -35,10 +35,37 @@ public struct LinkedInterconnectAttachments: Codable, Equatable, GoogleWKT._AnyP
   /// Output only. The VPC network where these VLAN attachments are located.
   public var vpcNetwork: Swift.String = Swift.String()
 
-  /// Optional. IP ranges allowed to be included during import from hub (does not
-  /// control transit connectivity). The only allowed value for now is
-  /// "ALL_IPV4_RANGES".
+  /// Optional. Hub routes fully encompassed by include import ranges are
+  /// included during import from hub.
   public var includeImportRanges: [Swift.String] = []
+
+  /// Output only. The proposed include import IP ranges waiting for hub
+  /// administrator's approval.
+  public var proposedIncludeImportRanges: [Swift.String] = []
+
+  /// Optional. Hub routes overlapped/encompassed by exclude import ranges are
+  /// excluded during import from hub.
+  public var excludeImportRanges: [Swift.String] = []
+
+  /// Output only. The proposed exclude import IP ranges waiting for hub
+  /// administrator's approval.
+  public var proposedExcludeImportRanges: [Swift.String] = []
+
+  /// Optional. Dynamic routes fully encompassed by include export ranges are
+  /// included during export to hub.
+  public var includeExportRanges: [Swift.String] = []
+
+  /// Output only. The proposed include export IP ranges waiting for hub
+  /// administrator's approval.
+  public var proposedIncludeExportRanges: [Swift.String] = []
+
+  /// Optional. Dynamic routes overlapped/encompassed by exclude export ranges
+  /// are excluded during export to hub.
+  public var excludeExportRanges: [Swift.String] = []
+
+  /// Output only. The proposed exclude export IP ranges waiting for hub
+  /// administrator's approval.
+  public var proposedExcludeExportRanges: [Swift.String] = []
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -69,12 +96,26 @@ public struct LinkedInterconnectAttachments: Codable, Equatable, GoogleWKT._AnyP
     static let siteToSiteDataTransfer = CodingKeys(stringValue: "siteToSiteDataTransfer")
     static let vpcNetwork = CodingKeys(stringValue: "vpcNetwork")
     static let includeImportRanges = CodingKeys(stringValue: "includeImportRanges")
+    static let proposedIncludeImportRanges = CodingKeys(stringValue: "proposedIncludeImportRanges")
+    static let excludeImportRanges = CodingKeys(stringValue: "excludeImportRanges")
+    static let proposedExcludeImportRanges = CodingKeys(stringValue: "proposedExcludeImportRanges")
+    static let includeExportRanges = CodingKeys(stringValue: "includeExportRanges")
+    static let proposedIncludeExportRanges = CodingKeys(stringValue: "proposedIncludeExportRanges")
+    static let excludeExportRanges = CodingKeys(stringValue: "excludeExportRanges")
+    static let proposedExcludeExportRanges = CodingKeys(stringValue: "proposedExcludeExportRanges")
 
     static let _knownKeys: Set<Swift.String> = [
       "uris",
       "siteToSiteDataTransfer",
       "vpcNetwork",
       "includeImportRanges",
+      "proposedIncludeImportRanges",
+      "excludeImportRanges",
+      "proposedExcludeImportRanges",
+      "includeExportRanges",
+      "proposedIncludeExportRanges",
+      "excludeExportRanges",
+      "proposedExcludeExportRanges",
     ]
   }
 
@@ -93,6 +134,38 @@ public struct LinkedInterconnectAttachments: Codable, Equatable, GoogleWKT._AnyP
     {
       self.includeImportRanges = value
     }
+    if let value = try container.decodeIfPresent(
+      [Swift.String].self, forKey: .proposedIncludeImportRanges)
+    {
+      self.proposedIncludeImportRanges = value
+    }
+    if let value = try container.decodeIfPresent([Swift.String].self, forKey: .excludeImportRanges)
+    {
+      self.excludeImportRanges = value
+    }
+    if let value = try container.decodeIfPresent(
+      [Swift.String].self, forKey: .proposedExcludeImportRanges)
+    {
+      self.proposedExcludeImportRanges = value
+    }
+    if let value = try container.decodeIfPresent([Swift.String].self, forKey: .includeExportRanges)
+    {
+      self.includeExportRanges = value
+    }
+    if let value = try container.decodeIfPresent(
+      [Swift.String].self, forKey: .proposedIncludeExportRanges)
+    {
+      self.proposedIncludeExportRanges = value
+    }
+    if let value = try container.decodeIfPresent([Swift.String].self, forKey: .excludeExportRanges)
+    {
+      self.excludeExportRanges = value
+    }
+    if let value = try container.decodeIfPresent(
+      [Swift.String].self, forKey: .proposedExcludeExportRanges)
+    {
+      self.proposedExcludeExportRanges = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -105,6 +178,13 @@ public struct LinkedInterconnectAttachments: Codable, Equatable, GoogleWKT._AnyP
     try container.encode(self.siteToSiteDataTransfer, forKey: .siteToSiteDataTransfer)
     try container.encode(self.vpcNetwork, forKey: .vpcNetwork)
     try container.encode(self.includeImportRanges, forKey: .includeImportRanges)
+    try container.encode(self.proposedIncludeImportRanges, forKey: .proposedIncludeImportRanges)
+    try container.encode(self.excludeImportRanges, forKey: .excludeImportRanges)
+    try container.encode(self.proposedExcludeImportRanges, forKey: .proposedExcludeImportRanges)
+    try container.encode(self.includeExportRanges, forKey: .includeExportRanges)
+    try container.encode(self.proposedIncludeExportRanges, forKey: .proposedIncludeExportRanges)
+    try container.encode(self.excludeExportRanges, forKey: .excludeExportRanges)
+    try container.encode(self.proposedExcludeExportRanges, forKey: .proposedExcludeExportRanges)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

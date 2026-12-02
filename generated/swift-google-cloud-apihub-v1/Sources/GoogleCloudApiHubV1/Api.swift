@@ -114,7 +114,7 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
   public var selectedVersion: Swift.String = Swift.String()
 
   /// Optional. The api requirement doc associated with the API resource.
-  /// Carinality is 1 for this attribute. This maps to the following system
+  /// Cardinality is 1 for this attribute. This maps to the following system
   /// defined attribute:
   /// `projects/{project}/locations/{location}/attributes/system-api-requirements`
   /// attribute. The value of the attribute should be a proper URI, and in case
@@ -122,7 +122,9 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
   /// not a directory.
   public var apiRequirements: AttributeValues? = nil
 
-  /// Optional. Fingerprint of the API resource.
+  /// Optional. Fingerprint of the API resource. This must be unique for each API
+  /// resource. It can neither be unset nor be updated to an existing fingerprint
+  /// of another API resource.
   public var fingerprint: Swift.String = Swift.String()
 
   /// Output only. The list of sources and metadata from the sources of the API
@@ -130,7 +132,7 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
   public var sourceMetadata: [SourceMetadata] = []
 
   /// Optional. The api functional requirements associated with the API resource.
-  /// Carinality is 1 for this attribute.
+  /// Cardinality is 1 for this attribute.
   /// This maps to the following system defined attribute:
   /// `projects/{project}/locations/{location}/attributes/system-api-functional-requirements`
   /// attribute. The value of the attribute should be a proper URI, and in case
@@ -139,13 +141,21 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
   public var apiFunctionalRequirements: AttributeValues? = nil
 
   /// Optional. The api technical requirements associated with the API resource.
-  /// Carinality is 1 for this attribute. This maps to the following system
+  /// Cardinality is 1 for this attribute. This maps to the following system
   /// defined attribute:
   /// `projects/{project}/locations/{location}/attributes/system-api-technical-requirements`
   /// attribute. The value of the attribute should be a proper URI, and in case
   /// of Cloud Storage URI, it should point to a Cloud Storage object,
   /// not a directory.
   public var apiTechnicalRequirements: AttributeValues? = nil
+
+  /// Optional. The type of the service.
+  /// This maps to the following system defined attribute:
+  /// `projects/{project}/locations/{location}/attributes/system-service-type`
+  /// attribute.
+  /// The cardinality of this attribute is 1. All values should be from the list
+  /// of allowed values defined for the attribute.
+  public var serviceType: AttributeValues? = nil
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -192,6 +202,7 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
     static let sourceMetadata = CodingKeys(stringValue: "sourceMetadata")
     static let apiFunctionalRequirements = CodingKeys(stringValue: "apiFunctionalRequirements")
     static let apiTechnicalRequirements = CodingKeys(stringValue: "apiTechnicalRequirements")
+    static let serviceType = CodingKeys(stringValue: "serviceType")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -214,6 +225,7 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
       "sourceMetadata",
       "apiFunctionalRequirements",
       "apiTechnicalRequirements",
+      "serviceType",
     ]
   }
 
@@ -262,6 +274,7 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
       AttributeValues.self, forKey: .apiFunctionalRequirements)
     self.apiTechnicalRequirements = try container.decodeIfPresent(
       AttributeValues.self, forKey: .apiTechnicalRequirements)
+    self.serviceType = try container.decodeIfPresent(AttributeValues.self, forKey: .serviceType)
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -291,6 +304,7 @@ public struct Api: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(
       self.apiFunctionalRequirements, forKey: .apiFunctionalRequirements)
     try container.encodeIfPresent(self.apiTechnicalRequirements, forKey: .apiTechnicalRequirements)
+    try container.encodeIfPresent(self.serviceType, forKey: .serviceType)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

@@ -21,7 +21,8 @@ public import Foundation
 public struct SpecContents: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Required. The contents of the spec.
+  /// Required. The contents of the spec. The contents should be base64 encoded
+  /// when calling methods such as CreateSpec, UpdateSpec and CollectApiData.
   public var contents: Foundation.Data = Foundation.Data()
 
   /// Required. The mime type of the content for example application/json,

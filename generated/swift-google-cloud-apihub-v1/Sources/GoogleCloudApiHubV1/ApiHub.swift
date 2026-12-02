@@ -29,6 +29,8 @@ import Foundation
 /// - ``Clients/ApiHubProtocol``
 public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
   let inner: any Clients.ApiHubStub
+  let pollingErrorPolicy: any GoogleGax.PollingErrorPolicy
+  let pollingBackoffPolicy: any GoogleGax.PollingBackoffPolicy
 
   /// Creates a new `ApiHubClient` instance.
   public init(_ options: GoogleGax.ClientOptions = .init()) throws {
@@ -38,6 +40,8 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
       inner = Clients.ApiHubLogging(inner, logger: logger)
     }
     self.inner = inner
+    self.pollingErrorPolicy = options.pollingErrorPolicy
+    self.pollingBackoffPolicy = options.pollingBackoffPolicy
   }
 
   /// Create an API resource in the API hub.
@@ -98,6 +102,7 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
   /// * [maturity_level][google.cloud.apihub.v1.Api.maturity_level]
   /// * [api_style][google.cloud.apihub.v1.Api.api_style]
   /// * [attributes][google.cloud.apihub.v1.Api.attributes]
+  /// * [fingerprint][google.cloud.apihub.v1.Api.fingerprint]
   ///
   /// The
   /// [update_mask][google.cloud.apihub.v1.UpdateApiRequest.update_mask]
@@ -113,6 +118,7 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
   /// [google.cloud.apihub.v1.Api.description]: <doc:Api/description>
   /// [google.cloud.apihub.v1.Api.display_name]: <doc:Api/displayName>
   /// [google.cloud.apihub.v1.Api.documentation]: <doc:Api/documentation>
+  /// [google.cloud.apihub.v1.Api.fingerprint]: <doc:Api/fingerprint>
   /// [google.cloud.apihub.v1.Api.maturity_level]: <doc:Api/maturityLevel>
   /// [google.cloud.apihub.v1.Api.owner]: <doc:Api/owner>
   /// [google.cloud.apihub.v1.Api.target_user]: <doc:Api/targetUser>
@@ -317,6 +323,20 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
     try await self.inner.getSpecContents(request: request, options: options)
   }
 
+  /// Fetch additional spec content.
+  ///
+  /// @Snippet(path: "ApiHub_FetchAdditionalSpecContent")
+  ///
+  /// ## See Also
+  ///
+  /// - ``fetchAdditionalSpecContent(name:specContentType:)``
+  /// - ``fetchAdditionalSpecContent(request:)``
+  public func fetchAdditionalSpecContent(
+    request: FetchAdditionalSpecContentRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse {
+    try await self.inner.fetchAdditionalSpecContent(request: request, options: options)
+  }
+
   /// List specs corresponding to a particular API resource.
   ///
   /// @Snippet(path: "ApiHub_ListSpecs")
@@ -379,7 +399,7 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
 
   /// Delete a spec.
   /// Deleting a spec will also delete the associated operations from the
-  /// version.
+  /// version and remove any links between the spec and deployments.
   ///
   /// @Snippet(path: "ApiHub_DeleteSpec")
   ///
@@ -449,6 +469,18 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
   /// * [details.http_operation.method][ApiOperation.details.http_operation.method]
   /// * [details.deprecated][ApiOperation.details.deprecated]
   /// * [attributes][google.cloud.apihub.v1.ApiOperation.attributes]
+  /// * [details.mcp_tool.title][ApiOperation.details.mcp_tool.title]
+  /// * [details.mcp_tool.description][ApiOperation.details.mcp_tool.description]
+  /// * [details.mcp_tool.input_schema][ApiOperation.details.mcp_tool.input_schema]
+  /// * [details.mcp_tool.output_schema][ApiOperation.details.mcp_tool.output_schema]
+  /// * [details.input_schema][ApiOperation.details.input_schema]
+  /// * [details.output_schema][ApiOperation.details.output_schema]
+  /// * [details.mcp_tool.annotations.title][ApiOperation.details.mcp_tool.annotations.title]
+  /// * [details.mcp_tool.annotations.read_only_hint][ApiOperation.details.mcp_tool.annotations.read_only_hint]
+  /// * [details.mcp_tool.annotations.destructive_hint][ApiOperation.details.mcp_tool.annotations.destructive_hint]
+  /// * [details.mcp_tool.annotations.idempotent_hint][ApiOperation.details.mcp_tool.annotations.idempotent_hint]
+  /// * [details.mcp_tool.annotations.open_world_hint][ApiOperation.details.mcp_tool.annotations.open_world_hint]
+  /// * [details.mcp_tool.annotations.additional_hints][ApiOperation.details.mcp_tool.annotations.additional_hints]
   ///
   /// The
   /// [update_mask][google.cloud.apihub.v1.UpdateApiOperationRequest.update_mask]
@@ -479,6 +511,8 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
   /// Delete an operation in an API version and we can delete only the
   /// operations created via create API. If the operation was created by parsing
   /// the spec, then it can be deleted by editing or deleting the spec.
+  /// Deleting an operation will also remove any links between the operation and
+  /// deployments.
   ///
   /// @Snippet(path: "ApiHub_DeleteApiOperation")
   ///
@@ -600,7 +634,9 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
     try await self.inner.updateDeployment(request: request, options: options)
   }
 
-  /// Delete a deployment resource in the API hub.
+  /// Deletes a deployment resource in the API hub. A deployment can only be
+  /// deleted after its links to any versions, specs, and API operations have
+  /// been removed.
   ///
   /// @Snippet(path: "ApiHub_DeleteDeployment")
   ///
@@ -834,7 +870,100 @@ public final class ApiHubClient: Clients.ApiHubProtocol, Sendable {
     try await self.inner.listExternalApis(request: request, options: options)
   }
 
+  /// Retrieve API views.
+  ///
+  /// @Snippet(path: "ApiHub_RetrieveApiViews")
+  ///
+  /// ## See Also
+  ///
+  /// - ``retrieveApiViews(request:)``
+  /// - ``retrieveApiViewsByItems(parent:view:)``
+  /// - ``retrieveApiViewsByItems(request:)``
+  /// - ``retrieveApiViewsByItems(request:options:)``
+  public func retrieveApiViews(
+    request: RetrieveApiViewsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudApiHubV1.RetrieveApiViewsResponse {
+    try await self.inner.retrieveApiViews(request: request, options: options)
+  }
+
+  /// Configures and deploys a given server config for given target. Currently
+  /// this API supports only deploying MCP server in Apigee X. For mcp server
+  /// deployment in apigee X, if there is already a mcp proxy deployed, then this
+  /// method will try to overwrite it by creating new revision i.e. all existing
+  /// tools will be removed and new set of tools will be deployed.
+  ///
+  /// @Snippet(path: "ApiHub_ConfigureAndDeployServer")
+  ///
+  /// ## See Also
+  ///
+  /// - ``configureAndDeployServer(request:)``
+  /// - ``configureAndDeployServerPollingUntilDone(parent:mcpServerConfig:)``
+  /// - ``configureAndDeployServerPollingUntilDone(request:)``
+  /// - ``configureAndDeployServerPollingUntilDone(request:options:)``
+  public func configureAndDeployServer(
+    request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.configureAndDeployServer(request: request, options: options)
+  }
+
+  /// Configures and deploys a given server config for given target. Currently
+  /// this API supports only deploying MCP server in Apigee X. For mcp server
+  /// deployment in apigee X, if there is already a mcp proxy deployed, then this
+  /// method will try to overwrite it by creating new revision i.e. all existing
+  /// tools will be removed and new set of tools will be deployed.
+  ///
+  /// @Snippet(path: "ApiHub_ConfigureAndDeployServer")
+  ///
+  /// ## See Also
+  ///
+  /// - ``configureAndDeployServer(request:)``
+  /// - ``configureAndDeployServer(request:options:)``
+  /// - ``configureAndDeployServerPollingUntilDone(parent:mcpServerConfig:)``
+  /// - ``configureAndDeployServerPollingUntilDone(request:)``
+  public func configureAndDeployServerPollingUntilDone(
+    request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+  ) async throws -> ConfigureAndDeployServerResponse {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<ConfigureAndDeployServerResponse>.State in
+      return try op._extractStatus(ConfigureAndDeployServerResponse.self)
+    }
+    let rawOp = try await self.configureAndDeployServer(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws
+        -> GoogleGax._PollableOperationImpl<ConfigureAndDeployServerResponse>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "ApiHub_ListLocations")
   ///
@@ -996,6 +1125,11 @@ extension Clients {
       request: GetSpecContentsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.SpecContents
 
+    /// See `ApiHubClient.fetchAdditionalSpecContent`.
+    func fetchAdditionalSpecContent(
+      request: FetchAdditionalSpecContentRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse
+
     /// See `ApiHubClient.listSpecs`.
     func listSpecs(
       request: ListSpecsRequest, options: GoogleGax.RequestOptions
@@ -1120,6 +1254,21 @@ extension Clients {
     func listExternalApis(
       request: ListExternalApisRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.ListExternalApisResponse
+
+    /// See `ApiHubClient.retrieveApiViews`.
+    func retrieveApiViews(
+      request: RetrieveApiViewsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.RetrieveApiViewsResponse
+
+    /// See `ApiHubClient.configureAndDeployServer`.
+    func configureAndDeployServer(
+      request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `ApiHubClient.configureAndDeployServer`.
+    func configureAndDeployServerPollingUntilDone(
+      request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+    ) async throws -> ConfigureAndDeployServerResponse
 
     /// See `ApiHubClient.listLocations`.
     func listLocations(
@@ -1303,6 +1452,7 @@ extension Clients.ApiHubProtocol {
   /// * [maturity_level][google.cloud.apihub.v1.Api.maturity_level]
   /// * [api_style][google.cloud.apihub.v1.Api.api_style]
   /// * [attributes][google.cloud.apihub.v1.Api.attributes]
+  /// * [fingerprint][google.cloud.apihub.v1.Api.fingerprint]
   ///
   /// The
   /// [update_mask][google.cloud.apihub.v1.UpdateApiRequest.update_mask]
@@ -1318,6 +1468,7 @@ extension Clients.ApiHubProtocol {
   /// [google.cloud.apihub.v1.Api.description]: <doc:Api/description>
   /// [google.cloud.apihub.v1.Api.display_name]: <doc:Api/displayName>
   /// [google.cloud.apihub.v1.Api.documentation]: <doc:Api/documentation>
+  /// [google.cloud.apihub.v1.Api.fingerprint]: <doc:Api/fingerprint>
   /// [google.cloud.apihub.v1.Api.maturity_level]: <doc:Api/maturityLevel>
   /// [google.cloud.apihub.v1.Api.owner]: <doc:Api/owner>
   /// [google.cloud.apihub.v1.Api.target_user]: <doc:Api/targetUser>
@@ -1352,6 +1503,7 @@ extension Clients.ApiHubProtocol {
   /// * [maturity_level][google.cloud.apihub.v1.Api.maturity_level]
   /// * [api_style][google.cloud.apihub.v1.Api.api_style]
   /// * [attributes][google.cloud.apihub.v1.Api.attributes]
+  /// * [fingerprint][google.cloud.apihub.v1.Api.fingerprint]
   ///
   /// The
   /// [update_mask][google.cloud.apihub.v1.UpdateApiRequest.update_mask]
@@ -1367,6 +1519,7 @@ extension Clients.ApiHubProtocol {
   /// [google.cloud.apihub.v1.Api.description]: <doc:Api/description>
   /// [google.cloud.apihub.v1.Api.display_name]: <doc:Api/displayName>
   /// [google.cloud.apihub.v1.Api.documentation]: <doc:Api/documentation>
+  /// [google.cloud.apihub.v1.Api.fingerprint]: <doc:Api/fingerprint>
   /// [google.cloud.apihub.v1.Api.maturity_level]: <doc:Api/maturityLevel>
   /// [google.cloud.apihub.v1.Api.owner]: <doc:Api/owner>
   /// [google.cloud.apihub.v1.Api.target_user]: <doc:Api/targetUser>
@@ -1853,6 +2006,43 @@ extension Clients.ApiHubProtocol {
     return try await self.getSpecContents(request: request)
   }
 
+  /// Fetch additional spec content.
+  ///
+  /// @Snippet(path: "ApiHub_FetchAdditionalSpecContent")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/fetchAdditionalSpecContent(request:options:)``
+  public func fetchAdditionalSpecContent(request: FetchAdditionalSpecContentRequest) async throws
+    -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse
+  {
+    try await self.fetchAdditionalSpecContent(request: request, options: .init())
+  }
+
+  public func fetchAdditionalSpecContent(
+    request: FetchAdditionalSpecContentRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Fetch additional spec content.
+  ///
+  /// @Snippet(path: "ApiHub_FetchAdditionalSpecContent")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/fetchAdditionalSpecContent(request:options:)``
+  public func fetchAdditionalSpecContent(
+    name: Swift.String,
+    specContentType: SpecContentType,
+  ) async throws -> GoogleCloudApiHubV1.FetchAdditionalSpecContentResponse {
+    let request = FetchAdditionalSpecContentRequest().with {
+      $0.name = name
+      $0.specContentType = specContentType
+    }
+    return try await self.fetchAdditionalSpecContent(request: request)
+  }
+
   /// List specs corresponding to a particular API resource.
   ///
   /// @Snippet(path: "ApiHub_ListSpecs")
@@ -2018,7 +2208,7 @@ extension Clients.ApiHubProtocol {
 
   /// Delete a spec.
   /// Deleting a spec will also delete the associated operations from the
-  /// version.
+  /// version and remove any links between the spec and deployments.
   ///
   /// @Snippet(path: "ApiHub_DeleteSpec")
   ///
@@ -2037,7 +2227,7 @@ extension Clients.ApiHubProtocol {
 
   /// Delete a spec.
   /// Deleting a spec will also delete the associated operations from the
-  /// version.
+  /// version and remove any links between the spec and deployments.
   ///
   /// @Snippet(path: "ApiHub_DeleteSpec")
   ///
@@ -2210,6 +2400,18 @@ extension Clients.ApiHubProtocol {
   /// * [details.http_operation.method][ApiOperation.details.http_operation.method]
   /// * [details.deprecated][ApiOperation.details.deprecated]
   /// * [attributes][google.cloud.apihub.v1.ApiOperation.attributes]
+  /// * [details.mcp_tool.title][ApiOperation.details.mcp_tool.title]
+  /// * [details.mcp_tool.description][ApiOperation.details.mcp_tool.description]
+  /// * [details.mcp_tool.input_schema][ApiOperation.details.mcp_tool.input_schema]
+  /// * [details.mcp_tool.output_schema][ApiOperation.details.mcp_tool.output_schema]
+  /// * [details.input_schema][ApiOperation.details.input_schema]
+  /// * [details.output_schema][ApiOperation.details.output_schema]
+  /// * [details.mcp_tool.annotations.title][ApiOperation.details.mcp_tool.annotations.title]
+  /// * [details.mcp_tool.annotations.read_only_hint][ApiOperation.details.mcp_tool.annotations.read_only_hint]
+  /// * [details.mcp_tool.annotations.destructive_hint][ApiOperation.details.mcp_tool.annotations.destructive_hint]
+  /// * [details.mcp_tool.annotations.idempotent_hint][ApiOperation.details.mcp_tool.annotations.idempotent_hint]
+  /// * [details.mcp_tool.annotations.open_world_hint][ApiOperation.details.mcp_tool.annotations.open_world_hint]
+  /// * [details.mcp_tool.annotations.additional_hints][ApiOperation.details.mcp_tool.annotations.additional_hints]
   ///
   /// The
   /// [update_mask][google.cloud.apihub.v1.UpdateApiOperationRequest.update_mask]
@@ -2252,6 +2454,18 @@ extension Clients.ApiHubProtocol {
   /// * [details.http_operation.method][ApiOperation.details.http_operation.method]
   /// * [details.deprecated][ApiOperation.details.deprecated]
   /// * [attributes][google.cloud.apihub.v1.ApiOperation.attributes]
+  /// * [details.mcp_tool.title][ApiOperation.details.mcp_tool.title]
+  /// * [details.mcp_tool.description][ApiOperation.details.mcp_tool.description]
+  /// * [details.mcp_tool.input_schema][ApiOperation.details.mcp_tool.input_schema]
+  /// * [details.mcp_tool.output_schema][ApiOperation.details.mcp_tool.output_schema]
+  /// * [details.input_schema][ApiOperation.details.input_schema]
+  /// * [details.output_schema][ApiOperation.details.output_schema]
+  /// * [details.mcp_tool.annotations.title][ApiOperation.details.mcp_tool.annotations.title]
+  /// * [details.mcp_tool.annotations.read_only_hint][ApiOperation.details.mcp_tool.annotations.read_only_hint]
+  /// * [details.mcp_tool.annotations.destructive_hint][ApiOperation.details.mcp_tool.annotations.destructive_hint]
+  /// * [details.mcp_tool.annotations.idempotent_hint][ApiOperation.details.mcp_tool.annotations.idempotent_hint]
+  /// * [details.mcp_tool.annotations.open_world_hint][ApiOperation.details.mcp_tool.annotations.open_world_hint]
+  /// * [details.mcp_tool.annotations.additional_hints][ApiOperation.details.mcp_tool.annotations.additional_hints]
   ///
   /// The
   /// [update_mask][google.cloud.apihub.v1.UpdateApiOperationRequest.update_mask]
@@ -2286,6 +2500,8 @@ extension Clients.ApiHubProtocol {
   /// Delete an operation in an API version and we can delete only the
   /// operations created via create API. If the operation was created by parsing
   /// the spec, then it can be deleted by editing or deleting the spec.
+  /// Deleting an operation will also remove any links between the operation and
+  /// deployments.
   ///
   /// @Snippet(path: "ApiHub_DeleteApiOperation")
   ///
@@ -2305,6 +2521,8 @@ extension Clients.ApiHubProtocol {
   /// Delete an operation in an API version and we can delete only the
   /// operations created via create API. If the operation was created by parsing
   /// the spec, then it can be deleted by editing or deleting the spec.
+  /// Deleting an operation will also remove any links between the operation and
+  /// deployments.
   ///
   /// @Snippet(path: "ApiHub_DeleteApiOperation")
   ///
@@ -2606,7 +2824,9 @@ extension Clients.ApiHubProtocol {
     return try await self.updateDeployment(request: request)
   }
 
-  /// Delete a deployment resource in the API hub.
+  /// Deletes a deployment resource in the API hub. A deployment can only be
+  /// deleted after its links to any versions, specs, and API operations have
+  /// been removed.
   ///
   /// @Snippet(path: "ApiHub_DeleteDeployment")
   ///
@@ -2623,7 +2843,9 @@ extension Clients.ApiHubProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Delete a deployment resource in the API hub.
+  /// Deletes a deployment resource in the API hub. A deployment can only be
+  /// deleted after its links to any versions, specs, and API operations have
+  /// been removed.
   ///
   /// @Snippet(path: "ApiHub_DeleteDeployment")
   ///
@@ -3254,7 +3476,164 @@ extension Clients.ApiHubProtocol {
     return self.listExternalApisByItems(request: request)
   }
 
+  /// Retrieve API views.
+  ///
+  /// @Snippet(path: "ApiHub_RetrieveApiViews")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/retrieveApiViews(request:options:)``
+  public func retrieveApiViews(request: RetrieveApiViewsRequest) async throws
+    -> GoogleCloudApiHubV1.RetrieveApiViewsResponse
+  {
+    try await self.retrieveApiViews(request: request, options: .init())
+  }
+
+  public func retrieveApiViews(
+    request: RetrieveApiViewsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudApiHubV1.RetrieveApiViewsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Retrieve API views.
+  ///
+  /// @Snippet(path: "ApiHub_RetrieveApiViews")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/retrieveApiViews(request:options:)``
+  public func retrieveApiViewsByItems(
+    request: RetrieveApiViewsRequest
+  ) -> some AsyncSequence<ApiView, any Swift.Error> & Sendable {
+    self.retrieveApiViewsByItems(request: request, options: .init())
+  }
+
+  /// Retrieve API views.
+  ///
+  /// @Snippet(path: "ApiHub_RetrieveApiViews")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/retrieveApiViews(request:options:)``
+  public func retrieveApiViewsByItems(
+    request: RetrieveApiViewsRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<ApiView, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws -> GoogleCloudApiHubV1.RetrieveApiViewsResponse
+      in
+      var request = request
+      request.pageToken = token
+      return try await self.retrieveApiViews(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Retrieve API views.
+  ///
+  /// @Snippet(path: "ApiHub_RetrieveApiViews")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/retrieveApiViews(request:options:)``
+  public func retrieveApiViewsByItems(
+    parent: Swift.String,
+    view: ApiViewType,
+  ) -> some AsyncSequence<ApiView, any Swift.Error> & Sendable {
+    let request = RetrieveApiViewsRequest().with {
+      $0.parent = parent
+      $0.view = view
+    }
+    return self.retrieveApiViewsByItems(request: request)
+  }
+
+  /// Configures and deploys a given server config for given target. Currently
+  /// this API supports only deploying MCP server in Apigee X. For mcp server
+  /// deployment in apigee X, if there is already a mcp proxy deployed, then this
+  /// method will try to overwrite it by creating new revision i.e. all existing
+  /// tools will be removed and new set of tools will be deployed.
+  ///
+  /// @Snippet(path: "ApiHub_ConfigureAndDeployServer")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/configureAndDeployServer(request:options:)``
+  public func configureAndDeployServer(request: ConfigureAndDeployServerRequest) async throws
+    -> GoogleLongRunning.Operation
+  {
+    try await self.configureAndDeployServer(request: request, options: .init())
+  }
+
+  public func configureAndDeployServer(
+    request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Configures and deploys a given server config for given target. Currently
+  /// this API supports only deploying MCP server in Apigee X. For mcp server
+  /// deployment in apigee X, if there is already a mcp proxy deployed, then this
+  /// method will try to overwrite it by creating new revision i.e. all existing
+  /// tools will be removed and new set of tools will be deployed.
+  ///
+  /// @Snippet(path: "ApiHub_ConfigureAndDeployServer")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/configureAndDeployServerPollingUntilDone(request:options:)``
+  public func configureAndDeployServerPollingUntilDone(request: ConfigureAndDeployServerRequest)
+    async throws -> ConfigureAndDeployServerResponse
+  {
+    return try await self.configureAndDeployServerPollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func configureAndDeployServerPollingUntilDone(
+    request: ConfigureAndDeployServerRequest, options: GoogleGax.RequestOptions
+  ) async throws -> ConfigureAndDeployServerResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Configures and deploys a given server config for given target. Currently
+  /// this API supports only deploying MCP server in Apigee X. For mcp server
+  /// deployment in apigee X, if there is already a mcp proxy deployed, then this
+  /// method will try to overwrite it by creating new revision i.e. all existing
+  /// tools will be removed and new set of tools will be deployed.
+  ///
+  /// @Snippet(path: "ApiHub_ConfigureAndDeployServer")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ApiHubClient/configureAndDeployServerPollingUntilDone(request:options:)``
+  public func configureAndDeployServerPollingUntilDone(
+    parent: Swift.String,
+    mcpServerConfig: McpServerConfig,
+  ) async throws -> ConfigureAndDeployServerResponse {
+    let request = ConfigureAndDeployServerRequest().with {
+      $0.parent = parent
+      $0.serverConfig = .mcpServerConfig(mcpServerConfig)
+    }
+    return try await self.configureAndDeployServerPollingUntilDone(request: request)
+  }
+
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "ApiHub_ListLocations")
   ///
@@ -3275,6 +3654,23 @@ extension Clients.ApiHubProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "ApiHub_ListLocations")
   ///
   /// ## See Also
@@ -3287,6 +3683,23 @@ extension Clients.ApiHubProtocol {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "ApiHub_ListLocations")
   ///
