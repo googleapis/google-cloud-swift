@@ -279,6 +279,11 @@ libraries:
     copyright_year: "2026"
     swift:
       library_name_override: GoogleCloudAgentRegistryV1
+  - name: google-cloud-agentregistryendpoint-v1
+    version: 0.3.0
+    copyright_year: "2026"
+    swift:
+      library_name_override: GoogleCloudAgentRegistryEndpointV1
   - name: google-cloud-aiplatform-v1
     version: 0.7.0
     copyright_year: "2026"

@@ -116,6 +116,15 @@
       "Product": "Agent Registry API"
     }
   ],
+  "swift-google-cloud-agentregistryendpoint-v1": [
+    {
+      "PkgName": "swift-google-cloud-agentregistryendpoint-v1",
+      "Language": "Swift",
+      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-agentregistryendpoint-v1/0.3.0/documentation",
+      "APIShortname": "agentregistryendpoint",
+      "Product": "Agent Registry Endpoint API"
+    }
+  ],
   "swift-google-cloud-aiplatform-v1": [
     {
       "PkgName": "swift-google-cloud-aiplatform-v1",
