@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlTiersService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for providing machine types (tiers) for Cloud SQL instances.

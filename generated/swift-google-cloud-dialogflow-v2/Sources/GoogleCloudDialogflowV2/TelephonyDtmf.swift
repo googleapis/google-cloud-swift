@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Participants
-  import Foundation
-
   /// [DTMF](https://en.wikipedia.org/wiki/Dual-tone_multi-frequency_signaling)
   /// digit in Telephony Gateway.
   ///

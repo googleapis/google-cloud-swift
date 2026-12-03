@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalFrontendSettings
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Response to an UpdateGlobalFrontendSettingsRequest.

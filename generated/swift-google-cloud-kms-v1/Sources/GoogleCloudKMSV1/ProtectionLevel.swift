@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// [ProtectionLevel][google.cloud.kms.v1.ProtectionLevel] specifies how
 /// cryptographic operations are performed. For more information, see [Protection
 /// levels] (https://cloud.google.com/kms/docs/algorithms#protection_levels).

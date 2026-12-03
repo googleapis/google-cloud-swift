@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FirewallPolicies || Instances || NetworkFirewallPolicies || Networks || RegionNetworkFirewallPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a rule that describes one or more match conditions along with

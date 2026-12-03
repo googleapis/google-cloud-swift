@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Fulfillments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The request message for

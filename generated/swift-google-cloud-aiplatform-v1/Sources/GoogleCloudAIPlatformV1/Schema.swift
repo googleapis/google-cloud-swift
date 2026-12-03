@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService || GenAiTuningService || LlmUtilityService || PredictionService || VertexRagService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Schema is used to define the format of input/output data. Represents a select

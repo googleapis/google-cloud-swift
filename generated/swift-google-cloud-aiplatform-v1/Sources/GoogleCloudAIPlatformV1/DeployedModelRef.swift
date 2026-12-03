@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService || DeploymentResourcePoolService || ModelService || PipelineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Points to a DeployedModel.

@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Difference hash and MD5 hash of the domain's favicon.

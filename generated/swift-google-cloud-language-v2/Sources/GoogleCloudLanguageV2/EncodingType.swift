@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Represents the text encoding that the caller uses to process the output.
 /// Providing an `EncodingType` is recommended because the API provides the
 /// beginning offsets for various outputs, such as tokens and mentions, and

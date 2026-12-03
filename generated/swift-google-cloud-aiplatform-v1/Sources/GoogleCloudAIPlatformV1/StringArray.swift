@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeatureOnlineStoreService || FeaturestoreOnlineServingService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A list of string values.

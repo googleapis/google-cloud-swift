@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
-
   /// The pricing plan for this instance.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

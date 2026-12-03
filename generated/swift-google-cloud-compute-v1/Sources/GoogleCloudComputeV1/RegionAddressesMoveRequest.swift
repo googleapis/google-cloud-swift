@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Addresses
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct RegionAddressesMoveRequest: Codable, Equatable, GoogleWKT._AnyPackable,

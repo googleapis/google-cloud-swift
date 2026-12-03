@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SiteSearchEngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Verification information for target sites in advanced site search.

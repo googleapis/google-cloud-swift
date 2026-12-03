@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionTargetHttpsProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct RegionTargetHttpsProxiesSetSslCertificatesRequest: Codable, Equatable, GoogleWKT

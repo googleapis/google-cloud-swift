@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationalSearchService || SessionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request for ListSessions method.

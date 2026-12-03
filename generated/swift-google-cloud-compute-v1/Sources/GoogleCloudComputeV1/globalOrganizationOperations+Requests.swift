@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalOrganizationOperations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension GlobalOrganizationOperationsClient {

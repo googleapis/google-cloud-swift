@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if WireGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Topology details for the wire group.

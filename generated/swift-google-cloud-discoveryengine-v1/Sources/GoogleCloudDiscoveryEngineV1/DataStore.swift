@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataStoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// DataStore captures global settings and configs at the DataStore level.

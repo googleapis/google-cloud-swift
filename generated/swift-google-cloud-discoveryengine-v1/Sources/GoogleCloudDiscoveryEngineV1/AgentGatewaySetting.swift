@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Agent Gateway setting, which may be attached to Gemini Enterprise resources

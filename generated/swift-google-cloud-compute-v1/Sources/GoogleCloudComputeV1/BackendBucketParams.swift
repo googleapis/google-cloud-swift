@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendBuckets || RegionBackendBuckets
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Additional Backend Bucket parameters.

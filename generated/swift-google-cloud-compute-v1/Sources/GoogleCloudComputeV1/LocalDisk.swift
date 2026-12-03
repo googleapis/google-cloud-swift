@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NodeGroups || NodeTemplates
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct LocalDisk: Codable, Equatable, GoogleWKT._AnyPackable,

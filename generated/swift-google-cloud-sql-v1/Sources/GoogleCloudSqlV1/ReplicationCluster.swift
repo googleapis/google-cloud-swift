@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A primary instance and disaster recovery (DR) replica pair.

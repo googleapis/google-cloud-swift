@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ProjectViews
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension ProjectViewsClient {

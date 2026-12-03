@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Overrides for example-based explanations.

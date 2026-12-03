@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionSnapshotSettings || SnapshotSettings
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A structure for specifying storage locations.

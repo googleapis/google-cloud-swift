@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A Dialogflow agent is a virtual agent that handles conversations with your

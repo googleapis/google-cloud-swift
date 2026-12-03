@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A piece of evidence that supports a claim made by the model.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagers || RegionInstanceGroupManagers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Bulk instance operation is the creation of VMs in a MIG when the

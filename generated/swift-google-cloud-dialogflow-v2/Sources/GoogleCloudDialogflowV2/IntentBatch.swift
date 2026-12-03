@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Intents
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// This message is a wrapper around a collection of intents.

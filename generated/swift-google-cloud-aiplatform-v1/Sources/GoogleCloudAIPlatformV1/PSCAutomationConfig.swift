@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EndpointService || FeatureOnlineStoreAdminService || IndexEndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// PSC config that is used to automatically create PSC endpoints in the user

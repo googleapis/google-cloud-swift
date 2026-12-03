@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Interconnects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Description of a planned outage on this Interconnect.

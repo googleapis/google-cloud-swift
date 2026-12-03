@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlInstanceNamesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Cloud SQL instance names service.

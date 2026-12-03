@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// The [CreateApi][google.cloud.apihub.v1.ApiHub.CreateApi] method's request.

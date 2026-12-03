@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Method for commute. Walking, biking and wheelchair accessible transit is
 /// still in the Preview stage.
 ///

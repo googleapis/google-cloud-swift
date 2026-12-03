@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Autoscalers || RegionAutoscalers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration that allows for slower scale in so that even if Autoscaler

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AgentAnomalyDetectionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleCloudLocation
   @_spi(GoogleCloudInternal) public import GoogleIAMV1
   @_spi(GoogleCloudInternal) public import GoogleLongRunning

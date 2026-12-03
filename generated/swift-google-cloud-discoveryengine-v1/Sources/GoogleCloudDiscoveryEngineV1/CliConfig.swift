@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataConnectorService || WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The configuration for the CLI execution based connectors.

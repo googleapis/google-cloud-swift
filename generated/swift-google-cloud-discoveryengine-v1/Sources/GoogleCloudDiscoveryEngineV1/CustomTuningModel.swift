@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SearchTuningService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Metadata that describes a custom tuned model.

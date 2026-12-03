@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NodeGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Time window specified for daily maintenance operations. GCE's internal

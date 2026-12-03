@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagerResizeRequests || RegionInstanceGroupManagerResizeRequests
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// InstanceGroupManagerResizeRequest represents a request to create

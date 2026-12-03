@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Run states of a version.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

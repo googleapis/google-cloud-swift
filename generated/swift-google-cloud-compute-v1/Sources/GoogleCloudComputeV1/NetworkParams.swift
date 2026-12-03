@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Networks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Additional network parameters.

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Load balancing schemes supported by the `LbTrafficExtension`,
 /// `LbRouteExtension`, and `LbEdgeExtension` resources.
 /// For more information, refer to [Backend services

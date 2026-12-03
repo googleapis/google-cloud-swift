@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalFrontendSettings
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the Global Frontend Bundle settings for a single project.

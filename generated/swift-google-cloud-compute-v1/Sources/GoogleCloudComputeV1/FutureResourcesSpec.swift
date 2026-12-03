@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Advice
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specification of resources to be created at some time in the future within an

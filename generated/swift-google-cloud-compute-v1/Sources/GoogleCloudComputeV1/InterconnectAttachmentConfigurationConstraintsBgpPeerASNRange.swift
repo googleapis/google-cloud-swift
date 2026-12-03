@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectAttachments || InterconnectRemoteLocations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct InterconnectAttachmentConfigurationConstraintsBgpPeerASNRange: Codable, Equatable,

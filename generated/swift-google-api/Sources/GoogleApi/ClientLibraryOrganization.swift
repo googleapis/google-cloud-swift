@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The organization for which the client libraries are being published.
 /// Affects the url where generated docs are published, etc.
 ///

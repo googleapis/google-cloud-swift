@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Transition route group coverage represents the percentage of all possible

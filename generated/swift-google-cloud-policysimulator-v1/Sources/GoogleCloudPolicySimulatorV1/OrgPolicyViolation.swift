@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 public import GoogleCloudOrgPolicyV2
 public import GoogleRpc
 @_spi(GoogleCloudInternal) public import GoogleWKT

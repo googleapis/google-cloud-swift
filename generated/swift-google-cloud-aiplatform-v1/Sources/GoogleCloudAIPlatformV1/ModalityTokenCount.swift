@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if LlmUtilityService || PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents token counting info for a single modality.

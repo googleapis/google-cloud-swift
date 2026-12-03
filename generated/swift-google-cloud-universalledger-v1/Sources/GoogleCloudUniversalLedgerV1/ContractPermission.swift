@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The set of permissions that can be granted to a contract.
 /// More values are expected to be added in the future.
 ///

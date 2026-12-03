@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if BlueGreenDeploymentsService || SqlBackupRunsService || SqlBackupsService || SqlConnectService || SqlDatabasesService || SqlFlagsService || SqlInstancesService || SqlOperationsService || SqlSslCertsService || SqlUsersService || SqlWorkloadCapturesService
-  import Foundation
-
   /// The database engine type and version.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

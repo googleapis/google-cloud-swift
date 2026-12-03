@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Specifies the view of the framework compliance summary to be returned.
 /// New values may be added in the future.
 ///

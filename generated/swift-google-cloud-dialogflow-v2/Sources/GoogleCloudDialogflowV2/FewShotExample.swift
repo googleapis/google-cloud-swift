@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Conversations || GeneratorEvaluations || Generators
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Providing examples in the generator (i.e. building a few-shot generator)

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlWorkloadCapturesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request to start recording traffic from the primary instance (captured

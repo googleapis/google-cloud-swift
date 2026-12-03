@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if UserLicenseService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// User License information assigned by the admin.

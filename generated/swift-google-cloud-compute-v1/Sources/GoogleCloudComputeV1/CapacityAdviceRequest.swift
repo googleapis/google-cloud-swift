@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Advice
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A request to provide Assistant Scores. These scores determine VM

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NotebookService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Notebook Software Config. This is passed to the backend when user

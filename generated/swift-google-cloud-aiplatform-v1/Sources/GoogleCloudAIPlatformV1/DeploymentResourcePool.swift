@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A description of resources that can be shared by multiple DeployedModels,

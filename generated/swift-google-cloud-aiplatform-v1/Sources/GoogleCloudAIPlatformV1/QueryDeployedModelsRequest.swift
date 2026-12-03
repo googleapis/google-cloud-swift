@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request message for QueryDeployedModels method.

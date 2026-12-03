@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BlueGreenDeploymentsService || SqlBackupRunsService || SqlBackupsService || SqlDatabasesService || SqlInstancesService || SqlOperationsService || SqlSslCertsService || SqlUsersService || SqlWorkloadCapturesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Database instance operation error.

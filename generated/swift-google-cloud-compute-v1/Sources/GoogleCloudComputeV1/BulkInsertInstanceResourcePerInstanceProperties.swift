@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Instances || RegionInstances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Per-instance properties to be set on individual instances.

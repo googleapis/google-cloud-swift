@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Option for requesting only metadata, or user provided payload
 /// of a ParameterVersion or TemplateVersion resource.
 ///

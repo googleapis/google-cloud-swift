@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionTargetHttpsProxies
-  import Foundation
   import GoogleGax
 
   extension Clients {

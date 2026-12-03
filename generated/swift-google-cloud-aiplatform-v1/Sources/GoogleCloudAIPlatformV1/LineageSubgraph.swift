@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if MetadataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A subgraph of the overall lineage graph. Event edges connect Artifact and

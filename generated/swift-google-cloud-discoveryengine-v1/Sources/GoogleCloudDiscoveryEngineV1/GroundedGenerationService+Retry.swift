@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GroundedGenerationService
-  import Foundation
   import GoogleLongRunning
   import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax

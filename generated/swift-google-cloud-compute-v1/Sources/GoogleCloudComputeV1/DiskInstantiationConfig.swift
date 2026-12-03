@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceTemplates || RegionInstanceTemplates
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A specification of the desired way to instantiate a disk in the instance

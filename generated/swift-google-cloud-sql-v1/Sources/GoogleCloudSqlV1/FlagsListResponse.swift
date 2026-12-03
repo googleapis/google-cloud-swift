@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlFlagsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Flags list response.

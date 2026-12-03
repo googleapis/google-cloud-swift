@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VpnGateways
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for the `vpnGateways` resource.

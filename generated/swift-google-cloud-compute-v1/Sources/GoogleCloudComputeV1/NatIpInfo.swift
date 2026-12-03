@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Routers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains NAT IP information of a NAT config (i.e. usage status, mode).

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// ResourceState describes the state the resource.
 /// A normal lifecycle of a new resource being created would be: PENDING ->
 /// PROVISIONING -> RUNNING. A normal lifecycle of an existing resource being

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Changelogs
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Changelogs represents a change made to a given agent.

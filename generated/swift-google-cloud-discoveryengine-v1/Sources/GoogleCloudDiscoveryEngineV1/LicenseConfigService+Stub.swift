@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if LicenseConfigService
-  import Foundation
   import GoogleLongRunning
   import GoogleWKT
   import GoogleGax

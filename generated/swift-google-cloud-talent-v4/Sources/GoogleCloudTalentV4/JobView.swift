@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// An enum that specifies the job attributes that are returned in the
 /// [MatchingJob.job][google.cloud.talent.v4.SearchJobsResponse.MatchingJob.job]
 /// or [ListJobsResponse.jobs][google.cloud.talent.v4.ListJobsResponse.jobs]

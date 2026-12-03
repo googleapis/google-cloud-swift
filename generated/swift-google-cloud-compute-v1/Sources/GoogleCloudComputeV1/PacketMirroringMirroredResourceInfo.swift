@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PacketMirrorings
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct PacketMirroringMirroredResourceInfo: Codable, Equatable, GoogleWKT._AnyPackable,

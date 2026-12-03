@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Describes the reason for a data access. Please refer to
 /// https://cloud.google.com/assured-workloads/key-access-justifications/docs/justification-codes
 /// for the detailed semantic meaning of justification reason codes.

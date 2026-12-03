@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectAttachmentGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An interconnect attachment group resource allows customers to create,

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Indicates the dependency type of the connection.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

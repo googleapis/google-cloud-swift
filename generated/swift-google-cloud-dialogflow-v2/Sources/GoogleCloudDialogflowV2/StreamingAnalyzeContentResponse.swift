@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The top-level message returned from the `StreamingAnalyzeContent` method.

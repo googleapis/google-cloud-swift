@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TargetPools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a Target Pool resource.

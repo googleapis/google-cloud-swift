@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NetworkEndpointGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct NetworkEndpointGroupsScopedList: Codable, Equatable, GoogleWKT._AnyPackable,

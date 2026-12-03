@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EvaluationService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Pairwise metric instance. Usually one instance corresponds to one row in an

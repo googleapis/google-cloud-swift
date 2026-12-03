@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FutureReservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Storage pool properties for the future reservation.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EvaluationService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tool parameter key value match metric value for an instance.

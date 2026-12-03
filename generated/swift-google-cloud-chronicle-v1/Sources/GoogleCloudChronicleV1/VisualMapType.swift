@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Visual map for various charts. More info:
 /// https://echarts.apache.org/en/option.html#visualMap
 ///

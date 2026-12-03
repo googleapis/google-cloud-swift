@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlInstancesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The context to perform a point-in-time recovery of an instance managed by

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupRunsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Backup runs insert request.

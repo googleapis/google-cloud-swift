@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataConnectorService || DataStoreService || WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Config to data store for `HEALTHCARE_FHIR` vertical.

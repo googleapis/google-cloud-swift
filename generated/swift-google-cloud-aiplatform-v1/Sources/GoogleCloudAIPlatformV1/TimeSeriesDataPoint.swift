@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TensorboardService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A TensorboardTimeSeries data point.

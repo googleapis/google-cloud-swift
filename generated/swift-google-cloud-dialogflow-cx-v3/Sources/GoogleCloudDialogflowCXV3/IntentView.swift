@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Intents
-  import Foundation
-
   /// Represents the options for views of an intent.
   /// An intent can be a sizable object. Therefore, we provide a resource view that
   /// does not return training phrases in the response.

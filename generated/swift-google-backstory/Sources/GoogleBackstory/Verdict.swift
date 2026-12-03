@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Categorization options for the validity of a finding (for example, whether it
 /// reflects an actual security incident).
 ///

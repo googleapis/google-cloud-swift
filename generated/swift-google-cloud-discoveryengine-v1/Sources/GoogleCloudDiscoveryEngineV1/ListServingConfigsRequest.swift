@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ServingConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request for ListServingConfigs method.

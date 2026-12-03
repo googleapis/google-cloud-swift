@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService || JobService || ModelGardenService || ModelService || PipelineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains the schemata used in Model's predictions and explanations via

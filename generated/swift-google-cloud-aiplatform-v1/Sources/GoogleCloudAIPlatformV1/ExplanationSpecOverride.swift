@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The [ExplanationSpec][google.cloud.aiplatform.v1.ExplanationSpec] entries

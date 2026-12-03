@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PipelineService
-  import Foundation
   public import GoogleRpc
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if UserLicenseService
-  import Foundation
   import GoogleLongRunning
   import GoogleRpc
   import GoogleWKT

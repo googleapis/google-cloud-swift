@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Rollouts
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specifications of the resource to roll out.

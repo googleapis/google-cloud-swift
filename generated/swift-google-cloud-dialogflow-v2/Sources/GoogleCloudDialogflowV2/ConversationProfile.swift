@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines the services to connect to incoming Dialogflow conversations.

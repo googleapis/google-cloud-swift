@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagers || RegionInstanceGroupManagers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A Managed Instance resource.

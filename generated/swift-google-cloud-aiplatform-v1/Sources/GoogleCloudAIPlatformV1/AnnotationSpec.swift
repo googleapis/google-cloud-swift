@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Identifies a concept with which DataItems may be annotated with.

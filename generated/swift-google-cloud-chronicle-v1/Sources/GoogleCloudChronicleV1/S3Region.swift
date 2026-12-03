@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// AWS S3 regions:
 /// https://docs.aws.amazon.com/general/latest/gr/rande.html#s3_region.
 ///

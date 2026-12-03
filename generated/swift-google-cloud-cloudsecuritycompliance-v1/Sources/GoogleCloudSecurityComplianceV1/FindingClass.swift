@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// A finding is a record of assessment data like security, risk, health, or
 /// privacy.
 ///

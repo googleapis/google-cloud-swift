@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if MetadataService || PipelineService || ScheduleService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Instance of a general artifact.

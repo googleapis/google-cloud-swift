@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GeneratorEvaluations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents evaluation result of a generator.

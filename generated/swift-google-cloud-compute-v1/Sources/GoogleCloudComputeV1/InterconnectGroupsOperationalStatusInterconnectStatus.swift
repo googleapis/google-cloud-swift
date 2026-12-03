@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The status of one Interconnect in the group. The order is arbitrary.

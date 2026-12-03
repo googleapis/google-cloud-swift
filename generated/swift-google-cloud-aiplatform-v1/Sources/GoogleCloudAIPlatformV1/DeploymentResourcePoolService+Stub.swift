@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService
-  import Foundation
   import GoogleCloudLocation
   import GoogleIAMV1
   import GoogleLongRunning

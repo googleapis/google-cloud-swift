@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IndexService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A representation of a collection of database items organized in a way that

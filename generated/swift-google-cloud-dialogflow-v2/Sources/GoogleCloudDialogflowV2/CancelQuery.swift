@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Message to signal cancellation of the current query turn.

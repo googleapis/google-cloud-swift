@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CompletionService
-  import Foundation
   import GoogleLongRunning
   import GoogleRpc
   import GoogleWKT

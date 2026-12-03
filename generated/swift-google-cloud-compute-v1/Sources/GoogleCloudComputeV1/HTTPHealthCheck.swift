@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if HealthChecks || RegionHealthChecks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct HTTPHealthCheck: Codable, Equatable, GoogleWKT._AnyPackable,

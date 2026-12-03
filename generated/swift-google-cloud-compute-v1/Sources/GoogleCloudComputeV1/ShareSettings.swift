@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FutureReservations || NodeGroups || RegionCommitments || ReservationSlots || Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The share setting for reservations and sole tenancy node groups.

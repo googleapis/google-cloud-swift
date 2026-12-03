@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// View for controlling which parts of an entry are to be returned.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

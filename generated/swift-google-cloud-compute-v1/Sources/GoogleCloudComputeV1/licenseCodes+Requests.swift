@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if LicenseCodes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension LicenseCodesClient {

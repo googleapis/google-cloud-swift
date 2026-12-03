@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if EndpointService
-  import Foundation
-
   /// Stage field indicating the current progress of a deployment.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

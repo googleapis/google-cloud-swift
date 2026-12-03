@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlFlagsService
-  import Foundation
   import GoogleGax
 
   extension Clients {

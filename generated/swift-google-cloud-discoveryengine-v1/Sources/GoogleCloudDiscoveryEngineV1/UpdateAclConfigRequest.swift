@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AclConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request message for UpdateAclConfig method.

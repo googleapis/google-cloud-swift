@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NodeTypes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct NodeTypesScopedList: Codable, Equatable, GoogleWKT._AnyPackable,

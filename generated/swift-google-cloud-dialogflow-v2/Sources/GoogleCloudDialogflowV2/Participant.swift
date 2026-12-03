@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a conversation participant (human agent, virtual agent, end-user).

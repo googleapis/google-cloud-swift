@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionUrlMaps || UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// HttpRouteRuleMatch criteria for a request's query parameter.

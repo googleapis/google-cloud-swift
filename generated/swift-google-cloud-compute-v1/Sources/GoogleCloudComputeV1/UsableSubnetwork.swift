@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Subnetworks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Subnetwork which the current user has compute.subnetworks.use permission on.

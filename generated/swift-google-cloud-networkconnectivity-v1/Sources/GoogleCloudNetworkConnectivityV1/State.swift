@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The State enum represents the lifecycle stage of a Network Connectivity
 /// Center resource.
 ///

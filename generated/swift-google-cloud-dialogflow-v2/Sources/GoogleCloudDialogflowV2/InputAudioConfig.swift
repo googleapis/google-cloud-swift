@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Instructs the speech recognizer how to process the audio content.

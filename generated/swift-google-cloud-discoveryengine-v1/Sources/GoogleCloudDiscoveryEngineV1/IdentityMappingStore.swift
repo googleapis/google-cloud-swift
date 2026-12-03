@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IdentityMappingStoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Identity Mapping Store which contains Identity Mapping Entries.

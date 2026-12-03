@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstantSnapshotGroups || RegionInstantSnapshotGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct InstantSnapshotGroupSourceInfo: Codable, Equatable, GoogleWKT._AnyPackable,

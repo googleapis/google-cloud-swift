@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Generators
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleCloudLocation
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleWKT

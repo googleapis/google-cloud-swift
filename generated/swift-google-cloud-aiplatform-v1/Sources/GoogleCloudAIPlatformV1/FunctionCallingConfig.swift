@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService || PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Function calling config.

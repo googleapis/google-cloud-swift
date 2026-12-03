@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendServices || RegionBackendServices
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Message containing information of one individual backend.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SessionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An event represents a message from either the user or agent.

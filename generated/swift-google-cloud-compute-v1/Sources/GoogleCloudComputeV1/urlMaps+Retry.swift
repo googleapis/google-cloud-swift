@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataFoundryService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines a generation strategy based on a high-level task description.

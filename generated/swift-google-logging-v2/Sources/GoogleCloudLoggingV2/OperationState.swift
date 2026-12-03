@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// List of different operation states.
 /// High level state of the operation. This is used to report the job's
 /// current state to the user. Once a long running operation is created,

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Represents the type for a monetizable resource(any entity on which billing
 /// happens). For example, this could be MINUTES for Google Voice and GB for
 /// Google Drive. One SKU can map to multiple monetizable resources.

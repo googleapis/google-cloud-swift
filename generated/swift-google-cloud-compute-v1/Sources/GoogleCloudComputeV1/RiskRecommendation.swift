@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReliabilityRisks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Recommendation for mitigating a reliability risk, including a reference URL.

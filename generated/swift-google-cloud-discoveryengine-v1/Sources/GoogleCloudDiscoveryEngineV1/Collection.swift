@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AclConfigService && AssistantService && CmekConfigService && CollectionService && CompletionService && ControlService && ConversationalSearchService && DataConnectorService && DataStoreService && DocumentService && EngineService && GroundedGenerationService && IdentityMappingStoreService && LicenseConfigService && ProjectService && RankService && RecommendationService && SchemaService && SearchService && SearchTuningService && ServingConfigService && SessionService && SiteSearchEngineService && UserEventService && UserLicenseService && UserStoreService && WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Collection is a container for configuring resources and access to a set of

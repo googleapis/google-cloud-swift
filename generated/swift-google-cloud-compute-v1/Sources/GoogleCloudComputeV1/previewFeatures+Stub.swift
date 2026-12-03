@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PreviewFeatures
-  import Foundation
   import GoogleGax
 
   extension Clients {

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// TileType indicates what type of chart tile it is i.e., visualization chart,
 /// button or text.
 ///

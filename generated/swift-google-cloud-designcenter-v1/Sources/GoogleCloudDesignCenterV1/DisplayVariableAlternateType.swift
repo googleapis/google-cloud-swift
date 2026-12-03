@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Alternate default value type.
 /// Allows you to define an alternative value for predefined use cases, such as
 /// security. If specified, this value can be used instead of the default value

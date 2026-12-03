@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SchemaService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Metadata for Create Schema LRO.

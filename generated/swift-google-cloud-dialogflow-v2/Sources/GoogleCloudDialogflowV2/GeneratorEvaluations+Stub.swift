@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GeneratorEvaluations
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleRpc

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The failover mode when a user initiates a failover on a reservation
 /// determines how writes that are pending replication are handled after the
 /// failover is initiated.

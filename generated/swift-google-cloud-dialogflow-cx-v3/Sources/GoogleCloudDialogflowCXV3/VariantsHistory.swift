@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Experiments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The history of variants update.

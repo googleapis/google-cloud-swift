@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupRunsService || SqlBackupsService || SqlInstancesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Disk encryption status for an instance.

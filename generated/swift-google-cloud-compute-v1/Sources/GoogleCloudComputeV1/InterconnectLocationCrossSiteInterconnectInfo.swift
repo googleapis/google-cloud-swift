@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectLocations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Information about Cross-Site Interconnect wires which may be created

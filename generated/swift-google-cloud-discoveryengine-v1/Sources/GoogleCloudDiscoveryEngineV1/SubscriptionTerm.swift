@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if LicenseConfigService
-  import Foundation
-
   /// Subscription term.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

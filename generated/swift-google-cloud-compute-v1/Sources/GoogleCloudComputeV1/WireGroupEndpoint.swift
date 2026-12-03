@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if WireGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A logical endpoint for the wire group. An endpoint represents a metro that

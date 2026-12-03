@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FutureReservations || StoragePools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Exapool provisioned capacities for each SKU type

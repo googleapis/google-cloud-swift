@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendBuckets || RegionBackendBuckets
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Message containing Cloud CDN configuration for a backend bucket.

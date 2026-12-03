@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RecommendationService
-  import Foundation
   import GoogleLongRunning
   import GoogleWKT
   import GoogleGax

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Interconnects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// MACsec configuration information for the Interconnect connection. Contains

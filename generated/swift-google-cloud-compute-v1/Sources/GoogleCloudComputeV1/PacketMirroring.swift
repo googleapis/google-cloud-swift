@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PacketMirrorings
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a Packet Mirroring resource.

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The type of search to perform. Additional search types may be supported in
 /// the future.
 ///

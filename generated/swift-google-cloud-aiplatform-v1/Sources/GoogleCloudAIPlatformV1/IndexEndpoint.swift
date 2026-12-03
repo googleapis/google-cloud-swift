@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IndexEndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Indexes are deployed into it. An IndexEndpoint can have multiple

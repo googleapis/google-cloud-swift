@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// `SourceContext` represents information about the source of a
 /// protobuf element, like the file in which it is defined.
 public struct WKTSourceContext: Codable, Equatable, GoogleWKT._AnyPackable,

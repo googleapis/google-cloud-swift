@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Networks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The status of update/delete for a consensus peering connection. Only set

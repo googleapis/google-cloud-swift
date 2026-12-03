@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService || EndpointService || FeatureOnlineStoreAdminService || IndexEndpointService || ModelGardenService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A description of resources that to large degree are decided by Vertex AI,

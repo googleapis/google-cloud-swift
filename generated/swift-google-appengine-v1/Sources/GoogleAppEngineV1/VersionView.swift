@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Fields that should be returned when [Version][google.appengine.v1.Version] resources
 /// are retrieved.
 ///

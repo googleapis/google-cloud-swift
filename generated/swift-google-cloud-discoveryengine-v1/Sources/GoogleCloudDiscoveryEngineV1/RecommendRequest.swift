@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RecommendationService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request message for Recommend method.

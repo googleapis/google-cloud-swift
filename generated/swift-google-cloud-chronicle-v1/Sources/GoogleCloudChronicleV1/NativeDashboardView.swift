@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// NativeDashboardView indicates the scope of fields to populate when returning
 /// the dashboard resource.
 ///

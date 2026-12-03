@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Documents
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Metadata related to the Export Data Operations (e.g. ExportDocument).

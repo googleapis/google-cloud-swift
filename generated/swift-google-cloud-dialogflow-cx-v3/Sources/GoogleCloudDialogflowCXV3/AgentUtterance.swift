@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Examples || Playbooks || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// AgentUtterance represents one message sent by the agent.

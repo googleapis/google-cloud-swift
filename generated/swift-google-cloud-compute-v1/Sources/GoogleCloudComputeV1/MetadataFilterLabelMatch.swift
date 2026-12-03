@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ForwardingRules || GlobalForwardingRules || RegionUrlMaps || UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// MetadataFilter label name value pairs that are expected

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Flows || Playbooks || Sessions || TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines the properties of a parameter.

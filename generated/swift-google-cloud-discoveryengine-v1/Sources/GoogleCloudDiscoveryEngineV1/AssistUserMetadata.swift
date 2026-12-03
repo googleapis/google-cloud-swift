@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AssistantService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// User metadata of the request.

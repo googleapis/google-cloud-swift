@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AssistantService || ConversationalSearchService || RecommendationService || SessionService || UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines a user inputed query.

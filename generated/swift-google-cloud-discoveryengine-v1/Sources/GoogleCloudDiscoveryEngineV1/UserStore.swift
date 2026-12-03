@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if UserStoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configures metadata that is used for End User entities.

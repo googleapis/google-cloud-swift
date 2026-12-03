@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

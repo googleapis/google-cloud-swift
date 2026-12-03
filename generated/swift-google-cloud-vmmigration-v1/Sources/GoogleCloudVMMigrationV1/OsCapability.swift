@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// VM operating system (OS) capabilities needed for determining compatibility
 /// with Compute Engine features supported by the migration.
 ///

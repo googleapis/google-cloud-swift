@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionCommitments || Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains Properties set for the reservation.

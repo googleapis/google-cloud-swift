@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if JobService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Statistics information about resource consumption.

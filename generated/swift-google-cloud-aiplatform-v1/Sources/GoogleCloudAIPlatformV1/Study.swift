@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VizierService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A message representing a Study.

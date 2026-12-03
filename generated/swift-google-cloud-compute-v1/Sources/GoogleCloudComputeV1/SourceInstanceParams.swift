@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceTemplates || RegionInstanceTemplates
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A specification of the parameters to use when creating the instance template

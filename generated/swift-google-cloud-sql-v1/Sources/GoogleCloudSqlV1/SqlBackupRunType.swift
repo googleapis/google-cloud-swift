@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupRunsService
-  import Foundation
-
   /// Type of backup (i.e. automated, on demand, etc).
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

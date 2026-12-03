@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeatureRegistryService || FeaturestoreService || JobService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Stats and Anomaly generated at specific timestamp for specific Feature.

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The severity of the event described in a log entry, expressed as one of the
 /// standard severity levels listed below.  For your reference, the levels are
 /// assigned the listed numeric values. The effect of using numeric values other

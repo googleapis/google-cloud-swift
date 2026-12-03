@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TargetPools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct TargetPoolsAddHealthCheckRequest: Codable, Equatable, GoogleWKT._AnyPackable,

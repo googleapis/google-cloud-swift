@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Flows || Pages || Sessions || TestCases || Tools
-  import Foundation
-
   /// Type of a data store.
   /// Determines how search is performed in the data store.
   ///

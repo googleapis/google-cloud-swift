@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlFlagsService
-  import Foundation
-
   /// Scopes of a flag describe where the flag is used.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

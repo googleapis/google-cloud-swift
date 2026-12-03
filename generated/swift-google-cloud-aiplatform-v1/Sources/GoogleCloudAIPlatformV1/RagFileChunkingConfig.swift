@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VertexRagDataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specifies the size and overlap of chunks for RagFiles.

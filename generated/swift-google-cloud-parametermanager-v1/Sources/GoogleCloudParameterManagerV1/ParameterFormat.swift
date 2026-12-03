@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Option to specify the format of a Parameter resource (UNFORMATTED / YAML /
 /// JSON). This option is user specified at the time of creation of the resource
 /// and is immutable.

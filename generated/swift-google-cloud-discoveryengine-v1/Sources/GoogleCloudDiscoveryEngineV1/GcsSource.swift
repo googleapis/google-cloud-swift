@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CompletionService || DocumentService || UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Cloud Storage location for input content.

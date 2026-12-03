@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlAvailableDatabaseVersionsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service that exposes Cloud SQL database versions information. This

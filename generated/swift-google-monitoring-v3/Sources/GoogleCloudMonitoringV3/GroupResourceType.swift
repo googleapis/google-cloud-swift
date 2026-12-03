@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The supported resource types that can be used as values of
 /// `group_resource.resource_type`.
 /// `INSTANCE` includes `gce_instance` and `aws_ec2_instance` resource types.

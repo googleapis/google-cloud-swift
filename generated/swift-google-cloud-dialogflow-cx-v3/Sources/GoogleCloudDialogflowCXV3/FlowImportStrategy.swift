@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Flows
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The flow import strategy used for resource conflict resolution associated

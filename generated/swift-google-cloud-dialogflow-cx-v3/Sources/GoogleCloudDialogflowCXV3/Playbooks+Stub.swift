@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Playbooks
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleRpc

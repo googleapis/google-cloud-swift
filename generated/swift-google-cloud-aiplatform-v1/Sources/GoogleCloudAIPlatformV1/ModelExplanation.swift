@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ModelService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Aggregated explanation metrics for a Model over a set of instances.

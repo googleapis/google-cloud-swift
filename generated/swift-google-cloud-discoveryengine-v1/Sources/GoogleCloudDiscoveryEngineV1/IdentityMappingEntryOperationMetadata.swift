@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IdentityMappingStoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// IdentityMappingEntry LongRunningOperation metadata for

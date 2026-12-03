@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiTuningService || LlmUtilityService || PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration for speech generation.

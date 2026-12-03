@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Routers || Routes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Additional route parameters.

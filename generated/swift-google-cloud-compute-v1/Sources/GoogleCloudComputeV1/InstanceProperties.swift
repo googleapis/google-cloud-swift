@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceTemplates || Instances || MachineImages || RegionInstanceTemplates || RegionInstances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct InstanceProperties: Codable, Equatable, GoogleWKT._AnyPackable,

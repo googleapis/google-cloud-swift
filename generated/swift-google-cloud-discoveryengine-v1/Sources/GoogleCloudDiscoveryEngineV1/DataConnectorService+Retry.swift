@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataConnectorService
-  import Foundation
   import GoogleLongRunning
   import GoogleRpc
   import GoogleWKT

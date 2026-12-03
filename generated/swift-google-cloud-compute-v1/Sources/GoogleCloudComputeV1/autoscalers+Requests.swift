@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Autoscalers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension AutoscalersClient {

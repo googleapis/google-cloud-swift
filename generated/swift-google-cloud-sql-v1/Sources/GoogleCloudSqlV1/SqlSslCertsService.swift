@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlSslCertsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to manage SSL certs for Cloud SQL instances.

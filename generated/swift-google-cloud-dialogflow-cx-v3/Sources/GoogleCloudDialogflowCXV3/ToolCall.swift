@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Flows || Pages || Playbooks || Sessions || TestCases || TransitionRouteGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a call of a specific tool's action with the specified inputs.

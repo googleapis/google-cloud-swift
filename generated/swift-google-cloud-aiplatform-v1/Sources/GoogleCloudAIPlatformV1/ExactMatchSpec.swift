@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EvaluationService || GenAiTuningService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Spec for exact match metric - returns 1 if prediction and reference exactly

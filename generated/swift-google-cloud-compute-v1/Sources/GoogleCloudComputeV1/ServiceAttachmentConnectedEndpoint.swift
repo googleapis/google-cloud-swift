@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ServiceAttachments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] A connection connected to this service attachment.

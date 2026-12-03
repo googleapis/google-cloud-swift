@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagerResizeRequests || RegionInstanceGroupManagerResizeRequests
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct InstanceGroupManagerResizeRequestStatusLastAttempt: Codable, Equatable, GoogleWKT

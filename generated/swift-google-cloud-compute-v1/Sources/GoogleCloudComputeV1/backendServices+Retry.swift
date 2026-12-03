@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendServices
-  import Foundation
   import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 

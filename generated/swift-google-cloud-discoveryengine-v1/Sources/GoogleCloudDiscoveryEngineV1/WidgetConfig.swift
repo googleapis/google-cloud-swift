@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// WidgetConfig captures configs at the Widget level.

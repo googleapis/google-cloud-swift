@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Sessions || TestCases
-  import Foundation
-
   /// Audio encoding of the audio content sent in the conversational query request.
   /// Refer to the
   /// [Cloud Speech API

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if WireGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A resource that represents a group of redundant wires.

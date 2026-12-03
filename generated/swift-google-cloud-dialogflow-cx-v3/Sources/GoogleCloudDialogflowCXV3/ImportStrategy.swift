@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Flows || Playbooks
-  import Foundation
-
   /// Import strategies for the conflict resolution of resources (i.e. intents,
   /// entities, and webhooks) with identical display names during import
   /// operations.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AgentAnomalyDetectionService || DatasetService || DeploymentResourcePoolService || EndpointService || FeatureOnlineStoreAdminService || FeatureRegistryService || FeaturestoreService || GenAiTuningService || IndexEndpointService || IndexService || JobService || MetadataService || MigrationService || ModelGardenService || ModelService || NotebookService || PersistentResourceService || PipelineService || ReasoningEngineExecutionService || ReasoningEngineService || ScheduleService || SessionService || SpecialistPoolService || TensorboardService || VertexRagDataService || VertexRagService || VizierService
-  import Foundation
   public import GoogleRpc
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

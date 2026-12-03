@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if HttpsHealthChecks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for the `httpsHealthChecks` resource.

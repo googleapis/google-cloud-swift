@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ControlService
-  import Foundation
   import GoogleLongRunning
   import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax

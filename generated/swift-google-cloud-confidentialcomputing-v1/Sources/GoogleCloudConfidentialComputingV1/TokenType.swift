@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Token type enum contains the different types of token responses Confidential
 /// Space supports
 ///

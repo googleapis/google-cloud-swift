@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupRunsService
-  import Foundation
-
   /// The status of a backup run.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

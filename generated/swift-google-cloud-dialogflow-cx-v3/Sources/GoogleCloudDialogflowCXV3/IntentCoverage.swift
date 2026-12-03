@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Intent coverage represents the percentage of all possible intents in the

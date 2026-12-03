@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DocumentService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The Spanner source for importing data

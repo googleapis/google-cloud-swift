@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Autoscalers || RegionAutoscalers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Scaling based on user-defined schedule. The message describes a single

@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Environments || Participants || Sessions
-  import Foundation
-
   /// Audio encoding of the output audio format in Text-To-Speech.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Experiments
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleWKT

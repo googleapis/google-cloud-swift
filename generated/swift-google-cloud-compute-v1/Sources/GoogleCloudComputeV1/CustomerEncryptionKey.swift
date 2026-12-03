@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Disks || ImageFamilyViews || ImageViews || Images || InstanceGroupManagers || InstanceTemplates || Instances || MachineImages || RegionDisks || RegionInstanceGroupManagers || RegionInstanceTemplates || RegionInstances || RegionSnapshots || Snapshots
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct CustomerEncryptionKey: Codable, Equatable, GoogleWKT._AnyPackable,

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The level of granularity the
 /// [ChannelPartnerLink][google.cloud.channel.v1.ChannelPartnerLink] will
 /// display.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EvaluationService || GenAiTuningService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Rouge metric value for an instance.

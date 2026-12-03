@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Pages || Sessions || TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A form is a data model that groups related parameters that can be collected

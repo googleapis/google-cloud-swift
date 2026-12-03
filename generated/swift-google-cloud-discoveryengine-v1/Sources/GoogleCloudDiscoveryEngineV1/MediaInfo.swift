@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RecommendationService || UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Media-specific user event information.

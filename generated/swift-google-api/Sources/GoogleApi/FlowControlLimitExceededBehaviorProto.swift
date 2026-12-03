@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The behavior to take when the flow control limit is exceeded.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

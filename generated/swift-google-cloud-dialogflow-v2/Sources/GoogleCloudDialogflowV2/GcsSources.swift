@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationDatasets || Documents
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Google Cloud Storage location for the inputs.

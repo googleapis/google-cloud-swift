@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if EvaluationService || GenAiTuningService
-  import Foundation
-
   /// Pairwise prediction autorater preference.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ForwardingRules || GlobalForwardingRules
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Reference to an extension resource that is attached to this ForwardingRule.

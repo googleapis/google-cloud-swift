@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReservationSlots
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct ReservationSlotPhysicalTopology: Codable, Equatable, GoogleWKT._AnyPackable,

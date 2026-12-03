@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AcceleratorTypes || FutureReservations || RegionCommitments || Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Standardized resource metadata common to all compute resources.

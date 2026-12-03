@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlConnectService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Connect settings retrieval response.

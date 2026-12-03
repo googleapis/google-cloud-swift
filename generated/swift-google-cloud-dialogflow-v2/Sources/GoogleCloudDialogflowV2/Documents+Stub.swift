@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Documents
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
   import GoogleRpc

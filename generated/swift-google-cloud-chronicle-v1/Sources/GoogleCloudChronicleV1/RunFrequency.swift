@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// RunFrequency indicates the run frequency at which a YARA-L 2 rule will run if
 /// enabled.
 ///

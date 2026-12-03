@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionDisks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct RegionDisksRemoveResourcePoliciesRequest: Codable, Equatable, GoogleWKT

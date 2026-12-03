@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configurations (e.g. inference timeout) that are applied on your endpoints.

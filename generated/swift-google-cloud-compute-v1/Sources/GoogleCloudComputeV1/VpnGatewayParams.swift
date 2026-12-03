@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VpnGateways
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct VpnGatewayParams: Codable, Equatable, GoogleWKT._AnyPackable,
