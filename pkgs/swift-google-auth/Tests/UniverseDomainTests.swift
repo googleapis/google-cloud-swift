@@ -186,6 +186,7 @@ import Testing
       "private.apis-s3ns.fr",
       "restricted.apis-s3ns.fr",
       "www.apis-s3ns.fr",
+      "www.apis-tpclp.goog",
       "my-psc.p.apis-s3ns.fr",
       ".p.apis-tpclp.goog",
       "..p.apis-tpclp.goog",
@@ -321,6 +322,30 @@ import Testing
           allowQuery: false
         )
       }
+    }
+  }
+
+  @Test func resolveServiceEndpointPreservesHostForLegacyWWW() throws {
+    let endpoint = try _UniverseDomain.default.resolveServiceEndpoint(
+      override: "https://www.googleapis.com/oauth2/v4/token",
+      service: "oauth2",
+      defaultPath: "/token",
+      settingName: "token_uri",
+      allowCustomHosts: false
+    )
+    #expect(endpoint.url.absoluteString == "https://www.googleapis.com/oauth2/v4/token")
+    #expect(endpoint.hostHeader == nil)
+  }
+
+  @Test func resolveServiceEndpointRejectsWWWInCustomUniverse() {
+    #expect(throws: CredentialsError.self) {
+      _ = try _UniverseDomain("apis-tpclp.goog").resolveServiceEndpoint(
+        override: "https://www.apis-tpclp.goog/v1/token",
+        service: "sts",
+        defaultPath: "/v1/token",
+        settingName: "token_url",
+        allowCustomHosts: false
+      )
     }
   }
 }

@@ -244,11 +244,13 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
   /// multi-service VIP whose requests require an explicit `Host: <service>.<universeDomain>`
   /// header so Google Front End can route them to the target service.
   ///
-  /// Matches VPC Service Controls (`private`, `restricted`), `www`, and Private Service Connect
-  /// consumer endpoints (`<endpoint>.p`, requiring non-empty dot-separated labels before `.p`).
+  /// Matches VPC Service Controls (`private`, `restricted`) and Private Service Connect consumer
+  /// endpoints (`<endpoint>.p`, requiring non-empty dot-separated labels before `.p`).
+  /// Intentionally excludes `www`, which serves legacy paths such as `/oauth2/v4/token` under its
+  /// own `Host` header rather than `oauth2.googleapis.com`.
   private static func isSharedGatewayPrefix(_ prefixLower: String) -> Bool {
-    // VPC-SC private/restricted Google Access VIPs and shared `www` gateway.
-    if prefixLower == "private" || prefixLower == "restricted" || prefixLower == "www" {
+    // VPC-SC private/restricted Google Access VIPs.
+    if prefixLower == "private" || prefixLower == "restricted" {
       return true
     }
     // Private Service Connect consumer endpoints (`<endpoint>.p.<universeDomain>`):
@@ -267,7 +269,10 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
     isDefaultUniverse: Bool,
     allowServiceHyphenPrefix: Bool
   ) -> Bool {
-    if prefixLower == serviceLower || isSharedGatewayPrefix(prefixLower) {
+    if prefixLower == serviceLower
+      || (isDefaultUniverse && prefixLower == "www")
+      || isSharedGatewayPrefix(prefixLower)
+    {
       return true
     }
     if !prefixLower.contains(".") {
