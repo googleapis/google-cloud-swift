@@ -16,7 +16,6 @@
 
 #if RecommendationService
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

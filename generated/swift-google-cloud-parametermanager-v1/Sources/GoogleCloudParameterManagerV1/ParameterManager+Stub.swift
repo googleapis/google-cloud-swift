@@ -15,7 +15,6 @@
 // limitations under the License.
 
 import GoogleCloudLocation
-import GoogleWKT
 import GoogleGax
 
 extension Clients {

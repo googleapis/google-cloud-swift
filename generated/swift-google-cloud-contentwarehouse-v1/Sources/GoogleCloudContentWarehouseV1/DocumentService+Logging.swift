@@ -15,9 +15,7 @@
 // limitations under the License.
 
 import Foundation
-import GoogleIAMV1
 import GoogleLongRunning
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 

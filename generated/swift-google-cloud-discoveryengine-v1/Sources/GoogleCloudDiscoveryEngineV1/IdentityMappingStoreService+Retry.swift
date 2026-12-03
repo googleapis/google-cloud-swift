@@ -16,8 +16,6 @@
 
 #if IdentityMappingStoreService
   import GoogleLongRunning
-  import GoogleRpc
-  import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

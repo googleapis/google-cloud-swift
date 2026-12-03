@@ -16,7 +16,6 @@
 
 import Foundation
 import GoogleApi
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 

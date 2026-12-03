@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ZoneOperations
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendServices
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

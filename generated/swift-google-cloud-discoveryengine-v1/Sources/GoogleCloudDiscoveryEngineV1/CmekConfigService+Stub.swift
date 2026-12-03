@@ -16,8 +16,6 @@
 
 #if CmekConfigService
   import GoogleLongRunning
-  import GoogleRpc
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

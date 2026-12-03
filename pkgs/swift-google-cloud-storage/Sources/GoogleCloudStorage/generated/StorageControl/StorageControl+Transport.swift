@@ -18,10 +18,7 @@
 @_spi(GoogleCloudInternal) import GoogleGaxGRPC
 import GoogleIAMV1
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 internal import StorageControlProtos
-@_spi(GoogleCloudInternal) import GoogleWKTConvert
 internal import SwiftProtobuf
 
 extension Clients {

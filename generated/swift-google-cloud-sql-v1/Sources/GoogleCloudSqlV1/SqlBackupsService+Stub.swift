@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

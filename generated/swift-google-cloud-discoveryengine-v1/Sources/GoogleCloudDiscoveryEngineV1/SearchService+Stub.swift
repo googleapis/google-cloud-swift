@@ -16,7 +16,6 @@
 
 #if SearchService
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

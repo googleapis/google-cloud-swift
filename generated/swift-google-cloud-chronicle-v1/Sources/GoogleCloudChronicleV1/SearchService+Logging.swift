@@ -16,9 +16,6 @@
 
 import Foundation
 import GoogleLongRunning
-import GoogleRpc
-import GoogleType
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 

@@ -17,7 +17,6 @@
 #if SessionEntityTypes
   import GoogleCloudLocation
   import GoogleLongRunning
-  import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

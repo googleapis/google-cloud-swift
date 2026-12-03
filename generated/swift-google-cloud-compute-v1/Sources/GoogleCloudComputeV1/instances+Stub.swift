@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Instances
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

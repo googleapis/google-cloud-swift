@@ -16,7 +16,6 @@
 
 #if LicenseConfigService
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

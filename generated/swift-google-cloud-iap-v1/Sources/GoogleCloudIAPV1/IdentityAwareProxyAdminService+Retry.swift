@@ -15,7 +15,6 @@
 // limitations under the License.
 
 import GoogleIAMV1
-import GoogleWKT
 @_spi(GoogleCloudInternal) import GoogleGax
 
 extension Clients {

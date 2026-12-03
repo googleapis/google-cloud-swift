@@ -15,7 +15,6 @@
 // limitations under the License.
 
 import GoogleApi
-import GoogleWKT
 import GoogleGax
 
 extension Clients {
