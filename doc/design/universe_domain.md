@@ -33,7 +33,7 @@ For Application Default Credentials (`ADC`), `CredentialsConfiguration.adc(_:)` 
 - **User Account Credentials**: `UserCredentials` parses `"universe_domain"` from JSON and accepts an optional `universeDomain` parameter. In accordance with AIP-4116, `UserCredentials.validateUniverseDomain(_:)` fails initialization immediately with `CredentialsError.notSupported` if either value resolves to anything other than `"googleapis.com"`, and `token_uri` overrides are validated against `_UniverseDomain.default.resolveServiceEndpoint(override:service:defaultPath:settingName:)` (`service: "oauth2"`).
 - **Impersonated Service Account Credentials**:
   - When initialized with a `targetPrincipal`, the IAM Credentials endpoint defaults to `https://iamcredentials.<universe>/v1/projects/-/serviceAccounts/<principal>:generateAccessToken` via `_UniverseDomain.serviceURL(service:path:)`. When no explicit `universeDomain` override is set on `ImpersonatedCredentials`, `universeDomain()` delegates dynamically to `sourceCredentials.universeDomain()`, and `ImpersonatedTokenProvider` dynamically constructs the IAM Credentials endpoint from the source credential's resolved `_UniverseDomain`.
-  - When initialized with an explicit `impersonationURLString` (such as from an `impersonated_service_account` JSON payload), `_UniverseDomain.validateServiceEndpoint(_:service:settingName:requireNonRootPath:allowQuery:allowCustomHosts:)` with `allowCustomHosts: false` validates structural URL invariants, derives any required `<service>.<universe>` `Host` header for shared gateways (`private`, `restricted`, `<psc>.p`), and requires the hostname to match the effective `_UniverseDomain` (global `iamcredentials.<universe>`, `.rep.` regional `iamcredentials.<region>.rep.<universe>` or `{purpose}-iamcredentials.<region>.rep.<universe>`, GDU regional `iamcredentials.<region>.googleapis.com`, locational `<region>-iamcredentials.<universe>`, GDU `www.googleapis.com`, shared gateways, or loopback `localhost`/`127.0.0.1`/`::1`), rejecting cross-universe and arbitrary third-party hosts. By contrast, `ExternalAccountCredentials` uses `allowCustomHosts: true` (via `resolveServiceEndpoint`) so custom enterprise STS proxy hosts are permitted while shared gateways receive `Host: sts.<universe>` and cross-universe `sts`, `private`, `restricted`, `www`, `.p.`, and `.googleapis.com` hosts are rejected.
+  - When initialized with an explicit `impersonationURLString` (such as from an `impersonated_service_account` JSON payload), `_UniverseDomain.validateServiceEndpoint` validates the URL with `allowCustomHosts: false` (see [Service Endpoint Validation](#service-endpoint-validation)).
   - In `ImpersonatedServiceAccountParser`, conflicts between the `ADC` universe domain override, the outer JSON `"universe_domain"`, and any embedded `source_credentials["universe_domain"]` are rejected with `CredentialsError.parseError`.
   - Using `UserCredentials` as `sourceCredentials` for a non-default universe domain is rejected with `CredentialsError.notSupported`.
   - Before `ImpersonatedTokenProvider` calls `sourceCredentials.headers()`, it validates the source credentials against the target universe domain via `sourceCredentials.validateUniverseDomain(_:)`, throwing a non-retryable `CredentialsError.cannotFetchToken` wrapping `CredentialsError.parseError` on mismatch so source tokens are never sent to another universe's IAM endpoint.
@@ -42,6 +42,23 @@ For Application Default Credentials (`ADC`), `CredentialsConfiguration.adc(_:)` 
   - Otherwise, `MDSAccessTokenProvider.fetchUniverseDomain()` sends a `GET /computeMetadata/v1/universe/universe-domain` request with `Metadata-Flavor: Google`, verifies that any 2xx response carries `Metadata-Flavor: Google` (ASCII case-insensitive across all present `Metadata-Flavor` headers) before reading the response body, and caches the resolved `_UniverseDomain` in `MDSUniverseDomainCache`.
   - If the metadata server returns HTTP 404 or a validated 2xx empty/whitespace-only body, `fetchUniverseDomain()` returns `_UniverseDomain.default`.
   - Non-retryable errors (such as 4xx status codes other than 404, 408, and 429, and missing/invalid `Metadata-Flavor` headers on 2xx responses) are cached as permanent errors in `MDSUniverseDomainCache`, while transient 5xx, 408, 429, and network errors propagate without poisoning the cache. Task cancellation (`CancellationError`) is never cached as a permanent error, and `MDSUniverseDomainCache` cancels any in-flight task on `deinit`.
+
+### Service Endpoint Validation
+
+`_UniverseDomain.validateServiceEndpoint(_:service:settingName:requireNonRootPath:allowQuery:allowCustomHosts:)` (and `resolveServiceEndpoint` when an override is present) validates explicit HTTPS service URLs against the credential's effective `<universe>`:
+
+- **Structural checks**: Requires `https`, a non-empty host, no userinfo or fragment, and optional non-root path / no-query constraints.
+- **Allowed hostnames for `<service>` in `<universe>`**:
+  - Global: `<service>.<universe>`
+  - Regional (`.rep.`): `<service>.<region>.rep.<universe>` and `{purpose}-<service>.<region>.rep.<universe>`
+  - Locational: `<region>-<service>.<universe>`
+  - GDU-only legacy patterns: `<service>.<region>.googleapis.com` and `www.googleapis.com`
+  - Shared gateways: `private.<universe>`, `restricted.<universe>`, and `<endpoint>.p.<universe>` (non-empty dot-separated labels before `.p`)
+  - Loopback: `localhost`, `127.0.0.1`, `::1`
+- **Shared gateway `Host` header**: Shared gateways (`private`, `restricted`, `<endpoint>.p`) receive an explicit `Host: <service>.<universe>` override so Google Front End routes the request to the target service. `www.googleapis.com` preserves its own `Host` header so legacy paths such as `/oauth2/v4/token` continue to work.
+- **Custom hosts (`allowCustomHosts`)**:
+  - `ImpersonatedCredentials` uses `allowCustomHosts: false`, rejecting cross-universe and arbitrary third-party hosts.
+  - `ExternalAccountCredentials` (STS `token_url`) and `UserCredentials` (`token_uri`) use `allowCustomHosts: true` via `resolveServiceEndpoint`, permitting custom enterprise proxy hosts while rejecting cross-universe `<service>`, `private`, `restricted`, `www`, `.p.`, `.rep.`, and `.googleapis.com` hosts.
 
 ## 2. HTTP Transport and Endpoint Resolution
 
