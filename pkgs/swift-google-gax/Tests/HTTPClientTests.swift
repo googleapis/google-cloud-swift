@@ -217,6 +217,9 @@ import NIOHTTP1
     "file:///etc/passwd",
     "http:///",
     "https:///",
+    "https://example.googleapis.com%0D%0A",
+    "https://example.googleapis.com%20",
+    "https://example%2Egoogleapis.com",
   ]) func badEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
@@ -239,6 +242,9 @@ import NIOHTTP1
     "file:///etc/passwd",
     "http:///",
     "https:///",
+    "https://example.googleapis.com%0D%0A",
+    "https://example.googleapis.com%20",
+    "https://example%2Egoogleapis.com",
   ]) func badDefaultEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
@@ -1620,6 +1626,40 @@ import NIOHTTP1
       defaultEndpoint: "https://example.googleapis.com",
       universeDomain: "googleapis.com"
     )
+    let error = await #expect(throws: RequestError.self) {
+      _ = try await client.newRequest(uri: badURI)
+    }
+    guard case .badURL(let rejected) = error else {
+      Issue.record("Expected RequestError.badURL, got \(String(describing: error))")
+      return
+    }
+    #expect(rejected == badURI)
+  }
+
+  @Test func newRequestURIGatewayRejectsPercentEncodedHostBeforeFetchingCredentials() async throws {
+    struct GuardedCredentials: CredentialsProtocol {
+      func _universeDomain() async throws -> _UniverseDomain {
+        Issue.record("_universeDomain() must not be called when URI validation fails")
+        return .default
+      }
+      func headers() async throws -> AuthHeaders {
+        Issue.record("headers() must not be called when URI validation fails")
+        return [("authorization", "Bearer secret-token")]
+      }
+    }
+    let mock = MockHTTPClient { (_, _) in
+      Issue.record("HTTP request must not be sent when URI validation fails")
+      return HTTPClientResponse(version: .http1_1, status: .ok)
+    }
+    let client = try _HTTPClient(
+      mock,
+      endpoint: "https://private.googleapis.com",
+      credentials: GuardedCredentials(),
+      defaultEndpoint: "https://example.googleapis.com",
+      universeDomain: "googleapis.com"
+    )
+    let badURI =
+      "https://example.us-central1%0D%0A%0D%0AGET%20%2Fsecret%20HTTP%2F1.rep.googleapis.com/upload?upload_id=1"
     let error = await #expect(throws: RequestError.self) {
       _ = try await client.newRequest(uri: badURI)
     }

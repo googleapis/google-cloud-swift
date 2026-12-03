@@ -129,6 +129,9 @@ import Testing
     "file:///etc/passwd",
     "ftp://storage.googleapis.com",
     "://storage.googleapis.com",
+    "https://example.googleapis.com%0D%0A",
+    "https://example.googleapis.com%20",
+    "example.googleapis.com%0D%0A",
   ]) func badEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
@@ -160,6 +163,9 @@ import Testing
     "file:///etc/passwd",
     "ftp://storage.googleapis.com",
     "://storage.googleapis.com",
+    "https://example.googleapis.com%0D%0A",
+    "https://example.googleapis.com%20",
+    "example.googleapis.com%0D%0A",
   ]) func badDefaultEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {

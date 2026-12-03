@@ -173,6 +173,162 @@ import Testing
         defaultEndpoint: "https:///"
       )
     }
+
+    #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: "[::1]:8080",
+        defaultEndpoint: "https://test.googleapis.com",
+        allowsBareHost: false
+      )
+    }
+  }
+
+  @Test(arguments: [
+    "https://example.googleapis.com%0D%0A",
+    "https://example.googleapis.com%20",
+    "https://example.googleapis.com%2Ffoo",
+    "https://example.googleapis.com%3A8443",
+    "https://user%40example.googleapis.com",
+    "https://example%2Egoogleapis.com",
+    "https://%65xample.googleapis.com",
+    "https://example.googleapis.com%00",
+    "https://example.googleapis.com%0D%0A:8080",
+  ])
+  func rejectsPercentEncodedEndpointHost(badEndpoint: String) {
+    for allowsBareHost in [false, true] {
+      let error = #expect(throws: ClientError.self) {
+        _ = try _ResolvedEndpoint.resolve(
+          endpoint: badEndpoint,
+          defaultEndpoint: "https://example.googleapis.com",
+          allowsBareHost: allowsBareHost
+        )
+      }
+      guard case .invalidEndpoint(let msg) = error else {
+        Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: error))")
+        return
+      }
+      #expect(msg == badEndpoint)
+    }
+
+    let defaultError = #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: nil,
+        defaultEndpoint: badEndpoint
+      )
+    }
+    guard case .invalidEndpoint(let msg) = defaultError else {
+      Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: defaultError))")
+      return
+    }
+    #expect(msg == badEndpoint)
+  }
+
+  @Test(arguments: [
+    "example.googleapis.com%0D%0A",
+    "example.googleapis.com%20",
+    "example%2Egoogleapis.com",
+    "example.googleapis.com%0D%0A:8080",
+    "example.googleapis.com:8080%0D%0A",
+  ])
+  func rejectsPercentEncodedBareHost(badEndpoint: String) {
+    let error = #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: badEndpoint,
+        defaultEndpoint: "https://example.googleapis.com",
+        allowsBareHost: true
+      )
+    }
+    guard case .invalidEndpoint(let msg) = error else {
+      Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: error))")
+      return
+    }
+    #expect(msg == badEndpoint)
+
+    let defaultError = #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: nil,
+        defaultEndpoint: badEndpoint,
+        allowsBareHost: true
+      )
+    }
+    guard case .invalidEndpoint(let msg) = defaultError else {
+      Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: defaultError))")
+      return
+    }
+    #expect(msg == badEndpoint)
+  }
+
+  @Test(arguments: [
+    (
+      endpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantURL: "https://example.googleapis.com",
+      wantHost: "example.googleapis.com"
+    ),
+    (
+      endpoint: "HTTPS://EXAMPLE.GOOGLEAPIS.COM:443/v1?x=1",
+      allowsBareHost: false,
+      wantURL: "https://EXAMPLE.GOOGLEAPIS.COM:443",
+      wantHost: "EXAMPLE.GOOGLEAPIS.COM"
+    ),
+    (
+      endpoint: "http://localhost:8080",
+      allowsBareHost: false,
+      wantURL: "http://localhost:8080",
+      wantHost: "localhost"
+    ),
+    (
+      endpoint: "localhost:8080",
+      allowsBareHost: true,
+      wantURL: "https://localhost:8080",
+      wantHost: "localhost"
+    ),
+    (
+      endpoint: "http://[::1]",
+      allowsBareHost: false,
+      wantURL: "http://[::1]",
+      wantHost: "[::1]"
+    ),
+    (
+      endpoint: "http://[::1]:8080",
+      allowsBareHost: false,
+      wantURL: "http://[::1]:8080",
+      wantHost: "[::1]"
+    ),
+    (
+      endpoint: "[::1]",
+      allowsBareHost: true,
+      wantURL: "https://[::1]",
+      wantHost: "[::1]"
+    ),
+    (
+      endpoint: "[::1]:8080",
+      allowsBareHost: true,
+      wantURL: "https://[::1]:8080",
+      wantHost: "[::1]"
+    ),
+    (
+      endpoint: "https://[2001:db8::1]:443",
+      allowsBareHost: false,
+      wantURL: "https://[2001:db8::1]:443",
+      wantHost: "[2001:db8::1]"
+    ),
+  ])
+  func normalizesValidEndpoints(
+    endpoint: String,
+    allowsBareHost: Bool,
+    wantURL: String,
+    wantHost: String
+  ) throws {
+    let resolved = try _ResolvedEndpoint.resolve(
+      endpoint: endpoint,
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: allowsBareHost
+    )
+    #expect(resolved.baseURL.url?.absoluteString == wantURL)
+    #expect(resolved.baseURL.path == "")
+    #expect(resolved.baseURL.queryItems == nil)
+    #expect(resolved.host == wantHost)
   }
 
   @Test func endpointResolutionWithUniverseDomain() throws {
@@ -520,6 +676,125 @@ import Testing
       endpoint: "https://private.googleapis.com",
       universeDomain: "GOOGLEAPIS.COM",
       uri: "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    // Percent-encoded hostnames (CRLF smuggling, control chars, encoded valid ASCII)
+    (
+      endpoint: "https://private.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri:
+        "https://example.us-central1%0D%0A%0D%0AGET%20%2Fsecret%20HTTP%2F1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://my-psc.p.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://us-central1%0D%0A-example.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://restricted.my-universe.com",
+      universeDomain: "my-universe.com",
+      uri: "https://example.us-central1%0D%0A.rep.my-universe.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.us-central1%0D%0A.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://%65xample.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example%2Egoogleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.us%2Dcentral1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://private.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://%70rivate.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: "http://localhost:8080",
+      universeDomain: "googleapis.com",
+      uri: "http://%6cocalhost:8080/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://private.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://example.us-central1%00.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://private.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://example.us-central1%20x.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://private.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://example.us-central1%2Ffoo.rep.googleapis.com/upload?upload_id=1"
+    ),
+    // Unencoded RFC 3986 sub-delims, non-DNS characters, invalid hyphen placement, & IDNA
+    (
+      endpoint: "https://private.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://example.us-central1;x=1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://us-central1;x=1-example.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.us_central1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.us~central1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.-us-central1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.us-central1-.rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://-us-central1-example.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://us-central1--example.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.ü.rep.googleapis.com/upload?upload_id=1"
+    ),
+    // Malformed gateway `baseHost` attempting cross-host routing
+    (
+      endpoint: "https://private;x=1.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://example.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://bad..p.googleapis.com",
+      universeDomain: "googleapis.com",
+      uri: "https://example.googleapis.com/upload?upload_id=1"
     ),
   ])
   func resolveRequestURIFailure(

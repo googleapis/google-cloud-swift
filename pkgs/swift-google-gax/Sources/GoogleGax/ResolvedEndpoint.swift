@@ -157,28 +157,32 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// - Parameter uri: The absolute session URI to validate (for example, from an HTTP `Location`
   ///   header).
   /// - Returns: The outbound request `URLComponents` and its HTTP `Host` header value.
-  /// - Throws: `RequestError.badURL(uri)` if `uri` is malformed or relative, contains userinfo or a
-  ///   fragment, uses a different scheme (such as an `https` to `http` downgrade) or disallowed
-  ///   port, or targets an untrusted host, different service, different region (when pinned), or
-  ///   different universe domain.
+  /// - Throws: `RequestError.badURL(uri)` if `uri` is malformed or relative, contains userinfo, a
+  ///   fragment, percent-encoded hostnames, or invalid DNS host labels, uses a different scheme
+  ///   (such as an `https` to `http` downgrade) or disallowed port, or targets an untrusted host,
+  ///   different service, different region (when pinned), or different universe domain.
   public func resolveRequestURI(
     _ uri: String
   ) throws -> (components: URLComponents, hostHeader: String) {
-    // Reject relative or unparsable URIs, embedded credentials, fragments, and scheme mismatches
-    // (preventing `https` to `http` downgrades).
+    // Reject relative or unparsable URIs, embedded credentials, fragments, percent-encoded
+    // hostnames, and scheme mismatches (preventing `https` to `http` downgrades).
     guard let parsed = URLComponents(string: uri),
       parsed.user == nil,
       parsed.password == nil,
       parsed.fragment == nil,
       let uriScheme = parsed.scheme?.lowercased(),
-      let uriHost = parsed.host?.lowercased(),
-      !uriHost.isEmpty,
+      let rawHost = parsed.host,
+      !rawHost.isEmpty,
+      parsed.percentEncodedHost == rawHost,
+      !rawHost.contains("%"),
+      parsed.url != nil,
       let baseScheme = self.baseURL.scheme?.lowercased(),
       let baseHost = self.baseURL.host?.lowercased(),
       uriScheme == baseScheme
     else {
       throw RequestError.badURL(uri)
     }
+    let uriHost = rawHost.lowercased()
 
     let defaultPort = (uriScheme == "https") ? 443 : 80
     let uriPort = parsed.port ?? defaultPort
@@ -196,7 +200,9 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       resolvedHostHeader = self.hostHeader
     } else if !universeRaw.isEmpty,
       let service = self.service?.lowercased(),
-      !service.contains("."),
+      Self.isValidDNSLabel(service),
+      Self.isValidDNSName(baseHost),
+      Self.isValidDNSName(uriHost),
       baseHost.hasSuffix(".\(universeRaw)"),
       !Self.isRegionalServiceHost(baseHost, service: service, universeDomain: universeRaw),
       uriHost == "\(service).\(universeRaw)"
@@ -239,13 +245,35 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     guard !universeDomain.isEmpty, host.hasSuffix(suffix) else { return false }
     let prefix = host.dropLast(suffix.count)
     let parts = prefix.split(separator: ".", omittingEmptySubsequences: false)
-    if parts.count == 3 && parts[0] == service && !parts[1].isEmpty && parts[2] == "rep" {
-      return true
+    if parts.count == 3 && parts[0] == service && parts[2] == "rep" {
+      return isValidDNSLabel(parts[1])
     }
     if parts.count == 1 && parts[0].hasSuffix("-\(service)") {
-      return !parts[0].dropLast(service.count + 1).isEmpty
+      return isValidDNSLabel(parts[0].dropLast(service.count + 1))
     }
     return false
+  }
+
+  /// Returns `true` when `host` consists of one or more dot-separated valid ASCII DNS labels.
+  private static func isValidDNSName(_ host: String) -> Bool {
+    guard !host.isEmpty else { return false }
+    return host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy {
+      isValidDNSLabel($0)
+    }
+  }
+
+  /// Returns `true` when `label` is a non-empty ASCII DNS label (`[A-Za-z0-9-]`) without a
+  /// leading or trailing hyphen.
+  private static func isValidDNSLabel(_ label: some StringProtocol) -> Bool {
+    guard !label.isEmpty, !label.hasPrefix("-"), !label.hasSuffix("-") else {
+      return false
+    }
+    return label.utf8.allSatisfy { byte in
+      (byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "z"))
+        || (byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "Z"))
+        || (byte >= UInt8(ascii: "0") && byte <= UInt8(ascii: "9"))
+        || byte == UInt8(ascii: "-")
+    }
   }
 
   /// Parses and normalizes a raw endpoint string into clean origin-only `URLComponents` (`http` or
@@ -270,13 +298,18 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       let scheme = parsed.scheme?.lowercased(),
       scheme == "http" || scheme == "https",
       let host = parsed.host,
-      !host.isEmpty
+      !host.isEmpty,
+      parsed.percentEncodedHost == host,
+      !host.contains("%")
     else {
       throw ClientError.invalidEndpoint(endpoint)
     }
     parsed.scheme = scheme
     parsed.queryItems = nil
     parsed.path = ""
+    guard parsed.url != nil else {
+      throw ClientError.invalidEndpoint(endpoint)
+    }
     return (components: parsed, host: host)
   }
 
