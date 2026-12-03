@@ -25,7 +25,7 @@ StorageClient
             ├─ P2CHTTPClient (when poolSize > 1 and loadBalancer == .p2c)
             └─ clients[0] directly (when poolSize == 1)
                  └─ StorageHTTPClientHolder[0..<poolSize]
-                      └─ AsyncHTTPClient.HTTPClient(redirectConfiguration: .disallow) (shared defaultEventLoopGroup)
+                      └─ AsyncHTTPClient.HTTPClient (shared defaultEventLoopGroup, redirects disallowed)
 ```
 
 ### Key Design Decisions
