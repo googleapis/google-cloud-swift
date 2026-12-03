@@ -80,6 +80,9 @@ default:
       - name: GoogleBackstory
         url: https://github.com/googleapis/swift-google-backstory
         api_package: google.backstory
+      - name: GoogleCloudAgentRegistryV1
+        url: https://github.com/googleapis/swift-google-cloud-agentregistry-v1
+        api_package: google.cloud.agentregistry.v1
       - name: GoogleCloudAppHubV1
         url: https://github.com/googleapis/swift-google-cloud-apphub-v1
         api_package: google.cloud.apphub.v1
@@ -271,6 +274,11 @@ libraries:
     copyright_year: "2026"
     swift:
       library_name_override: GoogleCloudAdvisoryNotificationsV1
+  - name: google-cloud-agentregistry-v1
+    version: 0.3.0
+    copyright_year: "2026"
+    swift:
+      library_name_override: GoogleCloudAgentRegistryV1
   - name: google-cloud-aiplatform-v1
     version: 0.7.0
     copyright_year: "2026"
