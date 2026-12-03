@@ -20,8 +20,16 @@ import struct NIOCore.TimeAmount
 
 /// Owns a dedicated `AsyncHTTPClient.HTTPClient` instance (and its underlying connection pool) on
 /// the shared `HTTPClient.defaultEventLoopGroup`, shutting it down asynchronously on `deinit`.
+///
+/// Automatic HTTP 3xx redirect following is explicitly disabled (`redirectConfiguration: .disallow`)
+/// so unvalidated cross-origin redirects or scheme downgrades cannot forward sensitive headers
+/// (such as CSEK `x-goog-encryption-key` or `x-goog-api-key`) or upload payloads, and so Cloud
+/// Storage `308 Resume Incomplete` responses—even when echoing a `Location` header—are delivered
+/// directly to `StorageClient` rather than interpreted as RFC 7538 `308 Permanent Redirect`.
 final class StorageHTTPClientHolder: _HTTPClientProtocol, Sendable {
-  let inner = AsyncHTTPClient.HTTPClient()
+  let inner = AsyncHTTPClient.HTTPClient(
+    configuration: .init(redirectConfiguration: .disallow)
+  )
 
   deinit {
     let copy = self.inner
