@@ -63,13 +63,10 @@ final class LoopbackHTTPServer: Sendable {
   typealias Handler = @Sendable (LoopbackHTTPRequest) -> LoopbackHTTPResponse
 
   static var supportsIPv6Loopback: Bool {
-    guard
-      let loopback = try? NIOCore.SocketAddress(ipAddress: "::1", port: 0),
-      let devices = try? NIOCore.System.enumerateDevices()
-    else {
+    guard let devices = try? NIOCore.System.enumerateDevices() else {
       return false
     }
-    return devices.contains { $0.address == loopback }
+    return devices.contains { $0.address?.ipAddress == "::1" }
   }
 
   let host: String
