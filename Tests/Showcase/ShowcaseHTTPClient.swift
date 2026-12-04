@@ -53,7 +53,10 @@ final class ShowcaseHTTPClient: _HTTPClientProtocol, Sendable {
     if let curves {
       tlsConfiguration.curves = curves
     }
-    var config = HTTPClient.Configuration(tlsConfiguration: tlsConfiguration)
+    var config = HTTPClient.Configuration(
+      tlsConfiguration: tlsConfiguration,
+      redirectConfiguration: .disallow
+    )
     config.httpVersion = .http1Only
     self.inner = AsyncHTTPClient.HTTPClient(configuration: config)
   }

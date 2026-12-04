@@ -14,7 +14,7 @@
 
 import AsyncHTTPClient
 import Foundation
-@_spi(GoogleCloudInternal) import GoogleAuth
+import GoogleAuth
 @_spi(GoogleCloudInternal) @testable import GoogleGax
 import NIOCore
 import NIOFoundationCompat
@@ -55,9 +55,9 @@ import Testing
       originChannel = boundOrigin
       let originPort = try #require(boundOrigin.localAddress?.port)
 
-      let options = ClientOptions().with {
+      let options = try ClientOptions().with {
         $0.endpoint = "http://127.0.0.1:\(originPort)"
-        $0.credentials = try! Credentials(configuration: .apiKey("test-secret-api-key"))
+        $0.credentials = try Credentials(configuration: .apiKey("test-secret-api-key"))
         $0.quotaProject = "test-quota-project"
       }
       let client = try _HTTPClient(
@@ -138,6 +138,9 @@ import Testing
       #expect(response.status == .permanentRedirect)
       #expect(response.headers.first(name: "Location") == sessionURL)
       #expect(response.headers.first(name: "Range") == "bytes=0-9")
+      let body = try await response.body.collect(upTo: 1024)
+      #expect(body.readableBytes == 0)
+      withExtendedLifetime(holder) {}
       #expect(originHits.value == 1)
       result = .success(())
     } catch {
@@ -252,8 +255,8 @@ private final class SelfReferencing308Handler: ChannelInboundHandler {
   func channelRead(context: ChannelHandlerContext, data: NIOAny) {
     let request = self.unwrapInboundIn(data)
     self.counter.increment()
-    let host = request.head.headers.first(name: "Host") ?? "127.0.0.1"
-    let selfURL = "http://\(host)\(request.head.uri)"
+    let port = context.channel.localAddress?.port ?? 0
+    let selfURL = "http://127.0.0.1:\(port)\(request.head.uri)"
     var headers = NIOHTTP1.HTTPHeaders()
     headers.add(name: "Location", value: selfURL)
     headers.add(name: "Range", value: "bytes=0-9")

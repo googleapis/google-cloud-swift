@@ -1026,7 +1026,13 @@ import Testing
     }
   }
 
-  @Test(arguments: [HTTPResponseStatus.temporaryRedirect, .permanentRedirect])
+  @Test(arguments: [
+    HTTPResponseStatus.movedPermanently,
+    .found,
+    .seeOther,
+    .temporaryRedirect,
+    .permanentRedirect,
+  ])
   func defaultClientDoesNotFollowPostRedirectsAcrossOrigins(
     status: HTTPResponseStatus
   ) async throws {
@@ -1066,6 +1072,10 @@ import Testing
       }
       #expect(oauthError?.statusCode == status.code)
       #expect(oauthError?.isRetryable == false)
+      if let oauthError {
+        #expect(!String(describing: oauthError).contains(redirectLocation))
+        #expect(!String(reflecting: oauthError).contains(redirectLocation))
+      }
 
       let stsError = await #expect(throws: AuthHTTPError.self) {
         let _: MockTokenResponse = try await defaultClient.postData(
@@ -1077,6 +1087,10 @@ import Testing
       }
       #expect(stsError?.statusCode == status.code)
       #expect(stsError?.isRetryable == false)
+      if let stsError {
+        #expect(!String(describing: stsError).contains(redirectLocation))
+        #expect(!String(reflecting: stsError).contains(redirectLocation))
+      }
       #expect(targetHits.value == 0)
       result = .success(())
     } catch {
@@ -1094,7 +1108,13 @@ import Testing
     }
   }
 
-  @Test(arguments: [HTTPResponseStatus.movedPermanently, .found, .seeOther])
+  @Test(arguments: [
+    HTTPResponseStatus.movedPermanently,
+    .found,
+    .seeOther,
+    .temporaryRedirect,
+    .permanentRedirect,
+  ])
   func defaultClientDoesNotFollowGetRedirectsAcrossOrigins(
     status: HTTPResponseStatus
   ) async throws {
@@ -1120,15 +1140,29 @@ import Testing
       let defaultClient = AuthHTTPClient()
       let mdsURL = try #require(URL(string: "http://127.0.0.1:\(originPort)/mds"))
 
-      let mdsError = await #expect(throws: AuthHTTPError.self) {
+      let mdsStringError = await #expect(throws: AuthHTTPError.self) {
         _ = try await defaultClient.getString(
           url: mdsURL,
           headers: ["Metadata-Flavor": "Google"],
           timeout: .seconds(10)
         )
       }
-      #expect(mdsError?.statusCode == status.code)
-      #expect(mdsError?.isRetryable == false)
+      #expect(mdsStringError?.statusCode == status.code)
+      #expect(mdsStringError?.isRetryable == false)
+      if let mdsStringError {
+        #expect(!String(describing: mdsStringError).contains(redirectLocation))
+        #expect(!String(reflecting: mdsStringError).contains(redirectLocation))
+      }
+
+      let mdsTokenError = await #expect(throws: AuthHTTPError.self) {
+        let _: MockTokenResponse = try await defaultClient.get(
+          url: mdsURL,
+          headers: ["Metadata-Flavor": "Google"],
+          timeout: .seconds(10)
+        )
+      }
+      #expect(mdsTokenError?.statusCode == status.code)
+      #expect(mdsTokenError?.isRetryable == false)
       #expect(targetHits.value == 0)
       result = .success(())
     } catch {
