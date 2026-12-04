@@ -12,15 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import AsyncHTTPClient
 import Foundation
 import GoogleAuth
-@_spi(GoogleCloudInternal) @testable import GoogleGax
-import NIOCore
+import GoogleCloudTestHelpers
+@_spi(GoogleCloudInternal) import GoogleGax
 import NIOHTTP1
 import Testing
 
-@Suite struct HTTPClientHolderTests {
+@Suite struct GaxRedirectTests {
   private struct TestPayload: Codable, Equatable, Sendable {
     let message: String
   }
@@ -35,22 +34,22 @@ import Testing
   func doesNotFollowCrossOriginRedirects(status: HTTPResponseStatus) async throws {
     // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
     // builds its `Location` header, and so we can assert no redirected request reaches `target`.
-    try await LoopbackHTTPServer.withServer(
+    try await CaptureServer.withServer(
       handler: { _ in .json(#"{"message": "leaked"}"#) }
     ) { target in
       let redirectLocation = target.url("/captured")
-      try await LoopbackHTTPServer.withServer(
+      try await CaptureServer.withServer(
         handler: { _ in .redirect(status, to: redirectLocation) }
       ) { origin in
         let options = try ClientOptions().with {
-          $0.endpoint = origin.baseURL
+          $0.endpoint = origin.endpoint
+          $0.universeDomain = Credentials.defaultUniverseDomain
           $0.credentials = try Credentials(configuration: .apiKey("test-secret-api-key"))
           $0.quotaProject = "test-quota-project"
         }
         let client = try _HTTPClient(
           from: options,
-          withDefaultEndpoint: "https://example.googleapis.com",
-          environment: [:]
+          withDefaultEndpoint: "https://example.googleapis.com"
         )
 
         let getRequest = try await client.newRequest(path: "/v1/items", query: [])
@@ -91,30 +90,36 @@ import Testing
   }
 
   @Test func returns308WithSelfReferencingLocationWithoutCycleError() async throws {
-    try await LoopbackHTTPServer.withServer(
+    try await CaptureServer.withServer(
       handler: { request in
-        LoopbackHTTPResponse(
+        CaptureServer.Response(
           status: .permanentRedirect,
           headers: NIOHTTP1.HTTPHeaders([
-            ("Location", "http://127.0.0.1:\(request.port)\(request.uri)"),
+            ("Location", request.url(request.uri)),
             ("Range", "bytes=0-9"),
           ])
         )
       }
     ) { origin in
-      let sessionURL = origin.url("/upload/session/123")
-      let holder = HTTPClientHolder()
-      var request = AsyncHTTPClient.HTTPClientRequest(url: sessionURL)
-      request.method = .PUT
-      request.body = .bytes(ByteBuffer(string: "chunk-data"))
+      let options = try ClientOptions().with {
+        $0.endpoint = origin.endpoint
+        $0.universeDomain = Credentials.defaultUniverseDomain
+        $0.credentials = try Credentials(configuration: .anonymous)
+      }
+      let client = try _HTTPClient(
+        from: options,
+        withDefaultEndpoint: "https://example.googleapis.com"
+      )
+      var request = try await client.newRequest(path: "/upload/session/123", query: [])
+      request.setMethod(.PUT)
+      request.setBody(data: Data("chunk-data".utf8))
 
-      let response = try await holder.execute(request: request, timeout: .seconds(10))
+      let response = try await request.execute(timeout: .seconds(10))
       #expect(response.status == .permanentRedirect)
-      #expect(response.headers.first(name: "Location") == sessionURL)
+      #expect(response.headers.first(name: "Location") == origin.url("/upload/session/123"))
       #expect(response.headers.first(name: "Range") == "bytes=0-9")
-      let body = try await response.body.collect(upTo: 1024)
-      #expect(body.readableBytes == 0)
-      withExtendedLifetime(holder) {}
+      let body = try await response.data(upTo: 1024)
+      #expect(body.isEmpty)
       #expect(origin.requests.count == 1)
     }
   }
