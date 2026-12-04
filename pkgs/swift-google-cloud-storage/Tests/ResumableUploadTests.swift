@@ -3882,6 +3882,113 @@ import Testing
       #expect(request.value(forHTTPHeaderField: "Host") == "storage.my-universe.com")
     }
   }
+
+  /// Verifies that `queryUploadStatus` rejects an RFC 7538 `308 Permanent Redirect` carrying a
+  /// disallowed cross-origin `Location` header instead of treating it as `308 Resume Incomplete`.
+  @Test func resumableUploadStatusQueryRejectsCrossOrigin308Location() async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "status-query-308-redirect"
+    let chunkSize = 256 * 1024
+    let data = Data(repeating: 0x33, count: chunkSize * 2)
+    let source = BytesSource(data: data)
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=status-query-redirect-id")
+    let evilRedirect = "https://evil.example.com/steal"
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // First chunk hits transient 503, triggering `queryUploadStatus`.
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    // Status query returns 308 with a disallowed cross-origin Location header.
+    registry.register(
+      response: .success(
+        statusCode: 308, data: Data(),
+        headers: ["Location": evilRedirect]),
+      for: sessionUrl)
+
+    let client = try makeClient(registry: registry, uploadThreshold: 0)
+    let uploadOptions = WriteObjectOptions().with {
+      $0.chunkSize = chunkSize
+      $0.checksums = .off
+    }
+
+    let error = await #expect(throws: WriteObjectError.self) {
+      _ = try await client.writeObject(
+        source, to: bucket, as: objectName, options: uploadOptions)
+    }
+    if case .requestError(.http(let details)) = error {
+      #expect(details.statusCode == 308)
+      #expect(details.headers["Location"] == evilRedirect)
+    } else {
+      Issue.record(
+        "Expected WriteObjectError.requestError(.http(308)), got \(String(describing: error))"
+      )
+    }
+    #expect(registry.recordedRequests().count == 3)
+  }
+
+  /// Verifies that an empty finalization `PUT` (`bytes */TOTAL`) receiving HTTP `308` fails fast
+  /// instead of spinning in an unbounded finalization loop.
+  @Test func resumableUploadEmptyFinalization308FailsFast() async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "empty-finalization-308"
+    let dataSize = 256 * 1024
+    let data = Data(repeating: 0x44, count: dataSize)
+    let source = BytesSource(data: data)
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=empty-finalization-308-id")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // Initial streaming PUT fails with 503.
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    // Status query reports all bytes already committed -> triggers empty finalization PUT.
+    registry.register(
+      response: .success(
+        statusCode: 308, data: Data(),
+        headers: ["Range": "bytes=0-\(dataSize - 1)"]),
+      for: sessionUrl)
+    // Empty finalization PUT unexpectedly returns 308 instead of 200 OK.
+    registry.register(
+      response: .success(statusCode: 308, data: Data(), headers: [:]),
+      for: sessionUrl)
+
+    let client = try makeClient(registry: registry, uploadThreshold: 0)
+    let uploadOptions = WriteObjectOptions().with {
+      $0.checksums = .off
+    }
+
+    let error = await #expect(throws: WriteObjectError.self) {
+      _ = try await client.writeObject(
+        source, to: bucket, as: objectName, options: uploadOptions)
+    }
+    if case .unexpectedServerResponse(let statusCode, _) = error {
+      #expect(statusCode == 308)
+    } else {
+      Issue.record(
+        "Expected WriteObjectError.unexpectedServerResponse(308), got \(String(describing: error))"
+      )
+    }
+    #expect(registry.recordedRequests().count == 4)
+  }
 }
 
 // MARK: - Test Helper Sources
