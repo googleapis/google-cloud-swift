@@ -189,8 +189,16 @@ import Testing
     }
   }
 
-  @Test(arguments: [nil as Int?, 256 * 1024 as Int?])
-  func resumableUploadChunkDoesNotFollowCrossOrigin307Redirect(chunkSize: Int?) async throws {
+  @Test(arguments: [
+    (HTTPResponseStatus.temporaryRedirect, nil as Int?),
+    (.permanentRedirect, nil as Int?),
+    (.temporaryRedirect, 256 * 1024 as Int?),
+    (.permanentRedirect, 256 * 1024 as Int?),
+  ])
+  func resumableUploadChunkDoesNotFollowOrSpinOnCrossOriginRedirect(
+    status: HTTPResponseStatus,
+    chunkSize: Int?
+  ) async throws {
     // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
     // builds its `Location` header, and so we can assert no redirected request reaches `target`.
     try await CaptureServer.withServer(
@@ -208,7 +216,7 @@ import Testing
               headers: NIOHTTP1.HTTPHeaders([("Location", sessionURL)])
             )
           }
-          return .redirect(.temporaryRedirect, to: redirectLocation)
+          return .redirect(status, to: redirectLocation)
         }
       ) { origin in
         let client = try Self.makeClient(endpoint: origin.endpoint)
@@ -227,7 +235,7 @@ import Testing
           )
         }
         if case .requestError(.http(let details)) = error {
-          #expect(details.statusCode == 307)
+          #expect(details.statusCode == Int(status.code))
           #expect(details.headers["Location"] == redirectLocation)
         } else {
           Issue.record(
@@ -237,6 +245,48 @@ import Testing
         #expect(origin.requests.map(\.method) == [.POST, .PUT])
         #expect(target.requests.isEmpty)
       }
+    }
+  }
+
+  @Test(arguments: [nil as Int?, 256 * 1024 as Int?])
+  func resumableUploadFailsFastOnNonAdvancing308WithoutRange(chunkSize: Int?) async throws {
+    try await CaptureServer.withServer(
+      handler: { request in
+        if request.method == .POST {
+          let sessionURL = request.url(
+            "/upload/storage/v1/b/test-bucket/o?upload_id=session-308"
+          )
+          return CaptureServer.Response(
+            status: .ok,
+            headers: NIOHTTP1.HTTPHeaders([("Location", sessionURL)])
+          )
+        }
+        return CaptureServer.Response(status: .permanentRedirect)
+      }
+    ) { origin in
+      let client = try Self.makeClient(endpoint: origin.endpoint)
+      let writeOptions = WriteObjectOptions().with {
+        $0.resumableUploadThreshold = 0
+        $0.chunkSize = chunkSize
+        $0.checksums = .off
+      }
+
+      let error = await #expect(throws: WriteObjectError.self) {
+        _ = try await client.writeObject(
+          BytesSource(data: Data(repeating: 0xEF, count: 4096)),
+          to: "test-bucket",
+          as: "non-advancing-308.bin",
+          options: writeOptions
+        )
+      }
+      if case .unexpectedServerResponse(let statusCode, _) = error {
+        #expect(statusCode == 308)
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(308), got \(String(describing: error))"
+        )
+      }
+      #expect(origin.requests.map(\.method) == [.POST, .PUT])
     }
   }
 }
