@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Crypto
 import Foundation
 import GoogleAuth
 import GoogleCloudStorage
@@ -21,10 +20,6 @@ import NIOHTTP1
 import Testing
 
 @Suite struct StorageHTTPClientHolderTests {
-  private static func sampleCSEK() throws -> CustomerEncryptionKeyOptions {
-    try CustomerEncryptionKeyOptions(key: SymmetricKey(data: Data(repeating: 0x42, count: 32)))
-  }
-
   private static func makeClient(endpoint: String) throws -> StorageClient {
     let options = try StorageClientOptions().with {
       $0.connectionPoolSize = 1
@@ -43,7 +38,7 @@ import Testing
     .temporaryRedirect,
     .permanentRedirect,
   ])
-  func readObjectWithCSEKDoesNotFollowCrossOriginRedirects(
+  func readObjectDoesNotFollowCrossOriginRedirects(
     status: HTTPResponseStatus
   ) async throws {
     // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
@@ -56,15 +51,9 @@ import Testing
         handler: { _ in .redirect(status, to: redirectLocation) }
       ) { origin in
         let client = try Self.makeClient(endpoint: origin.baseURL)
-        let csek = try Self.sampleCSEK()
-        let readOptions = ReadObjectOptions().with { $0.customerEncryptionKey = csek }
 
         let error = await #expect(throws: ReadObjectError.self) {
-          let handle = client.readObject(
-            from: "test-bucket",
-            object: "secret.bin",
-            options: readOptions
-          )
+          let handle = client.readObject(from: "test-bucket", object: "secret.bin")
           _ = try await handle.metadata
         }
         if case .requestError(.http(let details)) = error {
@@ -88,7 +77,7 @@ import Testing
     .temporaryRedirect,
     .permanentRedirect,
   ])
-  func writeObjectWithCSEKDoesNotFollowCrossOriginRedirects(
+  func writeObjectDoesNotFollowCrossOriginRedirects(
     status: HTTPResponseStatus
   ) async throws {
     // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
@@ -101,11 +90,9 @@ import Testing
         handler: { _ in .redirect(status, to: redirectLocation) }
       ) { origin in
         let client = try Self.makeClient(endpoint: origin.baseURL)
-        let csek = try Self.sampleCSEK()
 
         // 1. Single-shot multipart upload.
         let simpleOptions = WriteObjectOptions().with {
-          $0.customerEncryptionKey = csek
           $0.resumableUploadThreshold = 1024 * 1024
           $0.checksums = .off
         }
@@ -129,7 +116,6 @@ import Testing
 
         // 2. Resumable upload session initiation POST.
         let resumableOptions = WriteObjectOptions().with {
-          $0.customerEncryptionKey = csek
           $0.resumableUploadThreshold = 0
           $0.checksums = .off
         }
@@ -227,11 +213,9 @@ import Testing
         }
       ) { origin in
         let client = try Self.makeClient(endpoint: origin.baseURL)
-        let csek = try Self.sampleCSEK()
         let writeOptions = WriteObjectOptions().with {
           $0.resumableUploadThreshold = 0
           $0.chunkSize = chunkSize
-          $0.customerEncryptionKey = csek
           $0.checksums = .off
         }
 
