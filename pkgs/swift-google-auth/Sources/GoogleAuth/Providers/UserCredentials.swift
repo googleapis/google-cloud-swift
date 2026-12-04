@@ -96,7 +96,7 @@ struct UserCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
 
     // Resolve and validate `token_uri` against the Google Default Universe (`googleapis.com`).
     let resolvedEndpoint = try _UniverseDomain.default.resolveServiceEndpoint(
-      override: user.tokenUri,
+      override: nonEmpty(user.tokenUri),
       service: "oauth2",
       defaultPath: "/token",
       settingName: "token_uri"

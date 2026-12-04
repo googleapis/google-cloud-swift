@@ -53,14 +53,14 @@ struct UserAccountTokenProvider: TokenProvider {
   /// - Throws: `CredentialsError.cannotFetchToken` if the token endpoint cannot be reached or rejects the request.
   @concurrent
   func fetchToken() async throws -> AccessToken {
-    let scopesStr = scopes.isEmpty ? nil : scopes.joined(separator: " ")
+    let scope = scopes.isEmpty ? nil : scopes.joined(separator: " ")
 
     let requestBody = Oauth2RefreshRequest(
       grantType: "refresh_token",
       clientId: user.clientId,
       clientSecret: user.clientSecret,
       refreshToken: user.refreshToken,
-      scopes: scopesStr
+      scope: scope
     )
 
     let requestHeaders: [String: String] = tokenHostHeader.map { ["Host": $0] } ?? [:]
@@ -115,7 +115,7 @@ struct Oauth2RefreshRequest: Codable {
   let refreshToken: String
 
   /// An optional space-delimited list of requested scopes.
-  let scopes: String?
+  let scope: String?
 }
 
 /// The JSON response body returned by an OAuth 2.0 token endpoint upon successful token refresh.
