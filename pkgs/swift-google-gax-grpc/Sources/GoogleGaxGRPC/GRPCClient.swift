@@ -45,6 +45,21 @@ public final class _GRPCClient: Sendable {
   let endpoint: _ResolvedEndpoint
   public let clientHeader: _ApiClientHeader
 
+  /// Creates a new gRPC client using a typed default endpoint (service template or fixed origin).
+  public convenience init(
+    from options: ClientOptions,
+    defaultEndpoint: _DefaultEndpoint,
+    clientHeader: _ApiClientHeader = .init()
+  ) throws {
+    try self.init(
+      from: options,
+      defaultEndpoint: defaultEndpoint,
+      clientHeader: clientHeader,
+      environment: ProcessInfo.processInfo.environment
+    )
+  }
+
+  /// Creates a new gRPC client using a legacy default endpoint string.
   public convenience init(
     from options: ClientOptions,
     withDefaultEndpoint defaultEndpoint: String,
@@ -58,9 +73,24 @@ public final class _GRPCClient: Sendable {
     )
   }
 
-  init(
+  convenience init(
     from options: ClientOptions,
     withDefaultEndpoint defaultEndpoint: String,
+    clientHeader: _ApiClientHeader = .init(),
+    environment: [String: String]
+  ) throws {
+    let parsedDefault = try _DefaultEndpoint.parseLegacy(defaultEndpoint, allowsBareHost: true)
+    try self.init(
+      from: options,
+      defaultEndpoint: parsedDefault,
+      clientHeader: clientHeader,
+      environment: environment
+    )
+  }
+
+  init(
+    from options: ClientOptions,
+    defaultEndpoint: _DefaultEndpoint,
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {

@@ -526,7 +526,9 @@ private struct FailingSourceCredentials: CredentialsProvider {
     #expect(impersonated.quotaProjectID == "billing-proj")
     #expect(try await impersonated.universeDomain().rawValue == "custom.universe.com")
     #expect(
-      impersonated.provider.iamEndpointURL.absoluteString
+      try impersonated.provider.endpoint.resolveURL(
+        in: _UniverseDomain("custom.universe.com")
+      ).absoluteString
         == "https://iamcredentials.custom.universe.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
     )
     #expect(
@@ -626,16 +628,6 @@ private struct FailingSourceCredentials: CredentialsProvider {
     }
     #expect(underlyingError is CredentialsError)
     #expect(!AuthHTTPError.isRetryable(error))
-  }
-
-  @Test func uppercaseIamCredentialsHostMismatchIsRejected() throws {
-    #expect(throws: CredentialsError.self) {
-      _ = try ImpersonatedCredentials(
-        sourceCredentials: StaticSourceCredentials(authHeaders: []),
-        impersonationURLString:
-          "https://IAMCREDENTIALS.other-universe.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
-      )
-    }
   }
 
   @Test func userCredentialsAsSourceInCustomUniverseThrowsNotSupported() throws {
@@ -788,62 +780,22 @@ private struct FailingSourceCredentials: CredentialsProvider {
     #expect(error2?._isRetryable == false)
   }
 
-  @Test func regionalImpersonationURLAcceptsMatchingUniverseAndRejectsMismatch() async throws {
+  @Test func explicitImpersonationURLValidatesStructurallyAndSendsVerbatim() async throws {
     let source = StaticSourceCredentials(
       authHeaders: [("Authorization", "Bearer src-tok")],
       customUniverseDomain: "apis-tpclp.goog"
     )
-    let validRegional = try ImpersonatedCredentials(
-      sourceCredentials: source,
-      impersonationURLString:
-        "https://iamcredentials.us-central1.rep.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      universeDomain: "apis-tpclp.goog",
-      httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
-    )
-    #expect(try await validRegional.universeDomain() == _UniverseDomain("apis-tpclp.goog"))
 
-    #expect(throws: CredentialsError.self) {
-      _ = try ImpersonatedCredentials(
-        sourceCredentials: source,
-        impersonationURLString:
-          "https://iamcredentials.us-central1.rep.other-universe.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-        universeDomain: "apis-tpclp.goog",
-        httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
-      )
-    }
-
-    #expect(throws: CredentialsError.self) {
-      _ = try ImpersonatedCredentials(
-        sourceCredentials: source,
-        impersonationURLString:
-          "https://iamcredentials..rep.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-        universeDomain: "apis-tpclp.goog",
-        httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
-      )
-    }
-
-    // Locational `<region>-iamcredentials.<universe>` accepts matching universe and rejects mismatch or empty region.
-    let validLocational = try ImpersonatedCredentials(
-      sourceCredentials: source,
-      impersonationURLString:
-        "https://us-central1-iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      universeDomain: "apis-tpclp.goog",
-      httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
-    )
-    #expect(
-      try await validLocational.universeDomain() == _UniverseDomain("apis-tpclp.goog"))
-
+    // Structurally invalid, non-HTTPS, root-path, query, userinfo, and fragment URLs are rejected.
     for rejectedURL in [
-      "https://us-central1-iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://-iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://private.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://restricted.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://my-psc.p.googleapis.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://private.apis-s3ns.fr/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://attacker-bucket.storage.apis-tpclp.goog/exfil",
-      "https://storage.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://evil.iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://attacker.example/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
+      "",
+      "http://iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
+      "https://iamcredentials.apis-tpclp.goog",
+      "https://iamcredentials.apis-tpclp.goog/",
+      "https://iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken?foo=bar",
+      "https://user:pass@iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
+      "https://iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken#frag",
+      "https://[]/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
     ] {
       #expect(throws: CredentialsError.self) {
         _ = try ImpersonatedCredentials(
@@ -855,48 +807,39 @@ private struct FailingSourceCredentials: CredentialsProvider {
       }
     }
 
-    // Locational custom-universe and arbitrary third-party URLs are also rejected when effective universe is default (`googleapis.com`).
-    for rejectedGDUURL in [
+    // Explicit `service_account_impersonation_url` values (regional, locational, shared gateway,
+    // or custom HTTPS endpoints) are sent verbatim as fixed URLs without universe substitution or
+    // `Host` header rewriting.
+    let iamPayload = Data(
+      #"{"accessToken":"fixed-iam-tok","expireTime":"2099-01-01T00:00:00Z"}"#.utf8
+    )
+    for validURL in [
+      "https://iamcredentials.us-central1.rep.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
       "https://us-central1-iamcredentials.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
       "https://private.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      "https://attacker.example/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
+      "https://iam-proxy.corp.example.com/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
     ] {
-      #expect(throws: CredentialsError.self) {
-        _ = try ImpersonatedCredentials(
-          sourceCredentials: StaticSourceCredentials(authHeaders: []),
-          impersonationURLString: rejectedGDUURL,
-          httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
-        )
-      }
+      let iamMock = MockHTTPClient([
+        { request in
+          #expect(request.url == validURL)
+          #expect(request.headers["Host"].isEmpty)
+          return HTTPClientResponse(
+            version: .http2,
+            status: .ok,
+            headers: .init([("Content-Type", "application/json")]),
+            body: .bytes(.init(data: iamPayload))
+          )
+        }
+      ])
+      let impersonated = try ImpersonatedCredentials(
+        sourceCredentials: source,
+        impersonationURLString: validURL,
+        universeDomain: "apis-tpclp.goog",
+        httpClient: AuthHTTPClient(mock: iamMock)
+      )
+      #expect(try await impersonated.universeDomain() == _UniverseDomain("apis-tpclp.goog"))
+      let headers = try await impersonated.headers()
+      #expect(headers["Authorization"] == "Bearer fixed-iam-tok")
     }
-    // Shared-gateway `service_account_impersonation_url` (`private.<universe>`, `<psc>.p.<universe>`)
-    // sets `Host: iamcredentials.<universe>` on the outbound IAM request.
-    let iamPayload = Data(
-      #"{"accessToken":"gateway-iam-tok","expireTime":"2099-01-01T00:00:00Z"}"#.utf8
-    )
-    let gatewayIamMock = MockHTTPClient([
-      { request in
-        #expect(
-          request.url
-            == "https://private.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken"
-        )
-        #expect(request.headers["Host"] == ["iamcredentials.apis-tpclp.goog"])
-        return HTTPClientResponse(
-          version: .http2,
-          status: .ok,
-          headers: .init([("Content-Type", "application/json")]),
-          body: .bytes(.init(data: iamPayload))
-        )
-      }
-    ])
-    let gatewayImpersonated = try ImpersonatedCredentials(
-      sourceCredentials: source,
-      impersonationURLString:
-        "https://private.apis-tpclp.goog/v1/projects/-/serviceAccounts/sa@proj.iam.gserviceaccount.com:generateAccessToken",
-      universeDomain: "apis-tpclp.goog",
-      httpClient: AuthHTTPClient(mock: gatewayIamMock)
-    )
-    let gatewayHeaders = try await gatewayImpersonated.headers()
-    #expect(gatewayHeaders["Authorization"] == "Bearer gateway-iam-tok")
   }
 }

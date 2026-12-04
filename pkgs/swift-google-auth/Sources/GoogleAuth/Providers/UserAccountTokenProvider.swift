@@ -30,17 +30,6 @@ struct UserAccountTokenProvider: TokenProvider {
   /// The OAuth 2.0 token endpoint URL.
   let tokenURL: URL
 
-  /// Optional `Host` header override (`oauth2.googleapis.com`) when `tokenURL` targets a shared
-  /// multi-service Google gateway (such as `private.googleapis.com`, `restricted.googleapis.com`,
-  /// or a Private Service Connect `<endpoint>.p.googleapis.com` host).
-  ///
-  /// Shared gateway VIPs front multiple Google APIs behind one hostname; when a credential's
-  /// `token_uri` points directly to a shared gateway instead of routing `oauth2.googleapis.com`
-  /// via DNS, Google Front End requires an explicit `Host: oauth2.googleapis.com` header to route
-  /// the token refresh request to the OAuth 2.0 backend. `nil` for standard `oauth2.googleapis.com`
-  /// and custom endpoints.
-  var tokenHostHeader: String? = nil
-
   /// The retry configuration controlling backoff and attempt limits for token refresh requests.
   let retryConfiguration: RetryConfiguration
 
@@ -63,8 +52,6 @@ struct UserAccountTokenProvider: TokenProvider {
       scopes: scopesStr
     )
 
-    let requestHeaders: [String: String] = tokenHostHeader.map { ["Host": $0] } ?? [:]
-
     // Wrap active POST request in exponential backoff retry loop
     let response: Oauth2RefreshResponse
     do {
@@ -74,8 +61,7 @@ struct UserAccountTokenProvider: TokenProvider {
       ) {
         return try await httpClient.post(
           url: tokenURL,
-          body: requestBody,
-          headers: requestHeaders
+          body: requestBody
         )
       }
     } catch is CancellationError {

@@ -94,19 +94,17 @@ struct UserCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
     }
     self.quotaProjectID = nonEmpty(quotaProjectID) ?? nonEmpty(user.quotaProjectId)
 
-    // Resolve and validate `token_uri` against the Google Default Universe (`googleapis.com`).
-    let resolvedEndpoint = try _UniverseDomain.default.resolveServiceEndpoint(
-      override: user.tokenUri,
-      service: "oauth2",
-      defaultPath: "/token",
-      settingName: "token_uri"
-    )
+    let tokenURL: URL
+    if let override = user.tokenUri {
+      tokenURL = try FixedAuthURL(override, settingName: "token_uri").url
+    } else {
+      tokenURL = try _EndpointTemplate(service: "oauth2", path: "/token").url(in: .default)
+    }
 
     let provider = UserAccountTokenProvider(
       user: user,
       scopes: scopes,
-      tokenURL: resolvedEndpoint.url,
-      tokenHostHeader: resolvedEndpoint.hostHeader,
+      tokenURL: tokenURL,
       retryConfiguration: retryConfiguration,
       httpClient: httpClient
     )

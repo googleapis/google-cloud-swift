@@ -1750,6 +1750,29 @@ import NIOHTTP1
     #expect(String(describing: underlying).contains("googleapis.com"))
   }
 
+  @Test func typedDefaultEndpointSupportsServiceTemplateAndFixedOrigin() throws {
+    let options = ClientOptions().with {
+      $0.credentials = try? Credentials(configuration: .anonymous)
+      $0.universeDomain = "my-custom-universe.com"
+    }
+
+    let templateClient = try _HTTPClient(
+      from: options,
+      defaultEndpoint: .service("example"),
+      environment: [:]
+    )
+    #expect(templateClient.endpoint.baseURL.string == "https://example.my-custom-universe.com")
+    #expect(templateClient.endpoint.hostHeader == "example.my-custom-universe.com")
+
+    let fixedClient = try _HTTPClient(
+      from: options,
+      defaultEndpoint: try .fixed("https://example.googleapis.com"),
+      environment: [:]
+    )
+    #expect(fixedClient.endpoint.baseURL.string == "https://example.googleapis.com")
+    #expect(fixedClient.endpoint.hostHeader == "example.googleapis.com")
+  }
+
   /// A test response type.
   struct ResponseType: Codable, Equatable, Sendable {
     public let name: String

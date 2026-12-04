@@ -27,14 +27,9 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
   /// The underlying source credentials used to authenticate the IAM `:generateAccessToken` request.
   let sourceCredentials: any CredentialsProvider
 
-  /// The full IAM Credentials `:generateAccessToken` endpoint URL.
-  let iamEndpointURL: URL
-
-  /// Optional `Host` header override (`iamcredentials.<universeDomain>`) when `iamEndpointURL` targets a shared gateway.
-  let iamHostHeader: String?
-
-  /// Normalized target service account resource name when constructed from `targetPrincipal`.
-  let targetResourceName: String?
+  /// The IAM Credentials `:generateAccessToken` endpoint (either a universe-parameterized template
+  /// or a fixed `service_account_impersonation_url`).
+  let endpoint: AuthServiceEndpoint
 
   /// Explicit universe domain override when configured on `ImpersonatedCredentials`.
   let universeDomainOverride: _UniverseDomain?
@@ -99,26 +94,13 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
     }
 
     let iamEndpointURL: URL
-    let resolvedHostHeader: String?
-    if universeDomainOverride == nil,
-      let targetResourceName,
-      !targetUniverse.isDefault
-    {
-      do {
-        iamEndpointURL = try targetUniverse.serviceURL(
-          service: "iamcredentials",
-          path: "/v1/\(targetResourceName):generateAccessToken"
-        )
-        resolvedHostHeader = nil
-      } catch {
-        throw CredentialsError.cannotFetchToken(
-          message: "Invalid IAM endpoint URL for universe domain '\(targetUniverse)'.",
-          underlyingError: error
-        )
-      }
-    } else {
-      iamEndpointURL = self.iamEndpointURL
-      resolvedHostHeader = self.iamHostHeader
+    do {
+      iamEndpointURL = try endpoint.resolveURL(in: targetUniverse)
+    } catch {
+      throw CredentialsError.cannotFetchToken(
+        message: "Invalid IAM endpoint URL for universe domain '\(targetUniverse)'.",
+        underlyingError: error
+      )
     }
 
     let sourceAuthHeaders: AuthHeaders
@@ -134,9 +116,6 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
     }
 
     var headersDict: [String: String] = [:]
-    if let resolvedHostHeader {
-      headersDict["Host"] = resolvedHostHeader
-    }
     for (name, value) in sourceAuthHeaders {
       headersDict[name] = value
     }

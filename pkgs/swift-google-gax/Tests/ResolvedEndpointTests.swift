@@ -504,7 +504,7 @@ import Testing
       universeDomain: "googleapis.com",
       uri: "https://example.googleapis.com/upload?upload_id=1"
     ),
-    // Empty region labels in locational (`-<service>`) and regional (`.rep.`) hostnames
+    // Empty or malformed region labels in locational (`-<service>`) and regional (`.rep.`) hostnames
     (
       endpoint: nil,
       universeDomain: "googleapis.com",
@@ -513,7 +513,17 @@ import Testing
     (
       endpoint: nil,
       universeDomain: "googleapis.com",
+      uri: "https://us-central1--example.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
       uri: "https://example..rep.googleapis.com/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://example.-us.rep.googleapis.com/upload?upload_id=1"
     ),
     // Case-sensitive `universeDomain` mismatch (`GOOGLEAPIS.COM` != `googleapis.com`)
     (
@@ -552,5 +562,94 @@ import Testing
     #expect(
       result.components.url?.absoluteString == "https://example.googleapis.com/upload/v1/items"
     )
+  }
+
+  @Test func typedDefaultEndpointSeparatesTemplateFromFixedURL() throws {
+    let customUniverse = _UniverseDomain("my-universe.com")
+
+    // `.service` template substitutes `universeDomain` when no override is supplied.
+    let fromTemplate = try _ResolvedEndpoint.resolve(
+      endpoint: nil as _FixedEndpoint?,
+      defaultEndpoint: .service("example"),
+      universeDomain: customUniverse
+    )
+    #expect(fromTemplate.service == "example")
+    #expect(fromTemplate.baseURL.string == "https://example.my-universe.com")
+    #expect(fromTemplate.hostHeader == "example.my-universe.com")
+    #expect(fromTemplate.authority == "example.my-universe.com")
+
+    // `.fixed` default never substitutes `universeDomain`, even if its host ends in `.googleapis.com`.
+    let fixedGDUDefault = try _DefaultEndpoint.fixed("https://example.googleapis.com")
+    let fromFixed = try _ResolvedEndpoint.resolve(
+      endpoint: nil as _FixedEndpoint?,
+      defaultEndpoint: fixedGDUDefault,
+      universeDomain: customUniverse
+    )
+    #expect(fromFixed.service == nil)
+    #expect(fromFixed.baseURL.string == "https://example.googleapis.com")
+    #expect(fromFixed.hostHeader == "example.googleapis.com")
+    #expect(fromFixed.authority == "example.googleapis.com")
+
+    // Overriding a `.fixed` default connects to the override and uses the override's host/authority.
+    let overrideEndpoint = try _FixedEndpoint("http://127.0.0.1:9999")
+    let overriddenFixed = try _ResolvedEndpoint.resolve(
+      endpoint: overrideEndpoint,
+      defaultEndpoint: try _DefaultEndpoint.fixed("https://localhost:7469"),
+      universeDomain: customUniverse
+    )
+    #expect(overriddenFixed.service == nil)
+    #expect(overriddenFixed.baseURL.string == "http://127.0.0.1:9999")
+    #expect(overriddenFixed.hostHeader == "127.0.0.1")
+    #expect(overriddenFixed.authority == "127.0.0.1:9999")
+
+    // Overriding a `.template` default with a `.fixed` VPC-SC endpoint preserves GFE Host routing.
+    let vpcOverride = try _FixedEndpoint("https://private.my-universe.com")
+    let resolvedVPC = try _ResolvedEndpoint.resolve(
+      endpoint: vpcOverride,
+      defaultEndpoint: .service("example"),
+      universeDomain: customUniverse
+    )
+    #expect(resolvedVPC.baseURL.string == "https://private.my-universe.com")
+    #expect(resolvedVPC.hostHeader == "example.my-universe.com")
+    #expect(resolvedVPC.authority == "example.my-universe.com")
+  }
+
+  @Test func parseLegacyClassifiesSingleLabelGoogleapisAsTemplateAndOthersAsFixed() throws {
+    let template = try _DefaultEndpoint.parseLegacy("https://example.googleapis.com")
+    #expect(template == .service("example"))
+
+    let bareTemplate = try _DefaultEndpoint.parseLegacy(
+      "example.googleapis.com",
+      allowsBareHost: true
+    )
+    #expect(bareTemplate == .service("example"))
+
+    let fixedLocal = try _DefaultEndpoint.parseLegacy("https://localhost:7469")
+    #expect(fixedLocal.service == nil)
+
+    // Multi-label `.googleapis.com` defaults are not treated as single-label service templates.
+    let fixedMultiLabel = try _DefaultEndpoint.parseLegacy("https://a.b.googleapis.com")
+    #expect(fixedMultiLabel.service == nil)
+    let resolvedMultiLabel = try _ResolvedEndpoint.resolve(
+      endpoint: nil as _FixedEndpoint?,
+      defaultEndpoint: fixedMultiLabel,
+      universeDomain: _UniverseDomain("my-universe.com")
+    )
+    #expect(resolvedMultiLabel.baseURL.string == "https://a.b.googleapis.com")
+  }
+
+  @Test(arguments: [
+    "https://test..rep.googleapis.com",
+    "https://test.-us.rep.googleapis.com",
+    "https://us-central1--test.googleapis.com",
+    "https://PRIVATE.GOOGLEAPIS.COM",
+  ])
+  func invalidRegionalLabelsAndUppercaseGatewayFallBackToServiceHost(input: String) throws {
+    let resolved = try _ResolvedEndpoint.resolve(
+      endpoint: input,
+      defaultEndpoint: .service("test")
+    )
+    #expect(resolved.hostHeader == "test.googleapis.com")
+    #expect(resolved.authority == "test.googleapis.com")
   }
 }

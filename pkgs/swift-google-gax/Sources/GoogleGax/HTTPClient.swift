@@ -25,7 +25,21 @@ public import Foundation
   let inner: any _HTTPClientProtocol
   public let clientHeader: _ApiClientHeader
 
-  // Creates a new client.
+  /// Creates a new HTTP client using a typed default endpoint (service template or fixed origin).
+  public convenience init(
+    from: ClientOptions,
+    defaultEndpoint: _DefaultEndpoint,
+    clientHeader: _ApiClientHeader = .init()
+  ) throws {
+    try self.init(
+      from: from,
+      defaultEndpoint: defaultEndpoint,
+      clientHeader: clientHeader,
+      environment: ProcessInfo.processInfo.environment
+    )
+  }
+
+  /// Creates a new HTTP client using a legacy default endpoint string.
   public convenience init(
     from: ClientOptions,
     withDefaultEndpoint: String,
@@ -45,13 +59,28 @@ public import Foundation
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
+    let defaultEndpoint = try _DefaultEndpoint.parseLegacy(withDefaultEndpoint)
+    try self.init(
+      from: from,
+      defaultEndpoint: defaultEndpoint,
+      clientHeader: clientHeader,
+      environment: environment
+    )
+  }
+
+  convenience init(
+    from: ClientOptions,
+    defaultEndpoint: _DefaultEndpoint,
+    clientHeader: _ApiClientHeader = .init(),
+    environment: [String: String]
+  ) throws {
     let universeDomain = _UniverseDomain.resolveClient(
       configured: from.universeDomain,
       environment: environment
     )
     let resolvedEndpoint = try _ResolvedEndpoint.resolve(
       endpoint: from.endpoint,
-      defaultEndpoint: withDefaultEndpoint,
+      defaultEndpoint: defaultEndpoint,
       universeDomain: universeDomain
     )
     let credentials = try from.credentials ?? GoogleAuth.Credentials(environment: environment)

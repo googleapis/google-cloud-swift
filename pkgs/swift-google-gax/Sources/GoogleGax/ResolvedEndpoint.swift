@@ -15,6 +15,149 @@
 public import Foundation
 @_spi(GoogleCloudInternal) public import GoogleAuth
 
+/// A validated, fixed origin-only client endpoint (`http` or `https` scheme, non-empty `host`,
+/// empty `path`, and `nil` `queryItems`) that never undergoes universe-domain substitution.
+///
+/// Use `_FixedEndpoint` for caller-provided `ClientOptions.endpoint` overrides and for fixed
+/// non-universe default endpoints (such as local emulators, Showcase servers, or custom proxies).
+@_spi(GoogleCloudInternal)
+public struct _FixedEndpoint: Sendable, Hashable {
+  /// Validated origin-only `URLComponents`.
+  public let baseURL: URLComponents
+
+  /// Normalized URL scheme (`"http"` or `"https"`).
+  public var scheme: String {
+    baseURL.scheme ?? "https"
+  }
+
+  /// Validated target hostname.
+  public var host: String {
+    baseURL.host ?? ""
+  }
+
+  /// Whether this endpoint uses TLS (`https`).
+  public var isSecure: Bool {
+    scheme == "https"
+  }
+
+  /// Target TCP port, defaulting to `443` for `https` and `80` for `http`.
+  public var port: Int {
+    baseURL.port ?? (isSecure ? 443 : 80)
+  }
+
+  /// Default HTTP `Host` header for direct connections to this fixed endpoint.
+  public var hostHeader: String {
+    host
+  }
+
+  /// Default gRPC HTTP/2 `:authority` value for direct connections to this fixed endpoint.
+  public var authority: String {
+    baseURL.port.map { "\(host):\($0)" } ?? host
+  }
+
+  /// Parses and validates a raw fixed endpoint string into clean origin-only `URLComponents`.
+  ///
+  /// - Parameters:
+  ///   - rawEndpoint: The endpoint string to parse (e.g. `"https://us-central1-storage.googleapis.com"`
+  ///     or `"localhost:5678"` when `allowsBareHost` is `true`).
+  ///   - allowsBareHost: When `true`, bare `host[:port]` strings without a scheme default to `https`.
+  /// - Throws: ``ClientError/invalidEndpoint(_:)`` if `rawEndpoint` is malformed or lacks a valid
+  ///   `http`/`https` scheme and non-empty host.
+  public init(_ rawEndpoint: String, allowsBareHost: Bool = false) throws {
+    guard !rawEndpoint.isEmpty, !rawEndpoint.hasPrefix("/") else {
+      throw ClientError.invalidEndpoint(rawEndpoint)
+    }
+    let normalized: String
+    if rawEndpoint.contains("://") {
+      normalized = rawEndpoint
+    } else if allowsBareHost {
+      normalized = "https://\(rawEndpoint)"
+    } else {
+      throw ClientError.invalidEndpoint(rawEndpoint)
+    }
+    guard
+      var parsed = URLComponents(string: normalized),
+      let scheme = parsed.scheme?.lowercased(),
+      scheme == "http" || scheme == "https",
+      let host = parsed.host,
+      !host.isEmpty
+    else {
+      throw ClientError.invalidEndpoint(rawEndpoint)
+    }
+    parsed.scheme = scheme
+    parsed.queryItems = nil
+    parsed.path = ""
+    self.baseURL = parsed
+  }
+}
+
+/// A service client's default endpoint, explicitly distinguishing universe-substituted Google Cloud
+/// service templates from fixed non-universe defaults.
+@_spi(GoogleCloudInternal)
+public enum _DefaultEndpoint: Sendable, Hashable {
+  /// A universe-parameterized Google Cloud service endpoint (`<scheme>://<service>.<universeDomain>`).
+  case template(_EndpointTemplate)
+
+  /// A fixed default origin (for example, `https://localhost:7469` for Showcase or a local test
+  /// server) that never undergoes universe-domain substitution.
+  case fixed(_FixedEndpoint)
+
+  /// Creates a universe-substituted default endpoint template for a single-label Google Cloud
+  /// `service` (for example, `.service("storage")`).
+  public static func service(
+    _ service: String,
+    scheme: String = "https",
+    port: Int? = nil
+  ) -> _DefaultEndpoint {
+    .template(_EndpointTemplate(scheme: scheme, service: service, port: port))
+  }
+
+  /// Parses and validates a fixed default endpoint string.
+  public static func fixed(
+    _ rawEndpoint: String,
+    allowsBareHost: Bool = false
+  ) throws -> _DefaultEndpoint {
+    .fixed(try _FixedEndpoint(rawEndpoint, allowsBareHost: allowsBareHost))
+  }
+
+  /// Compatibility adapter for generated clients that still supply a legacy default endpoint string
+  /// (such as `"https://secretmanager.googleapis.com"` or `"https://localhost:7469"`).
+  ///
+  /// Single-label `<service>.googleapis.com` defaults map to ``template(_:)``; all other valid
+  /// origins (including `localhost` and multi-label hosts) map to ``fixed(_:)``.
+  public static func parseLegacy(
+    _ rawDefaultEndpoint: String,
+    allowsBareHost: Bool = false
+  ) throws -> _DefaultEndpoint {
+    let parsed = try _FixedEndpoint(rawDefaultEndpoint, allowsBareHost: allowsBareHost)
+    let defaultSuffix = ".\(_UniverseDomain.defaultRawValue)"
+    if parsed.host.hasSuffix(defaultSuffix) {
+      let candidate = String(parsed.host.dropLast(defaultSuffix.count))
+      if !candidate.isEmpty, !candidate.contains(".") {
+        return .template(
+          _EndpointTemplate(
+            scheme: parsed.scheme,
+            service: candidate,
+            port: parsed.baseURL.port
+          )
+        )
+      }
+    }
+    return .fixed(parsed)
+  }
+
+  /// The Google Cloud service label if this default is a ``template(_:)``, or `nil` for
+  /// ``fixed(_:)`` defaults.
+  public var service: String? {
+    switch self {
+    case .template(let template):
+      return template.service
+    case .fixed:
+      return nil
+    }
+  }
+}
+
 /// Encapsulates a validated client endpoint, its universe domain, HTTP `Host` header, and gRPC
 /// `:authority` resolved in a single pass.
 @_spi(GoogleCloudInternal)
@@ -23,13 +166,14 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// and `nil` `queryItems`).
   public let baseURL: URLComponents
 
-  /// The canonical default endpoint supplied by the service client (for example,
-  /// `"https://storage.googleapis.com"`).
-  public let defaultEndpoint: String
+  /// The typed default endpoint supplied by the service client (either a universe-substituted
+  /// template or a fixed default origin).
+  public let defaultEndpoint: _DefaultEndpoint
 
-  /// The `<service>` prefix extracted when `defaultEndpoint`'s host ends in `.googleapis.com`,
-  /// or `nil` for non-universe default endpoints (such as `localhost`).
-  public let service: String?
+  /// The `<service>` label when `defaultEndpoint` is a `.template`, or `nil` for fixed defaults.
+  public var service: String? {
+    defaultEndpoint.service
+  }
 
   /// The resolved universe domain for this client.
   public let universeDomain: _UniverseDomain
@@ -58,22 +202,100 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// Creates a resolved endpoint from already-validated components.
   init(
     baseURL: URLComponents,
-    defaultEndpoint: String,
-    service: String?,
+    defaultEndpoint: _DefaultEndpoint,
     universeDomain: _UniverseDomain,
     hostHeader: String,
     authority: String
   ) {
     self.baseURL = baseURL
     self.defaultEndpoint = defaultEndpoint
-    self.service = service
     self.universeDomain = universeDomain
     self.hostHeader = hostHeader
     self.authority = authority
   }
 
-  /// Resolves and validates `baseURL`, `hostHeader`, and `authority` from an optional custom
-  /// `endpoint`, the service's `defaultEndpoint`, and the resolved `universeDomain`.
+  /// Resolves and validates `baseURL`, `hostHeader`, and `authority` from an optional fixed
+  /// caller `endpoint` override, a typed `defaultEndpoint`, and the active `universeDomain`.
+  public static func resolve(
+    endpoint: _FixedEndpoint?,
+    defaultEndpoint: _DefaultEndpoint,
+    universeDomain: _UniverseDomain = .default
+  ) throws -> _ResolvedEndpoint {
+    guard !universeDomain.rawValue.isEmpty else {
+      throw ClientError.invalidEndpoint("The universe_domain cannot be empty")
+    }
+
+    switch (defaultEndpoint, endpoint) {
+    case (.template(let template), nil):
+      let targetHost = "\(template.service).\(universeDomain.rawValue)"
+      guard let resolvedBaseURL = template.resolveComponents(in: universeDomain) else {
+        throw ClientError.invalidEndpoint(targetHost)
+      }
+      let authority = resolvedBaseURL.port.map { "\(targetHost):\($0)" } ?? targetHost
+      return _ResolvedEndpoint(
+        baseURL: resolvedBaseURL,
+        defaultEndpoint: defaultEndpoint,
+        universeDomain: universeDomain,
+        hostHeader: targetHost,
+        authority: authority
+      )
+
+    case (.template(let template), let override?):
+      guard template.resolveComponents(in: .default) != nil else {
+        throw ClientError.invalidEndpoint("\(template.service).\(_UniverseDomain.defaultRawValue)")
+      }
+      let resolvedOrigin = originAndHeader(
+        override: override,
+        service: template.service,
+        universeDomain: universeDomain
+      )
+      return _ResolvedEndpoint(
+        baseURL: override.baseURL,
+        defaultEndpoint: defaultEndpoint,
+        universeDomain: universeDomain,
+        hostHeader: resolvedOrigin.header,
+        authority: resolvedOrigin.authority
+      )
+
+    case (.fixed(let fixedDefault), nil):
+      return _ResolvedEndpoint(
+        baseURL: fixedDefault.baseURL,
+        defaultEndpoint: defaultEndpoint,
+        universeDomain: universeDomain,
+        hostHeader: fixedDefault.hostHeader,
+        authority: fixedDefault.authority
+      )
+
+    case (.fixed, let override?):
+      return _ResolvedEndpoint(
+        baseURL: override.baseURL,
+        defaultEndpoint: defaultEndpoint,
+        universeDomain: universeDomain,
+        hostHeader: override.hostHeader,
+        authority: override.authority
+      )
+    }
+  }
+
+  /// Resolves and validates `baseURL`, `hostHeader`, and `authority` from an optional raw `endpoint`
+  /// override string, a typed `defaultEndpoint`, and the active `universeDomain`.
+  public static func resolve(
+    endpoint: String?,
+    defaultEndpoint: _DefaultEndpoint,
+    universeDomain: _UniverseDomain = .default,
+    allowsBareHost: Bool = false
+  ) throws -> _ResolvedEndpoint {
+    let parsedOverride = try endpoint.map {
+      try _FixedEndpoint($0, allowsBareHost: allowsBareHost)
+    }
+    return try resolve(
+      endpoint: parsedOverride,
+      defaultEndpoint: defaultEndpoint,
+      universeDomain: universeDomain
+    )
+  }
+
+  /// Compatibility overload accepting a legacy raw `defaultEndpoint` string.
   public static func resolve(
     endpoint: String?,
     defaultEndpoint: String,
@@ -83,58 +305,15 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     guard !universeDomain.rawValue.isEmpty else {
       throw ClientError.invalidEndpoint("The universe_domain cannot be empty")
     }
-    let parsedDefault = try parseEndpoint(
+    let parsedDefault = try _DefaultEndpoint.parseLegacy(
       defaultEndpoint,
       allowsBareHost: allowsBareHost
     )
-    let defaultSuffix = ".\(_UniverseDomain.defaultRawValue)"
-    let extractedService: String?
-    if parsedDefault.host.hasSuffix(defaultSuffix) {
-      let candidate = String(parsedDefault.host.dropLast(defaultSuffix.count))
-      extractedService = candidate.isEmpty ? nil : candidate
-    } else {
-      extractedService = nil
-    }
-
-    let resolvedBaseURL: URLComponents
-    if let endpoint {
-      resolvedBaseURL = try parseEndpoint(
-        endpoint,
-        allowsBareHost: allowsBareHost
-      ).components
-    } else if !universeDomain.isDefault, let extractedService {
-      let targetHost = "\(extractedService).\(universeDomain.rawValue)"
-      var substituted = URLComponents()
-      substituted.scheme = parsedDefault.components.scheme ?? "https"
-      substituted.host = targetHost
-      substituted.port = parsedDefault.components.port
-      guard
-        substituted.host == targetHost,
-        substituted.percentEncodedHost == targetHost,
-        substituted.url != nil
-      else {
-        throw ClientError.invalidEndpoint(targetHost)
-      }
-      resolvedBaseURL = substituted
-    } else {
-      resolvedBaseURL = parsedDefault.components
-    }
-
-    let resolvedOrigin = originAndHeader(
-      hasCustomEndpoint: endpoint != nil,
-      defaultURL: parsedDefault.components,
-      baseURL: resolvedBaseURL,
-      service: extractedService,
-      universeDomain: universeDomain
-    )
-
-    return _ResolvedEndpoint(
-      baseURL: resolvedBaseURL,
-      defaultEndpoint: defaultEndpoint,
-      service: extractedService,
+    return try resolve(
+      endpoint: endpoint,
+      defaultEndpoint: parsedDefault,
       universeDomain: universeDomain,
-      hostHeader: resolvedOrigin.header,
-      authority: resolvedOrigin.authority
+      allowsBareHost: allowsBareHost
     )
   }
 
@@ -171,15 +350,17 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       parsed.password == nil,
       parsed.fragment == nil,
       let uriScheme = parsed.scheme?.lowercased(),
-      let uriHost = parsed.host?.lowercased(),
-      !uriHost.isEmpty,
+      let rawURIHost = parsed.host,
+      !rawURIHost.isEmpty,
       let baseScheme = self.baseURL.scheme?.lowercased(),
-      let baseHost = self.baseURL.host?.lowercased(),
+      let rawBaseHost = self.baseURL.host,
       uriScheme == baseScheme
     else {
       throw RequestError.badURL(uri)
     }
 
+    let uriHost = rawURIHost.lowercased()
+    let baseHost = rawBaseHost.lowercased()
     let defaultPort = (uriScheme == "https") ? 443 : 80
     let uriPort = parsed.port ?? defaultPort
     let basePort = self.baseURL.port ?? defaultPort
@@ -194,20 +375,19 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     if uriHost == baseHost && uriPort == basePort {
       // Same origin as `baseURL`: keep `baseURL`'s connection target and default `Host` header.
       resolvedHostHeader = self.hostHeader
-    } else if !universeRaw.isEmpty,
-      let service = self.service?.lowercased(),
-      !service.contains("."),
-      baseHost.hasSuffix(".\(universeRaw)"),
-      !Self.isRegionalServiceHost(baseHost, service: service, universeDomain: universeRaw),
-      uriHost == "\(service).\(universeRaw)"
-        || Self.isRegionalServiceHost(uriHost, service: service, universeDomain: universeRaw),
+    } else if let service = self.service,
+      let baseKind = Self.classifyHost(rawBaseHost, service: service, in: universeRaw),
+      baseKind == .global || baseKind == .other,
+      let uriKind = Self.classifyHost(rawURIHost, service: service, in: universeRaw),
+      uriKind == .global || uriKind == .regional || uriKind == .locational,
       uriPort == defaultPort || uriPort == basePort
     {
       // `baseURL` is a non-regional host in `universeDomain` (either `<service>.<universeDomain>`
-      // or a VPC-SC / PSC endpoint), and `uri` targets the global or regional `<service>` host in
-      // that same universe. Connect directly to `uriHost` only from the global service endpoint;
-      // VPC-SC and PSC clients keep connecting via `baseURL` while sending `uriHost` in `Host`.
-      if baseHost == "\(service).\(universeRaw)" {
+      // or a VPC-SC / PSC endpoint), and `uri` targets the global, regional, or locational
+      // `<service>` host in that same universe. Connect directly to `uriHost` only from the global
+      // service endpoint; VPC-SC and PSC clients keep connecting via `baseURL` while sending
+      // `uriHost` in `Host`.
+      if baseKind == .global {
         out.host = uriHost
       }
       resolvedHostHeader = uriHost
@@ -228,117 +408,107 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     return (components: out, hostHeader: resolvedHostHeader)
   }
 
-  /// Returns `true` when `host` matches a regional (`<service>.<region>.rep.<universeDomain>`) or
-  /// locational (`<region>-<service>.<universeDomain>`) hostname for `service` in `universeDomain`.
-  private static func isRegionalServiceHost(
+  /// Classification of a hostname within a Google Cloud universe domain.
+  private enum UniverseHost: Equatable {
+    /// Global service endpoint: `<service>.<universeDomain>`.
+    case global
+    /// Regional service endpoint: `<service>.<region>.rep.<universeDomain>`.
+    case regional
+    /// Locational service endpoint: `<region>-<service>.<universeDomain>`.
+    case locational
+    /// Any other host inside `<universeDomain>` (e.g., VPC-SC `private`/`restricted`, PSC
+    /// `<endpoint>.p`, or `www`).
+    case other
+  }
+
+  /// Classifies `host` relative to `service` within `universeDomain`, returning `nil` if `host`
+  /// does not belong to `universeDomain`.
+  ///
+  /// Preserves AIP-4110 exact case-sensitive matching on `universeDomain` while normalizing DNS
+  /// hostnames.
+  private static func classifyHost(
     _ host: String,
     service: String,
-    universeDomain: String
-  ) -> Bool {
+    in universeDomain: String
+  ) -> UniverseHost? {
+    guard !universeDomain.isEmpty else { return nil }
     let suffix = ".\(universeDomain)"
-    guard !universeDomain.isEmpty, host.hasSuffix(suffix) else { return false }
-    let prefix = host.dropLast(suffix.count)
-    let parts = prefix.split(separator: ".", omittingEmptySubsequences: false)
-    if parts.count == 3 && parts[0] == service && !parts[1].isEmpty && parts[2] == "rep" {
-      return true
-    }
-    if parts.count == 1 && parts[0].hasSuffix("-\(service)") {
-      return !parts[0].dropLast(service.count + 1).isEmpty
-    }
-    return false
-  }
-
-  /// Parses and normalizes a raw endpoint string into clean origin-only `URLComponents` (`http` or
-  /// `https` scheme, non-empty `host`, `nil` `queryItems`, and empty `path`).
-  private static func parseEndpoint(
-    _ endpoint: String,
-    allowsBareHost: Bool
-  ) throws -> (components: URLComponents, host: String) {
-    guard !endpoint.isEmpty, !endpoint.hasPrefix("/") else {
-      throw ClientError.invalidEndpoint(endpoint)
-    }
-    let normalized: String
-    if endpoint.contains("://") {
-      normalized = endpoint
-    } else if allowsBareHost {
-      normalized = "https://\(endpoint)"
-    } else {
-      throw ClientError.invalidEndpoint(endpoint)
-    }
-    guard
-      var parsed = URLComponents(string: normalized),
-      let scheme = parsed.scheme?.lowercased(),
-      scheme == "http" || scheme == "https",
-      let host = parsed.host,
-      !host.isEmpty
-    else {
-      throw ClientError.invalidEndpoint(endpoint)
-    }
-    parsed.scheme = scheme
-    parsed.queryItems = nil
-    parsed.path = ""
-    return (components: parsed, host: host)
-  }
-
-  /// Computes the gRPC `:authority` pseudo-header and HTTP `Host` header for `baseURL`.
-  private static func originAndHeader(
-    hasCustomEndpoint: Bool,
-    defaultURL: URLComponents,
-    baseURL: URLComponents,
-    service: String?,
-    universeDomain: _UniverseDomain
-  ) -> (authority: String, header: String) {
-    guard let service else {
-      // Emulators, endpoint showcase, and test servers pass non-googleapis.com defaults (such as
-      // `localhost`) and fall back to the default endpoint's host and port.
-      let defaultHost = defaultURL.host ?? ""
-      let authority = defaultURL.port.map { "\(defaultHost):\($0)" } ?? defaultHost
-      return (authority: authority, header: defaultHost)
-    }
-
-    guard hasCustomEndpoint else {
-      // No endpoint override provided: use `<service>.<universeDomain>`.
-      let host = "\(service).\(universeDomain.rawValue)"
-      return (authority: host, header: host)
-    }
-
-    let customHost = baseURL.host ?? ""
-    let universeSuffix = ".\(universeDomain.rawValue)"
-    let defaultSuffix = ".\(_UniverseDomain.defaultRawValue)"
+    let hostLower = host.lowercased()
     let prefix: String
-    let effectiveUniverseDomain: String
-
-    if customHost.hasSuffix(universeSuffix) {
-      prefix = String(customHost.dropLast(universeSuffix.count))
-      effectiveUniverseDomain = universeDomain.rawValue
-    } else if customHost.hasSuffix(defaultSuffix) {
-      prefix = String(customHost.dropLast(defaultSuffix.count))
-      effectiveUniverseDomain = _UniverseDomain.defaultRawValue
+    if host.hasSuffix(suffix) {
+      prefix = host.dropLast(suffix.count).lowercased()
+    } else if hostLower.hasSuffix(suffix) {
+      prefix = String(hostLower.dropLast(suffix.count))
     } else {
-      // Not a GCP universe domain: use the custom endpoint override.
-      let authority = baseURL.port.map { "\(customHost):\($0)" } ?? customHost
-      return (authority: authority, header: customHost)
+      return nil
     }
 
-    let parts = prefix.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+    let serviceLower = service.lowercased()
+    let parts = prefix.split(separator: ".", omittingEmptySubsequences: false)
     switch parts.count {
-    case 3 where parts[2] == "rep" && parts[0] == service:
-      // Regional endpoint: `{service}.{region}.rep.<universeDomain>`.
-      return (authority: customHost, header: customHost)
     case 1:
-      // Locational endpoint: `{region}-{service}.<universeDomain>`.
-      let location = parts[0]
-      if location.hasSuffix("-\(service)") {
-        let region = String(location.dropLast("-\(service)".count))
-        if !region.isEmpty {
-          return (authority: customHost, header: customHost)
+      let label = parts[0]
+      if label == serviceLower {
+        return .global
+      }
+      if label.hasSuffix("-\(serviceLower)") {
+        let region = label.dropLast(serviceLower.count + 1)
+        if isValidDNSLabel(region) {
+          return .locational
         }
       }
-      // Fallback for VPC-SC / PSC or non-matching service.
-      let fallback = "\(service).\(effectiveUniverseDomain)"
-      return (authority: fallback, header: fallback)
+      return .other
+    case 3 where parts[0] == serviceLower && parts[2] == "rep" && isValidDNSLabel(parts[1]):
+      return .regional
     default:
-      // Fallback for VPC-SC / PSC.
+      return .other
+    }
+  }
+
+  /// Returns `true` when `label` (already lowercased) is a valid RFC 1123 DNS label (non-empty
+  /// ASCII alphanumeric or `-`, with no leading or trailing `-`).
+  private static func isValidDNSLabel(_ label: Substring) -> Bool {
+    guard !label.isEmpty, let first = label.first, let last = label.last,
+      first != "-", last != "-"
+    else {
+      return false
+    }
+    return label.unicodeScalars.allSatisfy { scalar in
+      (scalar >= "a" && scalar <= "z")
+        || (scalar >= "0" && scalar <= "9")
+        || scalar == "-"
+    }
+  }
+
+  /// Computes the gRPC `:authority` pseudo-header and HTTP `Host` header for a fixed caller
+  /// `override` applied to a Google Cloud `service` template.
+  private static func originAndHeader(
+    override: _FixedEndpoint,
+    service: String,
+    universeDomain: _UniverseDomain
+  ) -> (authority: String, header: String) {
+    let customHost = override.host
+    let match: (kind: UniverseHost, domain: String)?
+    if let kind = classifyHost(customHost, service: service, in: universeDomain.rawValue) {
+      match = (kind, universeDomain.rawValue)
+    } else if !universeDomain.isDefault,
+      let kind = classifyHost(customHost, service: service, in: _UniverseDomain.defaultRawValue)
+    {
+      match = (kind, _UniverseDomain.defaultRawValue)
+    } else {
+      match = nil
+    }
+
+    guard let (kind, effectiveUniverseDomain) = match else {
+      // Not a GCP universe host (e.g., emulator or custom proxy): preserve override host and port.
+      return (authority: override.authority, header: override.hostHeader)
+    }
+
+    switch kind {
+    case .regional, .locational:
+      return (authority: customHost, header: customHost)
+    case .global, .other:
+      // Global service endpoint or shared VPC-SC / PSC gateway: route to `<service>.<domain>`.
       let fallback = "\(service).\(effectiveUniverseDomain)"
       return (authority: fallback, header: fallback)
     }
