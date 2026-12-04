@@ -15,11 +15,12 @@
 import Foundation
 import GoogleAuth
 import GoogleCloudStorage
+import GoogleCloudTestHelpers
 import GoogleGax
 import NIOHTTP1
 import Testing
 
-@Suite struct StorageHTTPClientHolderTests {
+@Suite struct StorageRedirectTests {
   private static func makeClient(endpoint: String) throws -> StorageClient {
     let options = try StorageClientOptions().with {
       $0.connectionPoolSize = 1
@@ -43,14 +44,14 @@ import Testing
   ) async throws {
     // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
     // builds its `Location` header, and so we can assert no redirected request reaches `target`.
-    try await LoopbackHTTPServer.withServer(
+    try await CaptureServer.withServer(
       handler: { _ in .json(#"{"name": "leaked"}"#) }
     ) { target in
       let redirectLocation = target.url("/leaked")
-      try await LoopbackHTTPServer.withServer(
+      try await CaptureServer.withServer(
         handler: { _ in .redirect(status, to: redirectLocation) }
       ) { origin in
-        let client = try Self.makeClient(endpoint: origin.baseURL)
+        let client = try Self.makeClient(endpoint: origin.endpoint)
 
         let error = await #expect(throws: ReadObjectError.self) {
           let handle = client.readObject(from: "test-bucket", object: "secret.bin")
@@ -82,14 +83,14 @@ import Testing
   ) async throws {
     // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
     // builds its `Location` header, and so we can assert no redirected request reaches `target`.
-    try await LoopbackHTTPServer.withServer(
+    try await CaptureServer.withServer(
       handler: { _ in .json(#"{"name": "leaked"}"#) }
     ) { target in
       let redirectLocation = target.url("/leaked")
-      try await LoopbackHTTPServer.withServer(
+      try await CaptureServer.withServer(
         handler: { _ in .redirect(status, to: redirectLocation) }
       ) { origin in
-        let client = try Self.makeClient(endpoint: origin.baseURL)
+        let client = try Self.makeClient(endpoint: origin.endpoint)
 
         // 1. Single-shot multipart upload.
         let simpleOptions = WriteObjectOptions().with {
@@ -143,13 +144,11 @@ import Testing
 
   @Test func resumableUploadHandles308WithSelfReferencingLocation() async throws {
     let chunkSize = 256 * 1024
-    try await LoopbackHTTPServer.withServer(
-      maxContentLength: 1 << 20,
+    try await CaptureServer.withServer(
       handler: { request in
-        let sessionURL =
-          "http://127.0.0.1:\(request.port)/upload/storage/v1/b/test-bucket/o?upload_id=session-123"
+        let sessionURL = request.url("/upload/storage/v1/b/test-bucket/o?upload_id=session-123")
         if request.method == .POST {
-          return LoopbackHTTPResponse(
+          return CaptureServer.Response(
             status: .ok,
             headers: NIOHTTP1.HTTPHeaders([("Location", sessionURL)])
           )
@@ -158,7 +157,7 @@ import Testing
           // Echo the same session URI in `Location` on `308 Resume Incomplete`. With redirects
           // enabled, `AsyncHTTPClient` treated this as RFC 7538 `308 Permanent Redirect` and threw
           // `HTTPClientError.redirectCycleDetected`.
-          return LoopbackHTTPResponse(
+          return CaptureServer.Response(
             status: .permanentRedirect,
             headers: NIOHTTP1.HTTPHeaders([
               ("Location", sessionURL),
@@ -169,7 +168,7 @@ import Testing
         return .json(#"{"name": "chunked.bin", "bucket": "test-bucket"}"#)
       }
     ) { origin in
-      let client = try Self.makeClient(endpoint: origin.baseURL)
+      let client = try Self.makeClient(endpoint: origin.endpoint)
       let payload = Data(repeating: 0xAB, count: chunkSize + 4096)
       let writeOptions = WriteObjectOptions().with {
         $0.resumableUploadThreshold = 0
@@ -194,17 +193,17 @@ import Testing
   func resumableUploadChunkDoesNotFollowCrossOrigin307Redirect(chunkSize: Int?) async throws {
     // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
     // builds its `Location` header, and so we can assert no redirected request reaches `target`.
-    try await LoopbackHTTPServer.withServer(
+    try await CaptureServer.withServer(
       handler: { _ in .json(#"{"name": "leaked"}"#) }
     ) { target in
       let redirectLocation = target.url("/leaked")
-      try await LoopbackHTTPServer.withServer(
-        maxContentLength: 1 << 20,
+      try await CaptureServer.withServer(
         handler: { request in
           if request.method == .POST {
-            let sessionURL =
-              "http://127.0.0.1:\(request.port)/upload/storage/v1/b/test-bucket/o?upload_id=session-redirect"
-            return LoopbackHTTPResponse(
+            let sessionURL = request.url(
+              "/upload/storage/v1/b/test-bucket/o?upload_id=session-redirect"
+            )
+            return CaptureServer.Response(
               status: .ok,
               headers: NIOHTTP1.HTTPHeaders([("Location", sessionURL)])
             )
@@ -212,7 +211,7 @@ import Testing
           return .redirect(.temporaryRedirect, to: redirectLocation)
         }
       ) { origin in
-        let client = try Self.makeClient(endpoint: origin.baseURL)
+        let client = try Self.makeClient(endpoint: origin.endpoint)
         let writeOptions = WriteObjectOptions().with {
           $0.resumableUploadThreshold = 0
           $0.chunkSize = chunkSize
