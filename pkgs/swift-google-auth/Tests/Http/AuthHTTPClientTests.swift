@@ -1035,6 +1035,8 @@ import Testing
   func defaultClientDoesNotFollowPostRedirectsAcrossOrigins(
     status: HTTPResponseStatus
   ) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
     try await LoopbackHTTPServer.withServer(
       handler: { _ in .json(#"{"access_token": "leaked-target", "expires_in": 3600}"#) }
     ) { target in
@@ -1094,6 +1096,8 @@ import Testing
   func defaultClientDoesNotFollowGetRedirectsAcrossOrigins(
     status: HTTPResponseStatus
   ) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
     try await LoopbackHTTPServer.withServer(
       handler: { _ in .json(#"{"access_token": "leaked-target", "expires_in": 3600}"#) }
     ) { target in

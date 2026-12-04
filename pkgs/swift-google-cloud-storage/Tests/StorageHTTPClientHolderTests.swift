@@ -46,6 +46,8 @@ import Testing
   func readObjectWithCSEKDoesNotFollowCrossOriginRedirects(
     status: HTTPResponseStatus
   ) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
     try await LoopbackHTTPServer.withServer(
       handler: { _ in .json(#"{"name": "leaked"}"#) }
     ) { target in
@@ -89,6 +91,8 @@ import Testing
   func writeObjectWithCSEKDoesNotFollowCrossOriginRedirects(
     status: HTTPResponseStatus
   ) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
     try await LoopbackHTTPServer.withServer(
       handler: { _ in .json(#"{"name": "leaked"}"#) }
     ) { target in
@@ -202,6 +206,8 @@ import Testing
 
   @Test(arguments: [nil as Int?, 256 * 1024 as Int?])
   func resumableUploadChunkDoesNotFollowCrossOrigin307Redirect(chunkSize: Int?) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
     try await LoopbackHTTPServer.withServer(
       handler: { _ in .json(#"{"name": "leaked"}"#) }
     ) { target in

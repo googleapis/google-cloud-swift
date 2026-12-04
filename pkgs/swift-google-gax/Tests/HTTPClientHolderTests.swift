@@ -33,6 +33,8 @@ import Testing
     .permanentRedirect,
   ])
   func doesNotFollowCrossOriginRedirects(status: HTTPResponseStatus) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
     try await LoopbackHTTPServer.withServer(
       handler: { _ in .json(#"{"message": "leaked"}"#) }
     ) { target in
