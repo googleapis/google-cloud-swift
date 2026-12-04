@@ -62,16 +62,29 @@ enum LoopbackHTTPServerError: Error, Sendable {
 final class LoopbackHTTPServer: Sendable {
   typealias Handler = @Sendable (LoopbackHTTPRequest) -> LoopbackHTTPResponse
 
+  static var supportsIPv6Loopback: Bool {
+    guard
+      let loopback = try? NIOCore.SocketAddress(ipAddress: "::1", port: 0),
+      let devices = try? NIOCore.System.enumerateDevices()
+    else {
+      return false
+    }
+    return devices.contains { $0.address == loopback }
+  }
+
+  let host: String
   let port: Int
   private let recorder: LoopbackRequestRecorder
 
-  private init(port: Int, recorder: LoopbackRequestRecorder) {
+  private init(host: String, port: Int, recorder: LoopbackRequestRecorder) {
+    self.host = host
     self.port = port
     self.recorder = recorder
   }
 
   var baseURL: String {
-    "http://127.0.0.1:\(self.port)"
+    let formattedHost = self.host.contains(":") ? "[\(self.host)]" : self.host
+    return "http://\(formattedHost):\(self.port)"
   }
 
   func url(_ path: String) -> String {
@@ -83,6 +96,7 @@ final class LoopbackHTTPServer: Sendable {
   }
 
   static func withServer<T>(
+    host: String = "127.0.0.1",
     maxContentLength: Int = 1 << 16,
     handler: @escaping Handler,
     body: (LoopbackHTTPServer) async throws -> T
@@ -101,12 +115,12 @@ final class LoopbackHTTPServer: Sendable {
         }
       }
 
-    let channel = try await bootstrap.bind(host: "127.0.0.1", port: 0).get()
+    let channel = try await bootstrap.bind(host: host, port: 0).get()
     guard let port = channel.localAddress?.port else {
       try? await channel.close().get()
       throw LoopbackHTTPServerError.missingBoundPort
     }
-    let server = LoopbackHTTPServer(port: port, recorder: recorder)
+    let server = LoopbackHTTPServer(host: host, port: port, recorder: recorder)
 
     let result: Result<T, any Error>
     do {

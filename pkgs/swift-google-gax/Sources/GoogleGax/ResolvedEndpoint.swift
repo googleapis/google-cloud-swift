@@ -14,6 +14,7 @@
 
 public import Foundation
 @_spi(GoogleCloudInternal) public import GoogleAuth
+import enum NIOCore.SocketAddress
 
 /// Encapsulates a validated client endpoint, its universe domain, HTTP `Host` header, and gRPC
 /// `:authority` resolved in a single pass.
@@ -34,20 +35,21 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// The resolved universe domain for this client.
   public let universeDomain: _UniverseDomain
 
-  /// Precomputed HTTP `Host` header value for requests to `baseURL`.
+  /// The validated target hostname or unbracketed IP address from `baseURL` (for example, `"::1"`
+  /// for `"http://[::1]:8080"`), suitable for socket and DNS resolvers.
+  public let host: String
+
+  /// Precomputed HTTP `Host` header value for requests to `baseURL` (preserving RFC 3986 brackets
+  /// for IPv6 literals, such as `"[::1]"`).
   public let hostHeader: String
 
-  /// Precomputed gRPC HTTP/2 `:authority` value for connections to `baseURL`.
+  /// Precomputed gRPC HTTP/2 `:authority` value for connections to `baseURL` (preserving RFC 3986
+  /// brackets for IPv6 literals, such as `"[::1]:8080"`).
   public let authority: String
 
   /// Whether `baseURL` uses TLS (`https`).
   public var isSecure: Bool {
     baseURL.scheme == "https"
-  }
-
-  /// The validated target hostname from `baseURL`.
-  public var host: String {
-    baseURL.host ?? ""
   }
 
   /// The target TCP port from `baseURL`, defaulting to `443` for `https` and `80` for `http`.
@@ -61,6 +63,7 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     defaultEndpoint: String,
     service: String?,
     universeDomain: _UniverseDomain,
+    host: String,
     hostHeader: String,
     authority: String
   ) {
@@ -68,12 +71,13 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     self.defaultEndpoint = defaultEndpoint
     self.service = service
     self.universeDomain = universeDomain
+    self.host = host
     self.hostHeader = hostHeader
     self.authority = authority
   }
 
-  /// Resolves and validates `baseURL`, `hostHeader`, and `authority` from an optional custom
-  /// `endpoint`, the service's `defaultEndpoint`, and the resolved `universeDomain`.
+  /// Resolves and validates `baseURL`, `host`, `hostHeader`, and `authority` from an optional
+  /// custom `endpoint`, the service's `defaultEndpoint`, and the resolved `universeDomain`.
   public static func resolve(
     endpoint: String?,
     defaultEndpoint: String,
@@ -97,11 +101,16 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     }
 
     let resolvedBaseURL: URLComponents
+    let resolvedHost: String
+    let resolvedURIHost: String
     if let endpoint {
-      resolvedBaseURL = try parseEndpoint(
+      let parsedCustom = try parseEndpoint(
         endpoint,
         allowsBareHost: allowsBareHost
-      ).components
+      )
+      resolvedBaseURL = parsedCustom.components
+      resolvedHost = parsedCustom.host
+      resolvedURIHost = parsedCustom.uriHost
     } else if !universeDomain.isDefault, let extractedService {
       let targetHost = "\(extractedService).\(universeDomain.rawValue)"
       var substituted = URLComponents()
@@ -111,19 +120,26 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       guard
         substituted.host == targetHost,
         substituted.percentEncodedHost == targetHost,
-        substituted.url != nil
+        substituted.url != nil,
+        let parsedTarget = parseHost(from: substituted)
       else {
         throw ClientError.invalidEndpoint(targetHost)
       }
       resolvedBaseURL = substituted
+      resolvedHost = parsedTarget.host
+      resolvedURIHost = parsedTarget.uriHost
     } else {
       resolvedBaseURL = parsedDefault.components
+      resolvedHost = parsedDefault.host
+      resolvedURIHost = parsedDefault.uriHost
     }
 
     let resolvedOrigin = originAndHeader(
       hasCustomEndpoint: endpoint != nil,
       defaultURL: parsedDefault.components,
+      defaultURIHost: parsedDefault.uriHost,
       baseURL: resolvedBaseURL,
+      baseURIHost: resolvedURIHost,
       service: extractedService,
       universeDomain: universeDomain
     )
@@ -133,6 +149,7 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       defaultEndpoint: defaultEndpoint,
       service: extractedService,
       universeDomain: universeDomain,
+      host: resolvedHost,
       hostHeader: resolvedOrigin.header,
       authority: resolvedOrigin.authority
     )
@@ -171,14 +188,15 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       parsed.password == nil,
       parsed.fragment == nil,
       let uriScheme = parsed.scheme?.lowercased(),
-      let uriHost = parsed.host?.lowercased(),
-      !uriHost.isEmpty,
+      let parsedURIHost = Self.parseHost(from: parsed),
       let baseScheme = self.baseURL.scheme?.lowercased(),
-      let baseHost = self.baseURL.host?.lowercased(),
       uriScheme == baseScheme
     else {
       throw RequestError.badURL(uri)
     }
+
+    let uriHost = parsedURIHost.host.lowercased()
+    let baseHost = self.host.lowercased()
 
     let defaultPort = (uriScheme == "https") ? 443 : 80
     let uriPort = parsed.port ?? defaultPort
@@ -249,11 +267,13 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   }
 
   /// Parses and normalizes a raw endpoint string into clean origin-only `URLComponents` (`http` or
-  /// `https` scheme, non-empty `host`, `nil` `queryItems`, and empty `path`).
+  /// `https` scheme, non-empty `host`, `nil` `queryItems`, and empty `path`), returning both the
+  /// unbracketed `host` (for socket/DNS resolvers) and the RFC 3986 `uriHost` (preserving brackets
+  /// for IPv6 literals).
   private static func parseEndpoint(
     _ endpoint: String,
     allowsBareHost: Bool
-  ) throws -> (components: URLComponents, host: String) {
+  ) throws -> (components: URLComponents, host: String, uriHost: String) {
     guard !endpoint.isEmpty, !endpoint.hasPrefix("/") else {
       throw ClientError.invalidEndpoint(endpoint)
     }
@@ -269,31 +289,79 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       var parsed = URLComponents(string: normalized),
       let scheme = parsed.scheme?.lowercased(),
       scheme == "http" || scheme == "https",
-      let host = parsed.host,
-      !host.isEmpty
+      let parsedHost = parseHost(from: parsed)
     else {
       throw ClientError.invalidEndpoint(endpoint)
     }
     parsed.scheme = scheme
     parsed.queryItems = nil
     parsed.path = ""
-    return (components: parsed, host: host)
+    return (components: parsed, host: parsedHost.host, uriHost: parsedHost.uriHost)
+  }
+
+  /// Extracts and validates the target host from `components`, returning both the unbracketed
+  /// `host` (for socket/DNS resolvers) and the RFC 3986 `uriHost` (bracketed for IPv6 literals,
+  /// for HTTP `Host` and gRPC `:authority`).
+  private static func parseHost(
+    from components: URLComponents
+  ) -> (host: String, uriHost: String)? {
+    guard let rawHost = components.host, !rawHost.isEmpty else {
+      return nil
+    }
+    let encodedHost = components.percentEncodedHost ?? rawHost
+    if encodedHost.hasPrefix("[") || encodedHost.hasSuffix("]")
+      || rawHost.contains("[") || rawHost.contains("]") || rawHost.contains(":")
+    {
+      // Reject percent-encoded brackets/colons (e.g. `%5B`, `%3A`) and IPv6 zone IDs (`%25...`).
+      guard !encodedHost.contains("%") else {
+        return nil
+      }
+      let inner: String
+      if encodedHost.hasPrefix("[") && encodedHost.hasSuffix("]") {
+        inner = String(encodedHost.dropFirst().dropLast())
+      } else if !encodedHost.contains("[") && !encodedHost.contains("]") {
+        // Defensive fallback if a platform's `URLComponents` strips brackets from IPv6 literals.
+        inner = encodedHost
+      } else {
+        return nil
+      }
+      guard isValidIPv6Literal(inner) else {
+        return nil
+      }
+      return (host: inner, uriHost: "[\(inner)]")
+    }
+    return (host: rawHost, uriHost: rawHost)
+  }
+
+  /// Returns `true` when `candidate` is a valid, unbracketed RFC 4291 IPv6 address literal
+  /// without a zone identifier.
+  private static func isValidIPv6Literal(_ candidate: String) -> Bool {
+    guard
+      !candidate.isEmpty,
+      !candidate.utf8.contains(0),
+      !candidate.utf8.contains(UInt8(ascii: "%")),
+      case .v6 = try? SocketAddress(ipAddress: candidate, port: 0)
+    else {
+      return false
+    }
+    return true
   }
 
   /// Computes the gRPC `:authority` pseudo-header and HTTP `Host` header for `baseURL`.
   private static func originAndHeader(
     hasCustomEndpoint: Bool,
     defaultURL: URLComponents,
+    defaultURIHost: String,
     baseURL: URLComponents,
+    baseURIHost: String,
     service: String?,
     universeDomain: _UniverseDomain
   ) -> (authority: String, header: String) {
     guard let service else {
       // Emulators, endpoint showcase, and test servers pass non-googleapis.com defaults (such as
       // `localhost`) and fall back to the default endpoint's host and port.
-      let defaultHost = defaultURL.host ?? ""
-      let authority = defaultURL.port.map { "\(defaultHost):\($0)" } ?? defaultHost
-      return (authority: authority, header: defaultHost)
+      let authority = defaultURL.port.map { "\(defaultURIHost):\($0)" } ?? defaultURIHost
+      return (authority: authority, header: defaultURIHost)
     }
 
     guard hasCustomEndpoint else {
@@ -302,7 +370,7 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
       return (authority: host, header: host)
     }
 
-    let customHost = baseURL.host ?? ""
+    let customHost = baseURIHost
     let universeSuffix = ".\(universeDomain.rawValue)"
     let defaultSuffix = ".\(_UniverseDomain.defaultRawValue)"
     let prefix: String

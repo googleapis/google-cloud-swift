@@ -1750,6 +1750,99 @@ import NIOHTTP1
     #expect(String(describing: underlying).contains("googleapis.com"))
   }
 
+  @Test func ipv6EndpointRequestConstructionAndValidation() async throws {
+    let capturedURL = Mutex<String?>(nil)
+    let capturedHost = Mutex<String?>(nil)
+    let mock = MockHTTPClient { (request, _) in
+      capturedURL.withLock { $0 = request.url }
+      capturedHost.withLock { $0 = request.headers.first(name: "Host") }
+      return HTTPClientResponse(
+        version: .http1_1,
+        status: .ok,
+        body: .bytes(.init(string: "{}"))
+      )
+    }
+    let client = try _HTTPClient(
+      mock,
+      endpoint: "http://[::1]:8080",
+      defaultEndpoint: "https://example.googleapis.com"
+    )
+    #expect(client.endpoint.host == "::1")
+    #expect(client.endpoint.port == 8080)
+    #expect(client.endpoint.hostHeader == "[::1]")
+    #expect(client.endpoint.authority == "[::1]:8080")
+
+    let pathRequest = try await client.newRequest(
+      path: "/v1/items",
+      query: [URLQueryItem(name: "pageSize", value: "10")]
+    )
+    let pathResponse = try await pathRequest.execute()
+    #expect(pathResponse.status == .ok)
+    #expect(capturedURL.withLock { $0 } == "http://[::1]:8080/v1/items?pageSize=10")
+    #expect(capturedHost.withLock { $0 } == "[::1]")
+
+    let uriRequest = try await client.newRequest(uri: "http://[::1]:8080/upload?id=1")
+    let uriResponse = try await uriRequest.execute()
+    #expect(uriResponse.status == .ok)
+    #expect(capturedURL.withLock { $0 } == "http://[::1]:8080/upload?id=1")
+    #expect(capturedHost.withLock { $0 } == "[::1]")
+
+    for invalid in [
+      "https://[private.googleapis.com]",
+      "https://[]",
+      "[::1]:8080",
+      "http://[fe80::1%25eth0]:8080",
+    ] {
+      let options = try ClientOptions().with {
+        $0.credentials = try Credentials(configuration: .anonymous)
+        $0.endpoint = invalid
+      }
+      #expect(throws: ClientError.self) {
+        _ = try _HTTPClient(
+          from: options,
+          withDefaultEndpoint: "https://example.googleapis.com",
+          environment: [:]
+        )
+      }
+    }
+  }
+
+  @Test(.enabled(if: LoopbackHTTPServer.supportsIPv6Loopback))
+  func ipv6LoopbackExecution() async throws {
+    try await LoopbackHTTPServer.withServer(
+      host: "::1",
+      handler: { _ in .json(#"{"name": "ipv6", "value": "ok"}"#) }
+    ) { server in
+      let options = try ClientOptions().with {
+        $0.endpoint = server.baseURL
+        $0.credentials = try Credentials(configuration: .anonymous)
+      }
+      let client = try _HTTPClient(
+        from: options,
+        withDefaultEndpoint: "https://example.googleapis.com",
+        environment: [:]
+      )
+      #expect(client.endpoint.host == "::1")
+      #expect(client.endpoint.port == server.port)
+      #expect(client.endpoint.hostHeader == "[::1]")
+
+      let pathRequest = try await client.newRequest(path: "/v1/items", query: [])
+      let pathResult = await pathRequest.rpc(ResponseType.self, timeout: .seconds(10))
+      #expect(try pathResult.get() == ResponseType(name: "ipv6", value: "ok"))
+
+      let uriRequest = try await client.newRequest(uri: server.url("/upload?id=1"))
+      let uriResult = await uriRequest.rpc(ResponseType.self, timeout: .seconds(10))
+      #expect(try uriResult.get() == ResponseType(name: "ipv6", value: "ok"))
+
+      let recorded = server.requests
+      #expect(recorded.count == 2)
+      #expect(recorded[0].uri == "/v1/items")
+      #expect(recorded[0].headers["Host"] == ["[::1]"])
+      #expect(recorded[1].uri == "/upload?id=1")
+      #expect(recorded[1].headers["Host"] == ["[::1]"])
+    }
+  }
+
   /// A test response type.
   struct ResponseType: Codable, Equatable, Sendable {
     public let name: String
