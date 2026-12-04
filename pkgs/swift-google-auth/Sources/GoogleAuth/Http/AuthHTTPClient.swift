@@ -41,11 +41,15 @@ protocol HTTPClientProtocol: Sendable {
 struct SharedHTTPClient: HTTPClientProtocol {
   /// Process-wide shared `HTTPClient` for authentication requests.
   ///
-  /// Uses `HTTPClient.defaultEventLoopGroup` with explicit connect (`10s`) and read (`30s`)
-  /// timeouts and `decompression: .disabled` (unlike `HTTPClient.shared`, which injects
-  /// `Accept-Encoding: deflate, gzip` via `.singletonConfiguration`).
+  /// Uses `HTTPClient.defaultEventLoopGroup` with `redirectConfiguration: .disallow`, explicit
+  /// connect (`10s`) and read (`30s`) timeouts, and `decompression: .disabled` (unlike
+  /// `HTTPClient.shared`, which injects `Accept-Encoding: deflate, gzip` via
+  /// `.singletonConfiguration` and follows HTTP redirects by default). Disabling redirects
+  /// prevents OAuth 2.0 / STS `POST` credential bodies and GCE Metadata Server headers from being
+  /// forwarded to unvalidated redirect targets or downgraded across schemes.
   static let defaultClient = HTTPClient(
     configuration: .init(
+      redirectConfiguration: .disallow,
       timeout: .init(connect: .seconds(10), read: .seconds(30))
     )
   )

@@ -22,12 +22,20 @@ import struct NIOCore.TimeAmount
 /// HTTPClient requires an (asynchronous) call to `shutdown()` or it leaks resources.
 /// This class automates the call.
 ///
-/// SAFETY: calling `shutdown()` requires all requests to be finished. In the AuthHTTPClient struct
-/// each HTTP request is executed within a function, therefore the object is live while the HTTP
-/// request is in progress. By the time deinit starts, all starting a call requires having a
-/// reference to the object, so shutdown
+/// Automatic HTTP 3xx redirect following is explicitly disabled (`redirectConfiguration: .disallow`)
+/// so unvalidated cross-origin redirects or scheme downgrades cannot forward sensitive headers
+/// (such as `x-goog-api-key`, `x-goog-user-project`, or custom encryption keys) or replayable
+/// request bodies, and so `308` responses carrying a `Location` header are returned directly to
+/// callers rather than triggering redirect handling.
+///
+/// SAFETY: calling `shutdown()` requires all requests to be finished. In the `_HTTPClient`
+/// implementation each HTTP request is executed within a function, therefore the object is live
+/// while the HTTP request is in progress. By the time `deinit` starts, starting a call requires
+/// having a reference to the object, so shutdown is safe.
 final class HTTPClientHolder: _HTTPClientProtocol {
-  let inner = AsyncHTTPClient.HTTPClient()
+  let inner = AsyncHTTPClient.HTTPClient(
+    configuration: .init(redirectConfiguration: .disallow)
+  )
   deinit {
     // Use a background task to shutdown the inner client. In most cases, the application will
     // continue running and the HTTPClient is shutdown "eventually". Except for (maybe) some false

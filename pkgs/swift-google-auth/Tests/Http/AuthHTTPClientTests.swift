@@ -1024,6 +1024,118 @@ import Testing
       throw error
     }
   }
+
+  @Test(arguments: [
+    HTTPResponseStatus.movedPermanently,
+    .found,
+    .seeOther,
+    .temporaryRedirect,
+    .permanentRedirect,
+  ])
+  func defaultClientDoesNotFollowPostRedirectsAcrossOrigins(
+    status: HTTPResponseStatus
+  ) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
+    try await LoopbackHTTPServer.withServer(
+      handler: { _ in .json(#"{"access_token": "leaked-target", "expires_in": 3600}"#) }
+    ) { target in
+      let redirectLocation = target.url("/capture")
+      try await LoopbackHTTPServer.withServer(
+        handler: { _ in .redirect(status, to: redirectLocation) }
+      ) { origin in
+        let defaultClient = AuthHTTPClient()
+        let tokenURL = try #require(URL(string: origin.url("/token")))
+        let stsURL = try #require(URL(string: origin.url("/sts")))
+
+        let oauthError = await #expect(throws: AuthHTTPError.self) {
+          let _: MockTokenResponse = try await defaultClient.post(
+            url: tokenURL,
+            body: [
+              "grant_type": "refresh_token",
+              "client_secret": "super-secret-client-secret",
+              "refresh_token": "super-secret-refresh-token",
+            ],
+            timeout: .seconds(10)
+          )
+        }
+        #expect(oauthError?.statusCode == status.code)
+        #expect(oauthError?.isRetryable == false)
+        if let oauthError {
+          #expect(!String(describing: oauthError).contains(redirectLocation))
+          #expect(!String(reflecting: oauthError).contains(redirectLocation))
+        }
+
+        let stsError = await #expect(throws: AuthHTTPError.self) {
+          let _: MockTokenResponse = try await defaultClient.postData(
+            url: stsURL,
+            bodyData: Data("subject_token=super-secret-subject-token".utf8),
+            contentType: "application/x-www-form-urlencoded",
+            timeout: .seconds(10)
+          )
+        }
+        #expect(stsError?.statusCode == status.code)
+        #expect(stsError?.isRetryable == false)
+        if let stsError {
+          #expect(!String(describing: stsError).contains(redirectLocation))
+          #expect(!String(reflecting: stsError).contains(redirectLocation))
+        }
+        #expect(origin.requests.count == 2)
+        #expect(target.requests.isEmpty)
+      }
+    }
+  }
+
+  @Test(arguments: [
+    HTTPResponseStatus.movedPermanently,
+    .found,
+    .seeOther,
+    .temporaryRedirect,
+    .permanentRedirect,
+  ])
+  func defaultClientDoesNotFollowGetRedirectsAcrossOrigins(
+    status: HTTPResponseStatus
+  ) async throws {
+    // Nest two loopback servers so `target` binds a distinct port (cross-origin) before `origin`
+    // builds its `Location` header, and so we can assert no redirected request reaches `target`.
+    try await LoopbackHTTPServer.withServer(
+      handler: { _ in .json(#"{"access_token": "leaked-target", "expires_in": 3600}"#) }
+    ) { target in
+      let redirectLocation = target.url("/capture")
+      try await LoopbackHTTPServer.withServer(
+        handler: { _ in .redirect(status, to: redirectLocation) }
+      ) { origin in
+        let defaultClient = AuthHTTPClient()
+        let mdsURL = try #require(URL(string: origin.url("/mds")))
+
+        let mdsStringError = await #expect(throws: AuthHTTPError.self) {
+          _ = try await defaultClient.getString(
+            url: mdsURL,
+            headers: ["Metadata-Flavor": "Google"],
+            timeout: .seconds(10)
+          )
+        }
+        #expect(mdsStringError?.statusCode == status.code)
+        #expect(mdsStringError?.isRetryable == false)
+        if let mdsStringError {
+          #expect(!String(describing: mdsStringError).contains(redirectLocation))
+          #expect(!String(reflecting: mdsStringError).contains(redirectLocation))
+        }
+
+        let mdsTokenError = await #expect(throws: AuthHTTPError.self) {
+          let _: MockTokenResponse = try await defaultClient.get(
+            url: mdsURL,
+            headers: ["Metadata-Flavor": "Google"],
+            timeout: .seconds(10)
+          )
+        }
+        #expect(mdsTokenError?.statusCode == status.code)
+        #expect(mdsTokenError?.isRetryable == false)
+        #expect(origin.requests.count == 2)
+        #expect(target.requests.isEmpty)
+      }
+    }
+  }
 }
 
 private final class LoopbackTokenServerHandler: ChannelInboundHandler {
