@@ -33,7 +33,7 @@ enum ADC: Sendable {
   /// Resolves and initializes a concrete `CredentialsProvider` matching the environment's ADC configuration.
   ///
   /// Following [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials), this method executes the following discovery steps:
-  /// 1. Inspects the `GOOGLE_APPLICATION_CREDENTIALS` environment variable. If defined, attempts to read and parse the referenced file.
+  /// 1. Inspects the `GOOGLE_APPLICATION_CREDENTIALS` environment variable. If set to a non-empty value, attempts to read and parse the referenced file.
   /// 2. Inspects the well-known user credentials file (created via `gcloud auth application-default login`).
   /// 3. Falls back to the link-local [Metadata Server](https://cloud.google.com/compute/docs/metadata/overview) (MDS)
   ///    found in Google Cloud runtime environments (GCE, GKE, Cloud Run), unless `NO_GCE_CHECK` is set to `"true"` or `"1"`

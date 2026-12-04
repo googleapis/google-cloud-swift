@@ -39,6 +39,43 @@ struct ADCResolverTests {
     #expect(result == .fallbackToMds)
   }
 
+  @Test("load ADC empty env falls back to mds")
+  func loadADCEmptyEnvFallsBackToMDS() throws {
+    #expect(try loadADC(environment: ["GOOGLE_APPLICATION_CREDENTIALS": ""]) == .fallbackToMds)
+    #expect(
+      try loadADC(environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": "",
+        "HOME": "",
+        "APPDATA": "",
+      ]) == .fallbackToMds
+    )
+  }
+
+  @Test("load ADC empty env falls back to well-known file")
+  func loadADCEmptyEnvFallsBackToWellKnown() throws {
+    let tempHome = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tempHome) }
+
+    let contents = Data("well-known-contents".utf8)
+    let posixDir = tempHome.appendingPathComponent(".config/gcloud", isDirectory: true)
+    let windowsDir = tempHome.appendingPathComponent("gcloud", isDirectory: true)
+    try FileManager.default.createDirectory(at: posixDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: windowsDir, withIntermediateDirectories: true)
+    try contents.write(to: posixDir.appendingPathComponent("application_default_credentials.json"))
+    try contents.write(
+      to: windowsDir.appendingPathComponent("application_default_credentials.json"))
+
+    let result = try loadADC(
+      environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": "",
+        "HOME": tempHome.path,
+        "APPDATA": tempHome.path,
+      ]
+    )
+    #expect(result == .contents(contents))
+  }
+
   @Test("load ADC success")
   func loadADCSuccess() throws {
     let tempDir = FileManager.default.temporaryDirectory

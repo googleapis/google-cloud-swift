@@ -26,7 +26,8 @@ package enum ADCPath: Equatable, Sendable {
 /// Resolves the candidate ADC file path based on environment variables and platform conventions.
 ///
 /// Follows the discovery order defined for [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials):
-/// 1. If `GOOGLE_APPLICATION_CREDENTIALS` is present in `environment`, returns `.environmentVariable`.
+/// 1. If `GOOGLE_APPLICATION_CREDENTIALS` is set to a non-empty value in `environment`, returns `.environmentVariable`.
+///    An empty value is treated as unset.
 /// 2. Otherwise, returns `.wellKnown` if the platform-specific well-known directory can be resolved.
 ///
 /// - Parameter environment: The environment variable dictionary to inspect.
@@ -34,7 +35,7 @@ package enum ADCPath: Equatable, Sendable {
 package func resolveADCPath(
   environment: [String: String] = ProcessInfo.processInfo.environment
 ) -> ADCPath? {
-  if let envCreds = environment["GOOGLE_APPLICATION_CREDENTIALS"] {
+  if let envCreds = nonEmpty(environment["GOOGLE_APPLICATION_CREDENTIALS"]) {
     return .environmentVariable(FilePath(envCreds))
   }
 
@@ -56,11 +57,11 @@ package func resolveADCPath(
 /// Expected path: `%APPDATA%\gcloud\application_default_credentials.json`.
 ///
 /// - Parameter environment: The environment variable dictionary containing `%APPDATA%`.
-/// - Returns: The resolved `FilePath`, or `nil` if `APPDATA` is not set.
+/// - Returns: The resolved `FilePath`, or `nil` if `APPDATA` is unset or empty.
 package func resolveWellKnownADCPathWindows(
   environment: [String: String] = ProcessInfo.processInfo.environment
 ) -> FilePath? {
-  guard let appData = environment["APPDATA"] else {
+  guard let appData = nonEmpty(environment["APPDATA"]) else {
     return nil
   }
   var path = FilePath(appData)
@@ -74,11 +75,11 @@ package func resolveWellKnownADCPathWindows(
 /// Expected path: `$HOME/.config/gcloud/application_default_credentials.json`.
 ///
 /// - Parameter environment: The environment variable dictionary containing `$HOME`.
-/// - Returns: The resolved `FilePath`, or `nil` if `HOME` is not set.
+/// - Returns: The resolved `FilePath`, or `nil` if `HOME` is unset or empty.
 package func resolveWellKnownADCPathPOSIX(
   environment: [String: String] = ProcessInfo.processInfo.environment
 ) -> FilePath? {
-  guard let home = environment["HOME"] else {
+  guard let home = nonEmpty(environment["HOME"]) else {
     return nil
   }
   var path = FilePath(home)
