@@ -372,6 +372,20 @@ import Testing
       wantURL: "http://[::1]:8080/upload?upload_id=1",
       wantHost: "[::1]"
     ),
+    (
+      endpoint: "http://[2001:DB8::1]:8080",
+      universeDomain: "googleapis.com",
+      uri: "http://[2001:db8::1]:8080/upload?upload_id=1",
+      wantURL: "http://[2001:DB8::1]:8080/upload?upload_id=1",
+      wantHost: "[2001:DB8::1]"
+    ),
+    (
+      endpoint: "https://[::1]",
+      universeDomain: "googleapis.com",
+      uri: "https://[::1]:443/upload?upload_id=1",
+      wantURL: "https://[::1]/upload?upload_id=1",
+      wantHost: "[::1]"
+    ),
   ])
   func resolveRequestURISuccess(
     endpoint: String?,
@@ -521,6 +535,32 @@ import Testing
       universeDomain: "GOOGLEAPIS.COM",
       uri: "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
     ),
+    // IPv6 origin mismatches (port, scheme downgrade, different address) and invalid bracketed URIs
+    (
+      endpoint: "http://[::1]:8080",
+      universeDomain: "googleapis.com",
+      uri: "http://[::1]:9090/upload?upload_id=1"
+    ),
+    (
+      endpoint: "https://[::1]",
+      universeDomain: "googleapis.com",
+      uri: "http://[::1]/upload?upload_id=1"
+    ),
+    (
+      endpoint: "http://[::1]:8080",
+      universeDomain: "googleapis.com",
+      uri: "http://[::2]:8080/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://[example.googleapis.com]/upload?upload_id=1"
+    ),
+    (
+      endpoint: nil,
+      universeDomain: "googleapis.com",
+      uri: "https://[]/upload?upload_id=1"
+    ),
   ])
   func resolveRequestURIFailure(
     endpoint: String?,
@@ -552,5 +592,224 @@ import Testing
     #expect(
       result.components.url?.absoluteString == "https://example.googleapis.com/upload/v1/items"
     )
+  }
+
+  @Test(arguments: [
+    (
+      endpoint: "http://[::1]:8080" as String?,
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "::1",
+      wantPort: 8080,
+      wantIsSecure: false,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]:8080",
+      wantBaseURL: "http://[::1]:8080"
+    ),
+    (
+      endpoint: "https://[::1]:8443",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "::1",
+      wantPort: 8443,
+      wantIsSecure: true,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]:8443",
+      wantBaseURL: "https://[::1]:8443"
+    ),
+    (
+      endpoint: "http://[::1]",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "::1",
+      wantPort: 80,
+      wantIsSecure: false,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]",
+      wantBaseURL: "http://[::1]"
+    ),
+    (
+      endpoint: "https://[::1]",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "::1",
+      wantPort: 443,
+      wantIsSecure: true,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]",
+      wantBaseURL: "https://[::1]"
+    ),
+    (
+      endpoint: "https://[2001:db8::1]:8443/ignored?x=1",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "2001:db8::1",
+      wantPort: 8443,
+      wantIsSecure: true,
+      wantHostHeader: "[2001:db8::1]",
+      wantAuthority: "[2001:db8::1]:8443",
+      wantBaseURL: "https://[2001:db8::1]:8443"
+    ),
+    (
+      endpoint: "https://[2001:DB8::1]",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "2001:DB8::1",
+      wantPort: 443,
+      wantIsSecure: true,
+      wantHostHeader: "[2001:DB8::1]",
+      wantAuthority: "[2001:DB8::1]",
+      wantBaseURL: "https://[2001:DB8::1]"
+    ),
+    (
+      endpoint: "https://[::ffff:127.0.0.1]:8080",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "::ffff:127.0.0.1",
+      wantPort: 8080,
+      wantIsSecure: true,
+      wantHostHeader: "[::ffff:127.0.0.1]",
+      wantAuthority: "[::ffff:127.0.0.1]:8080",
+      wantBaseURL: "https://[::ffff:127.0.0.1]:8080"
+    ),
+    (
+      endpoint: "https://[::]",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: false,
+      wantHost: "::",
+      wantPort: 443,
+      wantIsSecure: true,
+      wantHostHeader: "[::]",
+      wantAuthority: "[::]",
+      wantBaseURL: "https://[::]"
+    ),
+    (
+      endpoint: "[::1]:8080",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: true,
+      wantHost: "::1",
+      wantPort: 8080,
+      wantIsSecure: true,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]:8080",
+      wantBaseURL: "https://[::1]:8080"
+    ),
+    (
+      endpoint: "[::1]",
+      defaultEndpoint: "https://example.googleapis.com",
+      allowsBareHost: true,
+      wantHost: "::1",
+      wantPort: 443,
+      wantIsSecure: true,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]",
+      wantBaseURL: "https://[::1]"
+    ),
+    (
+      endpoint: nil,
+      defaultEndpoint: "http://[::1]:8080",
+      allowsBareHost: false,
+      wantHost: "::1",
+      wantPort: 8080,
+      wantIsSecure: false,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]:8080",
+      wantBaseURL: "http://[::1]:8080"
+    ),
+    (
+      endpoint: nil,
+      defaultEndpoint: "[::1]:8080",
+      allowsBareHost: true,
+      wantHost: "::1",
+      wantPort: 8080,
+      wantIsSecure: true,
+      wantHostHeader: "[::1]",
+      wantAuthority: "[::1]:8080",
+      wantBaseURL: "https://[::1]:8080"
+    ),
+  ])
+  func ipv6EndpointResolution(
+    endpoint: String?,
+    defaultEndpoint: String,
+    allowsBareHost: Bool,
+    wantHost: String,
+    wantPort: Int,
+    wantIsSecure: Bool,
+    wantHostHeader: String,
+    wantAuthority: String,
+    wantBaseURL: String
+  ) throws {
+    let resolved = try _ResolvedEndpoint.resolve(
+      endpoint: endpoint,
+      defaultEndpoint: defaultEndpoint,
+      allowsBareHost: allowsBareHost
+    )
+    #expect(resolved.host == wantHost)
+    #expect(resolved.port == wantPort)
+    #expect(resolved.isSecure == wantIsSecure)
+    #expect(resolved.hostHeader == wantHostHeader)
+    #expect(resolved.authority == wantAuthority)
+    #expect(resolved.baseURL.url?.absoluteString == wantBaseURL)
+  }
+
+  @Test(arguments: [
+    (input: "https://[private.googleapis.com]", allowsBareHost: false),
+    (input: "https://[private.googleapis.com]:8080", allowsBareHost: false),
+    (input: "https://[]", allowsBareHost: false),
+    (input: "https://[]:8080", allowsBareHost: false),
+    (input: "https://[127.0.0.1]", allowsBareHost: false),
+    (input: "https://[localhost]", allowsBareHost: false),
+    (input: "https://[v1.fe80::a+en1]", allowsBareHost: false),
+    (input: "https://[::1::2]", allowsBareHost: false),
+    (input: "https://[2001:db8:::1]", allowsBareHost: false),
+    (input: "https://[1:2:3:4:5:6:7:8:9]", allowsBareHost: false),
+    (input: "https://[1:2:3:4:5:6:7]", allowsBareHost: false),
+    (input: "https://[12345::1]", allowsBareHost: false),
+    (input: "https://[::ffff:999.0.0.1]", allowsBareHost: false),
+    (input: "https://[::1", allowsBareHost: false),
+    (input: "https://::1]:8080", allowsBareHost: false),
+    (input: "https://::1", allowsBareHost: false),
+    (input: "https://[[::1]]", allowsBareHost: false),
+    (input: "http://[fe80::1%25eth0]:8080", allowsBareHost: false),
+    (input: "http://[fe80::1%251]:8080", allowsBareHost: false),
+    (input: "https://[::1%00]", allowsBareHost: false),
+    (input: "https://[::1%25%00]", allowsBareHost: false),
+    (input: "https://%5Bprivate.googleapis.com%5D", allowsBareHost: false),
+    (input: "https://%5B%3A%3A1%5D", allowsBareHost: false),
+    (input: "https://%3A%3A1", allowsBareHost: false),
+    (input: "[::1]:8080", allowsBareHost: false),
+    (input: "[::1]", allowsBareHost: false),
+    (input: "::1", allowsBareHost: true),
+    (input: "[private.googleapis.com]", allowsBareHost: true),
+    (input: "[]", allowsBareHost: true),
+    (input: "[127.0.0.1]:8080", allowsBareHost: true),
+    (input: "[fe80::1%25eth0]:8080", allowsBareHost: true),
+  ])
+  func rejectsInvalidBracketedOrIPv6Endpoints(input: String, allowsBareHost: Bool) {
+    let customError = #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: input,
+        defaultEndpoint: "https://example.googleapis.com",
+        allowsBareHost: allowsBareHost
+      )
+    }
+    if case .invalidEndpoint(let bad)? = customError {
+      #expect(bad == input)
+    } else {
+      Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: customError))")
+    }
+
+    let defaultError = #expect(throws: ClientError.self) {
+      _ = try _ResolvedEndpoint.resolve(
+        endpoint: nil,
+        defaultEndpoint: input,
+        allowsBareHost: allowsBareHost
+      )
+    }
+    if case .invalidEndpoint(let bad)? = defaultError {
+      #expect(bad == input)
+    } else {
+      Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: defaultError))")
+    }
   }
 }
