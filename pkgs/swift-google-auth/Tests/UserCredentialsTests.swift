@@ -117,26 +117,28 @@ import Testing
         }
 
         // Verify outgoing request body contains snake_case keys as required by:
-        // - RFC 6749 Section 6 (grant_type, refresh_token): https://datatracker.ietf.org/doc/html/rfc6749#section-6
+        // - RFC 6749 Section 6 (grant_type, refresh_token, scope): https://datatracker.ietf.org/doc/html/rfc6749#section-6
         // - RFC 6749 Section 2.3.1 (client_id, client_secret): https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1
         // - Google Identity OAuth 2.0: https://developers.google.com/identity/protocols/oauth2/web-server#offline
-        if let jsonObject = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any] {
-          #expect(jsonObject["grant_type"] as? String == "refresh_token")
-          #expect(jsonObject["client_id"] as? String == "test-client-id")
-          #expect(jsonObject["client_secret"] as? String == "test-client-secret")
-          #expect(jsonObject["refresh_token"] as? String == "test-refresh-token")
-          #expect(jsonObject["scopes"] as? String == "scope1 scope2")
-          #expect(jsonObject["grantType"] == nil)
-          #expect(jsonObject["clientId"] == nil)
-          #expect(jsonObject["clientSecret"] == nil)
-          #expect(jsonObject["refreshToken"] == nil)
-        }
+        let jsonObject = try #require(
+          try JSONSerialization.jsonObject(with: Data(buffer: bodyData)) as? [String: Any]
+        )
+        #expect(jsonObject["grant_type"] as? String == "refresh_token")
+        #expect(jsonObject["client_id"] as? String == "test-client-id")
+        #expect(jsonObject["client_secret"] as? String == "test-client-secret")
+        #expect(jsonObject["refresh_token"] as? String == "test-refresh-token")
+        #expect(jsonObject["scope"] as? String == "scope1 scope2")
+        #expect(jsonObject["scopes"] == nil)
+        #expect(jsonObject["grantType"] == nil)
+        #expect(jsonObject["clientId"] == nil)
+        #expect(jsonObject["clientSecret"] == nil)
+        #expect(jsonObject["refreshToken"] == nil)
 
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         do {
           let requestPayload = try decoder.decode(Oauth2RefreshRequest.self, from: bodyData)
-          #expect(requestPayload.scopes == "scope1 scope2")
+          #expect(requestPayload.scope == "scope1 scope2")
           #expect(requestPayload.clientId == "test-client-id")
           #expect(requestPayload.clientSecret == "test-client-secret")
           #expect(requestPayload.refreshToken == "test-refresh-token")
@@ -194,19 +196,21 @@ import Testing
           fatalError("Expected HTTP body")
         }
 
-        if let jsonObject = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any] {
-          #expect(jsonObject["grant_type"] as? String == "refresh_token")
-          #expect(jsonObject["client_id"] as? String == "test-client-id")
-          #expect(jsonObject["client_secret"] as? String == "test-client-secret")
-          #expect(jsonObject["refresh_token"] as? String == "test-refresh-token")
-          #expect(jsonObject["scopes"] == nil)
-        }
+        let jsonObject = try #require(
+          try JSONSerialization.jsonObject(with: Data(buffer: bodyData)) as? [String: Any]
+        )
+        #expect(jsonObject["grant_type"] as? String == "refresh_token")
+        #expect(jsonObject["client_id"] as? String == "test-client-id")
+        #expect(jsonObject["client_secret"] as? String == "test-client-secret")
+        #expect(jsonObject["refresh_token"] as? String == "test-refresh-token")
+        #expect(jsonObject["scope"] == nil)
+        #expect(jsonObject["scopes"] == nil)
 
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         do {
           let requestPayload = try decoder.decode(Oauth2RefreshRequest.self, from: bodyData)
-          #expect(requestPayload.scopes == nil)
+          #expect(requestPayload.scope == nil)
           #expect(requestPayload.clientId == "test-client-id")
           #expect(requestPayload.clientSecret == "test-client-secret")
           #expect(requestPayload.refreshToken == "test-refresh-token")
@@ -1039,5 +1043,114 @@ import Testing
     )
     let legacyHeaders = try await legacyCreds.headers()
     #expect(legacyHeaders["Authorization"] == "Bearer gateway-user-tok")
+  }
+
+  @Test func emptyTokenURIFallsBackToDefaultEndpoint() async throws {
+    let defaultTokenURL = "https://oauth2.googleapis.com/token"
+    let responseJSON = Data(
+      #"{"access_token":"default-endpoint-tok","expires_in":3600,"token_type":"Bearer"}"#.utf8
+    )
+    let mock = MockHTTPClient([
+      { request in
+        #expect(request.url == defaultTokenURL)
+        #expect(request.method == .POST)
+        #expect(request.headers["Host"].isEmpty)
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Content-Type", "application/json")]),
+          body: .bytes(.init(data: responseJSON))
+        )
+      }
+    ])
+
+    let data = UserAccountData(
+      type: "authorized_user",
+      clientId: "test-client-id",
+      clientSecret: "test-client-secret",
+      refreshToken: "test-refresh-token",
+      tokenUri: ""
+    )
+    let creds = try UserCredentials(
+      user: data,
+      httpClient: AuthHTTPClient(mock: mock)
+    )
+    #expect(creds.provider.tokenURL.absoluteString == defaultTokenURL)
+    let headers = try await creds.headers()
+    #expect(headers["Authorization"] == "Bearer default-endpoint-tok")
+
+    let emptyTokenURIJSON = Data(
+      """
+      {
+        "type": "authorized_user",
+        "client_id": "test-client-id",
+        "client_secret": "test-client-secret",
+        "refresh_token": "test-refresh-token",
+        "token_uri": ""
+      }
+      """.utf8
+    )
+    let parsedFromJSON = try UserCredentials(keyJSON: emptyTokenURIJSON)
+    #expect(parsedFromJSON.provider.tokenURL.absoluteString == defaultTokenURL)
+
+    let customTokenURIJSON = Data(
+      """
+      {
+        "type": "authorized_user",
+        "client_id": "test-client-id",
+        "client_secret": "test-client-secret",
+        "refresh_token": "test-refresh-token",
+        "token_uri": "https://oauth2.googleapis.com/custom-token"
+      }
+      """.utf8
+    )
+    let parsedCustomFromJSON = try UserCredentials(keyJSON: customTokenURIJSON)
+    #expect(
+      parsedCustomFromJSON.provider.tokenURL.absoluteString
+        == "https://oauth2.googleapis.com/custom-token"
+    )
+  }
+
+  @Test(arguments: [
+    "://invalid",
+    "not-a-valid-url",
+    "   ",
+    "http://oauth2.googleapis.com/token",
+  ])
+  func invalidNonEmptyTokenURIThrowsParseError(invalidTokenURI: String) throws {
+    let data = UserAccountData(
+      type: "authorized_user",
+      clientId: "test-client-id",
+      clientSecret: "test-client-secret",
+      refreshToken: "test-refresh-token",
+      tokenUri: invalidTokenURI
+    )
+    let error = #expect(throws: CredentialsError.self) {
+      _ = try UserCredentials(
+        user: data,
+        httpClient: AuthHTTPClient(mock: MockHTTPClient([]))
+      )
+    }
+    guard case .parseError = error else {
+      Issue.record("Expected CredentialsError.parseError, got \(String(describing: error))")
+      return
+    }
+
+    let keyJSON = try JSONSerialization.data(
+      withJSONObject: [
+        "type": "authorized_user",
+        "client_id": "test-client-id",
+        "client_secret": "test-client-secret",
+        "refresh_token": "test-refresh-token",
+        "token_uri": invalidTokenURI,
+      ]
+    )
+    let jsonError = #expect(throws: CredentialsError.self) {
+      _ = try UserCredentials(keyJSON: keyJSON)
+    }
+    guard case .parseError = jsonError else {
+      Issue.record("Expected CredentialsError.parseError, got \(String(describing: jsonError))")
+      return
+    }
   }
 }
