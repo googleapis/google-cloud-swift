@@ -220,4 +220,30 @@ import Testing
       c.close()
     }
   }
+
+  @Test func typedDefaultEndpointSupportsServiceTemplateAndFixedOrigin() throws {
+    let credentials = try Credentials(configuration: .anonymous)
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+      $0.universeDomain = "my-custom-universe.com"
+    }
+
+    let templateClient = try _GRPCClient(
+      from: options,
+      defaultEndpoint: .service("example"),
+      environment: [:]
+    )
+    defer { templateClient.close() }
+    #expect(templateClient.endpoint.host == "example.my-custom-universe.com")
+    #expect(templateClient.endpoint.authority == "example.my-custom-universe.com")
+
+    let fixedClient = try _GRPCClient(
+      from: options,
+      defaultEndpoint: try .fixed("https://example.googleapis.com"),
+      environment: [:]
+    )
+    defer { fixedClient.close() }
+    #expect(fixedClient.endpoint.host == "example.googleapis.com")
+    #expect(fixedClient.endpoint.authority == "example.googleapis.com")
+  }
 }

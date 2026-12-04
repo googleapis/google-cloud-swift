@@ -133,16 +133,16 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     let normalizedUniverse = nonEmpty(universeDomain).map(_UniverseDomain.init)
     let effectiveUniverse = normalizedUniverse ?? .default
     let resourceName = try Self.normalizeServiceAccountResourceName(targetPrincipal)
-    let resolvedURL = try effectiveUniverse.serviceURL(
+    let template = _EndpointTemplate(
       service: "iamcredentials",
       path: "/v1/\(resourceName):generateAccessToken"
     )
+    // Eagerly validate that the configured universe domain can materialize a valid IAM URL.
+    _ = try template.url(in: effectiveUniverse)
 
     try self.init(
       sourceCredentials: sourceCredentials,
-      iamEndpointURL: resolvedURL,
-      iamHostHeader: nil,
-      targetResourceName: resourceName,
+      endpoint: .template(template),
       delegates: delegates,
       scopes: scopes,
       lifetime: lifetime,
@@ -167,20 +167,16 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     retryConfiguration: RetryConfiguration = .defaultConfiguration
   ) throws {
     let effectiveUniverse = _UniverseDomain.resolveAuth(universeDomain)
-    let resolvedEndpoint = try effectiveUniverse.validateServiceEndpoint(
+    let fixedURL = try FixedAuthURL(
       impersonationURLString,
-      service: "iamcredentials",
       settingName: "service_account_impersonation_url",
       requireNonRootPath: true,
-      allowQuery: false,
-      allowCustomHosts: false
+      allowQuery: false
     )
 
     try self.init(
       sourceCredentials: sourceCredentials,
-      iamEndpointURL: resolvedEndpoint.url,
-      iamHostHeader: resolvedEndpoint.hostHeader,
-      targetResourceName: nil,
+      endpoint: .fixed(fixedURL),
       delegates: delegates,
       scopes: scopes,
       lifetime: lifetime,
@@ -194,9 +190,7 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
 
   private init(
     sourceCredentials: any CredentialsProvider,
-    iamEndpointURL: URL,
-    iamHostHeader: String?,
-    targetResourceName: String?,
+    endpoint: AuthServiceEndpoint,
     delegates: [String],
     scopes: [String],
     lifetime: Duration,
@@ -226,9 +220,7 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
 
     let provider = ImpersonatedTokenProvider(
       sourceCredentials: sourceCredentials,
-      iamEndpointURL: iamEndpointURL,
-      iamHostHeader: iamHostHeader,
-      targetResourceName: targetResourceName,
+      endpoint: endpoint,
       universeDomainOverride: universeDomainOverride,
       scopes: effectiveScopes,
       delegates: normalizedDelegates,
