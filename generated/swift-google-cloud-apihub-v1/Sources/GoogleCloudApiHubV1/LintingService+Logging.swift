@@ -17,7 +17,6 @@
 import Foundation
 import GoogleCloudLocation
 import GoogleLongRunning
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 

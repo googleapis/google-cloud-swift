@@ -15,7 +15,6 @@
 // limitations under the License.
 
 import Foundation
-import GoogleCloudKMSV1
 import GoogleGax
 import struct Logging.Logger
 

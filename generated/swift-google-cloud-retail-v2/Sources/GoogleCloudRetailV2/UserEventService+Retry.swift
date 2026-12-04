@@ -16,7 +16,6 @@
 
 import GoogleApi
 import GoogleLongRunning
-import GoogleRpc
 @_spi(GoogleCloudInternal) import GoogleGax
 
 extension Clients {

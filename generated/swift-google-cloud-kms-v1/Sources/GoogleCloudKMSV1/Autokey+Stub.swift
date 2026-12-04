@@ -17,7 +17,6 @@
 import GoogleCloudLocation
 import GoogleIAMV1
 import GoogleLongRunning
-import GoogleRpc
 import GoogleGax
 
 extension Clients {

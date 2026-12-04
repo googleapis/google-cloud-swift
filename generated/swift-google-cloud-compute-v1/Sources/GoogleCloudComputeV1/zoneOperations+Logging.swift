@@ -16,7 +16,6 @@
 
 #if ZoneOperations
   import Foundation
-  import GoogleWKT
   import GoogleGax
   import struct Logging.Logger
 

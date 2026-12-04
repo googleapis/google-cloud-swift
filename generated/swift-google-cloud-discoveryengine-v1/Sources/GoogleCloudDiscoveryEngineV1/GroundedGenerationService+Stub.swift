@@ -16,7 +16,6 @@
 
 #if GroundedGenerationService
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

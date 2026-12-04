@@ -15,11 +15,8 @@
 // limitations under the License.
 
 import Foundation
-import GoogleCloudCommon
 import GoogleCloudLocation
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 

@@ -16,7 +16,6 @@
 
 import Foundation
 import GoogleCloudOSLoginCommon
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 

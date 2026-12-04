@@ -15,7 +15,6 @@
 // limitations under the License.
 
 import GoogleCloudOSLoginCommon
-import GoogleWKT
 import GoogleGax
 
 extension Clients {

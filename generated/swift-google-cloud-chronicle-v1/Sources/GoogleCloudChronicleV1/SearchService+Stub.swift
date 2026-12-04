@@ -15,9 +15,6 @@
 // limitations under the License.
 
 import GoogleLongRunning
-import GoogleRpc
-import GoogleType
-import GoogleWKT
 import GoogleGax
 
 extension Clients {
