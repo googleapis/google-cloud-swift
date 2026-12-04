@@ -18,6 +18,7 @@ import NIOCore
 import NIOFoundationCompat
 import NIOHTTP1
 import NIOPosix
+import Synchronization
 import Testing
 @testable import GoogleAuth
 
@@ -1023,6 +1024,242 @@ import Testing
       try? await group.shutdownGracefully()
       throw error
     }
+  }
+
+  @Test(arguments: [
+    HTTPResponseStatus.movedPermanently,
+    .found,
+    .seeOther,
+    .temporaryRedirect,
+    .permanentRedirect,
+  ])
+  func defaultClientDoesNotFollowPostRedirectsAcrossOrigins(
+    status: HTTPResponseStatus
+  ) async throws {
+    let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+    let targetHits = LoopbackRequestCounter()
+    var originChannel: (any Channel)? = nil
+    var targetChannel: (any Channel)? = nil
+    let result: Result<Void, any Error>
+    do {
+      let boundTarget = try await Self.makeLoopbackServer(group: group) {
+        LoopbackTargetServerHandler(counter: targetHits)
+      }
+      targetChannel = boundTarget
+      let targetPort = try #require(boundTarget.localAddress?.port)
+      let redirectLocation = "http://127.0.0.1:\(targetPort)/capture"
+
+      let boundOrigin = try await Self.makeLoopbackServer(group: group) {
+        LoopbackRedirectServerHandler(status: status, location: redirectLocation)
+      }
+      originChannel = boundOrigin
+      let originPort = try #require(boundOrigin.localAddress?.port)
+
+      let defaultClient = AuthHTTPClient()
+      let tokenURL = try #require(URL(string: "http://127.0.0.1:\(originPort)/token"))
+      let stsURL = try #require(URL(string: "http://127.0.0.1:\(originPort)/sts"))
+
+      let oauthError = await #expect(throws: AuthHTTPError.self) {
+        let _: MockTokenResponse = try await defaultClient.post(
+          url: tokenURL,
+          body: [
+            "grant_type": "refresh_token",
+            "client_secret": "super-secret-client-secret",
+            "refresh_token": "super-secret-refresh-token",
+          ],
+          timeout: .seconds(10)
+        )
+      }
+      #expect(oauthError?.statusCode == status.code)
+      #expect(oauthError?.isRetryable == false)
+      if let oauthError {
+        #expect(!String(describing: oauthError).contains(redirectLocation))
+        #expect(!String(reflecting: oauthError).contains(redirectLocation))
+      }
+
+      let stsError = await #expect(throws: AuthHTTPError.self) {
+        let _: MockTokenResponse = try await defaultClient.postData(
+          url: stsURL,
+          bodyData: Data("subject_token=super-secret-subject-token".utf8),
+          contentType: "application/x-www-form-urlencoded",
+          timeout: .seconds(10)
+        )
+      }
+      #expect(stsError?.statusCode == status.code)
+      #expect(stsError?.isRetryable == false)
+      if let stsError {
+        #expect(!String(describing: stsError).contains(redirectLocation))
+        #expect(!String(reflecting: stsError).contains(redirectLocation))
+      }
+      #expect(targetHits.value == 0)
+      result = .success(())
+    } catch {
+      result = .failure(error)
+    }
+
+    try? await originChannel?.close().get()
+    try? await targetChannel?.close().get()
+    switch result {
+    case .success:
+      try await group.shutdownGracefully()
+    case .failure(let error):
+      try? await group.shutdownGracefully()
+      throw error
+    }
+  }
+
+  @Test(arguments: [
+    HTTPResponseStatus.movedPermanently,
+    .found,
+    .seeOther,
+    .temporaryRedirect,
+    .permanentRedirect,
+  ])
+  func defaultClientDoesNotFollowGetRedirectsAcrossOrigins(
+    status: HTTPResponseStatus
+  ) async throws {
+    let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+    let targetHits = LoopbackRequestCounter()
+    var originChannel: (any Channel)? = nil
+    var targetChannel: (any Channel)? = nil
+    let result: Result<Void, any Error>
+    do {
+      let boundTarget = try await Self.makeLoopbackServer(group: group) {
+        LoopbackTargetServerHandler(counter: targetHits)
+      }
+      targetChannel = boundTarget
+      let targetPort = try #require(boundTarget.localAddress?.port)
+      let redirectLocation = "http://127.0.0.1:\(targetPort)/capture"
+
+      let boundOrigin = try await Self.makeLoopbackServer(group: group) {
+        LoopbackRedirectServerHandler(status: status, location: redirectLocation)
+      }
+      originChannel = boundOrigin
+      let originPort = try #require(boundOrigin.localAddress?.port)
+
+      let defaultClient = AuthHTTPClient()
+      let mdsURL = try #require(URL(string: "http://127.0.0.1:\(originPort)/mds"))
+
+      let mdsStringError = await #expect(throws: AuthHTTPError.self) {
+        _ = try await defaultClient.getString(
+          url: mdsURL,
+          headers: ["Metadata-Flavor": "Google"],
+          timeout: .seconds(10)
+        )
+      }
+      #expect(mdsStringError?.statusCode == status.code)
+      #expect(mdsStringError?.isRetryable == false)
+      if let mdsStringError {
+        #expect(!String(describing: mdsStringError).contains(redirectLocation))
+        #expect(!String(reflecting: mdsStringError).contains(redirectLocation))
+      }
+
+      let mdsTokenError = await #expect(throws: AuthHTTPError.self) {
+        let _: MockTokenResponse = try await defaultClient.get(
+          url: mdsURL,
+          headers: ["Metadata-Flavor": "Google"],
+          timeout: .seconds(10)
+        )
+      }
+      #expect(mdsTokenError?.statusCode == status.code)
+      #expect(mdsTokenError?.isRetryable == false)
+      #expect(targetHits.value == 0)
+      result = .success(())
+    } catch {
+      result = .failure(error)
+    }
+
+    try? await originChannel?.close().get()
+    try? await targetChannel?.close().get()
+    switch result {
+    case .success:
+      try await group.shutdownGracefully()
+    case .failure(let error):
+      try? await group.shutdownGracefully()
+      throw error
+    }
+  }
+
+  private static func makeLoopbackServer(
+    group: MultiThreadedEventLoopGroup,
+    handlerFactory: @escaping @Sendable () -> any ChannelHandler
+  ) async throws -> any Channel {
+    let bootstrap = ServerBootstrap(group: group)
+      .serverChannelOption(.backlog, value: 4)
+      .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
+      .childChannelInitializer { channel in
+        channel.eventLoop.makeCompletedFuture {
+          try channel.pipeline.syncOperations.configureHTTPServerPipeline()
+          try channel.pipeline.syncOperations.addHandler(
+            NIOHTTPServerRequestAggregator(maxContentLength: 1 << 16))
+          try channel.pipeline.syncOperations.addHandler(handlerFactory())
+        }
+      }
+    return try await bootstrap.bind(host: "127.0.0.1", port: 0).get()
+  }
+}
+
+private final class LoopbackRequestCounter: Sendable {
+  private let count = Mutex(0)
+
+  func increment() {
+    self.count.withLock { $0 += 1 }
+  }
+
+  var value: Int {
+    self.count.withLock { $0 }
+  }
+}
+
+private final class LoopbackRedirectServerHandler: ChannelInboundHandler {
+  typealias InboundIn = NIOHTTPServerRequestFull
+  typealias OutboundOut = HTTPServerResponsePart
+
+  private let status: HTTPResponseStatus
+  private let location: String
+
+  init(status: HTTPResponseStatus, location: String) {
+    self.status = status
+    self.location = location
+  }
+
+  func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+    let request = self.unwrapInboundIn(data)
+    var headers = HTTPHeaders()
+    headers.add(name: "Location", value: self.location)
+    headers.add(name: "Content-Length", value: "0")
+    let head = HTTPResponseHead(
+      version: request.head.version,
+      status: self.status,
+      headers: headers
+    )
+    context.write(self.wrapOutboundOut(.head(head)), promise: nil)
+    context.writeAndFlush(self.wrapOutboundOut(.end(nil)), promise: nil)
+  }
+}
+
+private final class LoopbackTargetServerHandler: ChannelInboundHandler {
+  typealias InboundIn = NIOHTTPServerRequestFull
+  typealias OutboundOut = HTTPServerResponsePart
+
+  private let counter: LoopbackRequestCounter
+
+  init(counter: LoopbackRequestCounter) {
+    self.counter = counter
+  }
+
+  func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+    let request = self.unwrapInboundIn(data)
+    self.counter.increment()
+    let payload = Data(#"{"access_token": "leaked-target", "expires_in": 3600}"#.utf8)
+    var headers = HTTPHeaders()
+    headers.add(name: "Content-Type", value: "application/json")
+    headers.add(name: "Content-Length", value: "\(payload.count)")
+    let head = HTTPResponseHead(version: request.head.version, status: .ok, headers: headers)
+    context.write(self.wrapOutboundOut(.head(head)), promise: nil)
+    let body = context.channel.allocator.buffer(data: payload)
+    context.write(self.wrapOutboundOut(.body(.byteBuffer(body))), promise: nil)
+    context.writeAndFlush(self.wrapOutboundOut(.end(nil)), promise: nil)
   }
 }
 
