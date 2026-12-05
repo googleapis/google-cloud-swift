@@ -14,13 +14,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-@_spi(GoogleCloudInternal) import GoogleGax
 internal import StorageControlProtos
 internal import SwiftProtobuf
 @_spi(GoogleCloudInternal) import GoogleLongRunning
 @_spi(GoogleCloudInternal) import GoogleRpc
 @_spi(GoogleCloudInternal) import GoogleWKT
-@_spi(GoogleCloudInternal) import GoogleWKTConvert
 
 extension GoogleLongRunning.Operation {
   internal typealias ProtoType = StorageControlProtos.Google_Longrunning_Operation
