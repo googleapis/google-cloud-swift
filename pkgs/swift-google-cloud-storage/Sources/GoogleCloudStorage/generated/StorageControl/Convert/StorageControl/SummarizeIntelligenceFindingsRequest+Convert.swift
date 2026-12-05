@@ -18,7 +18,6 @@
 internal import StorageControlProtos
 internal import SwiftProtobuf
 @_spi(GoogleCloudInternal) import GoogleWKT
-@_spi(GoogleCloudInternal) import GoogleWKTConvert
 
 extension SummarizeIntelligenceFindingsRequest {
   internal typealias ProtoType = StorageControlProtos
