@@ -14,10 +14,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import GoogleCloudLocation
 import GoogleIAMV1
-import GoogleWKT
+import GoogleLongRunning
 @_spi(GoogleCloudInternal) import GoogleGax
 
 extension Clients {
@@ -326,6 +325,50 @@ extension Clients {
             -> GoogleCloudLocation.Location
           in
           return try await self.inner.getLocation(request: r, options: o)
+        })
+    }
+
+    public func listOperations(
+      request: GoogleLongRunning.ListOperationsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.ListOperationsResponse {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: true,
+        action: {
+          (r: GoogleLongRunning.ListOperationsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.ListOperationsResponse
+          in
+          return try await self.inner.listOperations(request: r, options: o)
+        })
+    }
+
+    public func getOperation(
+      request: GoogleLongRunning.GetOperationRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: true,
+        action: {
+          (r: GoogleLongRunning.GetOperationRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.getOperation(request: r, options: o)
+        })
+    }
+
+    public func cancelOperation(
+      request: GoogleLongRunning.CancelOperationRequest, options: GoogleGax.RequestOptions
+    ) async throws {
+      try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: false,
+        action: {
+          (r: GoogleLongRunning.CancelOperationRequest, o: GoogleGax.RequestOptions) async throws
+            -> Void in
+          return try await self.inner.cancelOperation(request: r, options: o)
         })
     }
   }

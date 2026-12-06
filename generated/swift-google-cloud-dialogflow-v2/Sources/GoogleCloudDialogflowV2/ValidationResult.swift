@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the output of agent validation.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ModelService || PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Neighbors for example-based explanations.

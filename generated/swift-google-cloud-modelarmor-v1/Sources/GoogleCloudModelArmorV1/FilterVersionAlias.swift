@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Enum for Filter Version Aliases.
 /// These aliases provide a way to always point to a specific track
 /// without needing to update the version in templates.

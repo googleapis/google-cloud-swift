@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Documents
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The template used for importing documents.

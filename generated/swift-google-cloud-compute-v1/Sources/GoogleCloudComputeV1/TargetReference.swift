@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ForwardingRules || GlobalForwardingRules || TargetPools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct TargetReference: Codable, Equatable, GoogleWKT._AnyPackable,

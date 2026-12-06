@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeatureOnlineStoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A query to find a number of similar entities.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Blue-green deployment metadata for a database instance. In a blue-green

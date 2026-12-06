@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectAttachmentGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] The redundancy this group is configured to support. The way a

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Method represents a method of an API interface.
 public struct WKTMethod: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable

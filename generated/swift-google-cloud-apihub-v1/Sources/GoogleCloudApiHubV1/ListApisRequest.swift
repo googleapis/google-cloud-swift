@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// The [ListApis][google.cloud.apihub.v1.ApiHub.ListApis] method's request.
@@ -104,6 +103,12 @@ public struct ListApisRequest: Codable, Equatable, GoogleWKT._AnyPackable,
   /// `name = \"projects/test-project-id/locations/test-location-id/apis/api-1\"`
   /// provided the parent is
   /// `projects/test-project-id/locations/test-location-id`.
+  ///
+  /// Another supported filter function is `plugins(source_metadata)`. This
+  /// function filters for resources that are associated with a specific plugin.
+  /// For example, `plugins(source_metadata) :
+  /// "projects/test-project-id/locations/test-location-id/plugins/test-plugin-id"`
+  /// will return resources sourced from the given plugin.
   ///
   /// Expressions are combined with either `AND` logic operator or `OR` logical
   /// operator but not both of them together i.e. only one of the `AND` or `OR`

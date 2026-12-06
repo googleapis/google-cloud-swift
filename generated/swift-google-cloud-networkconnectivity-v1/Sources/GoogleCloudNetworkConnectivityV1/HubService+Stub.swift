@@ -14,12 +14,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import GoogleCloudLocation
 import GoogleIAMV1
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 import GoogleGax
 
 extension Clients {
@@ -114,6 +111,26 @@ extension Clients {
 
     func updateGroup(
       request: UpdateGroupRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func createGatewayAdvertisedRoute(
+      request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func getGatewayAdvertisedRoute(
+      request: GetGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute
+
+    func listGatewayAdvertisedRoutes(
+      request: ListGatewayAdvertisedRoutesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse
+
+    func updateGatewayAdvertisedRoute(
+      request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func deleteGatewayAdvertisedRoute(
+      request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
 
     func listLocations(

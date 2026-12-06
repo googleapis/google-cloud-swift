@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EvaluationService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Spec for Comet instance - The fields used for evaluation are dependent on the

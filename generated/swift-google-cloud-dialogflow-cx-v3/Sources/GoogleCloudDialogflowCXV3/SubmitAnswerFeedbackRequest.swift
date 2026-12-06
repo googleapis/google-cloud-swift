@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The request to set the feedback for a bot answer.

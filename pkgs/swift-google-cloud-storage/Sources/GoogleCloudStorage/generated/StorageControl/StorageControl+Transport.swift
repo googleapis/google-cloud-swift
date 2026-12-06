@@ -14,16 +14,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-import GoogleAuth
 @_spi(GoogleCloudInternal) import GoogleGax
 @_spi(GoogleCloudInternal) import GoogleGaxGRPC
 import GoogleIAMV1
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 internal import StorageControlProtos
-@_spi(GoogleCloudInternal) import GoogleWKTConvert
 internal import SwiftProtobuf
 
 extension Clients {

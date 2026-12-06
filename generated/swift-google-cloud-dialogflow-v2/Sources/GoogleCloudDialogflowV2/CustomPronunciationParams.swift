@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations || Environments || Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Pronunciation customization for a phrase.

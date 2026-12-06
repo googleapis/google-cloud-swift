@@ -14,9 +14,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleCloudLocation
 @_spi(GoogleCloudInternal) public import GoogleIAMV1
+@_spi(GoogleCloudInternal) public import GoogleLongRunning
 @_spi(GoogleCloudInternal) public import GoogleWKT
 @_spi(GoogleCloudInternal) public import GoogleGax
 
@@ -375,6 +375,23 @@ public final class SecretManagerServiceClient: Clients.SecretManagerServiceProto
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "SecretManagerService_ListLocations")
   ///
   /// ## See Also
@@ -399,6 +416,51 @@ public final class SecretManagerServiceClient: Clients.SecretManagerServiceProto
     request: GoogleCloudLocation.GetLocationRequest, options: GoogleGax.RequestOptions
   ) async throws -> GoogleCloudLocation.Location {
     try await self.inner.getLocation(request: request, options: options)
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_ListOperations")
+  ///
+  /// ## See Also
+  ///
+  /// - ``listOperations(request:)``
+  /// - ``listOperationsByItems(name:filter:)``
+  /// - ``listOperationsByItems(request:)``
+  /// - ``listOperationsByItems(request:options:)``
+  public func listOperations(
+    request: GoogleLongRunning.ListOperationsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.ListOperationsResponse {
+    try await self.inner.listOperations(request: request, options: options)
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_GetOperation")
+  func getOperation(
+    request: GoogleLongRunning.GetOperationRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.getOperation(request: request, options: options)
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_CancelOperation")
+  ///
+  /// ## See Also
+  ///
+  /// - ``cancelOperation(name:)``
+  /// - ``cancelOperation(request:)``
+  public func cancelOperation(
+    request: GoogleLongRunning.CancelOperationRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    try await self.inner.cancelOperation(request: request, options: options)
   }
 }
 
@@ -503,6 +565,16 @@ extension Clients {
     func getLocation(
       request: GoogleCloudLocation.GetLocationRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudLocation.Location
+
+    /// See `SecretManagerServiceClient.listOperations`.
+    func listOperations(
+      request: GoogleLongRunning.ListOperationsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.ListOperationsResponse
+
+    /// See `SecretManagerServiceClient.cancelOperation`.
+    func cancelOperation(
+      request: GoogleLongRunning.CancelOperationRequest, options: GoogleGax.RequestOptions
+    ) async throws
   }
 }
 
@@ -1294,6 +1366,23 @@ extension Clients.SecretManagerServiceProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "SecretManagerService_ListLocations")
   ///
   /// ## See Also
@@ -1313,6 +1402,23 @@ extension Clients.SecretManagerServiceProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "SecretManagerService_ListLocations")
   ///
   /// ## See Also
@@ -1325,6 +1431,23 @@ extension Clients.SecretManagerServiceProtocol {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "SecretManagerService_ListLocations")
   ///
@@ -1361,5 +1484,147 @@ extension Clients.SecretManagerServiceProtocol {
     request: GoogleCloudLocation.GetLocationRequest, options: GoogleGax.RequestOptions
   ) async throws -> GoogleCloudLocation.Location {
     throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_ListOperations")
+  ///
+  /// ## See Also
+  ///
+  /// - ``SecretManagerServiceClient/listOperations(request:options:)``
+  public func listOperations(request: GoogleLongRunning.ListOperationsRequest) async throws
+    -> GoogleLongRunning.ListOperationsResponse
+  {
+    try await self.listOperations(request: request, options: .init())
+  }
+
+  public func listOperations(
+    request: GoogleLongRunning.ListOperationsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.ListOperationsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_ListOperations")
+  ///
+  /// ## See Also
+  ///
+  /// - ``SecretManagerServiceClient/listOperations(request:options:)``
+  public func listOperationsByItems(
+    request: GoogleLongRunning.ListOperationsRequest
+  ) -> some AsyncSequence<GoogleLongRunning.Operation, any Swift.Error> & Sendable {
+    self.listOperationsByItems(request: request, options: .init())
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_ListOperations")
+  ///
+  /// ## See Also
+  ///
+  /// - ``SecretManagerServiceClient/listOperations(request:options:)``
+  public func listOperationsByItems(
+    request: GoogleLongRunning.ListOperationsRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<GoogleLongRunning.Operation, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws -> GoogleLongRunning.ListOperationsResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.listOperations(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_ListOperations")
+  ///
+  /// ## See Also
+  ///
+  /// - ``SecretManagerServiceClient/listOperations(request:options:)``
+  public func listOperationsByItems(
+    name: Swift.String,
+    filter: Swift.String,
+  ) -> some AsyncSequence<GoogleLongRunning.Operation, any Swift.Error> & Sendable {
+    let request = GoogleLongRunning.ListOperationsRequest().with {
+      $0.name = name
+      $0.filter = filter
+    }
+    return self.listOperationsByItems(request: request)
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  public func getOperation(request: GoogleLongRunning.GetOperationRequest) async throws
+    -> GoogleLongRunning.Operation
+  {
+    try await self.getOperation(request: request, options: .init())
+  }
+
+  public func getOperation(
+    request: GoogleLongRunning.GetOperationRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  public func getOperation(
+    name: Swift.String,
+  ) async throws -> GoogleLongRunning.Operation {
+    let request = GoogleLongRunning.GetOperationRequest().with {
+      $0.name = name
+    }
+    return try await self.getOperation(request: request)
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_CancelOperation")
+  ///
+  /// ## See Also
+  ///
+  /// - ``SecretManagerServiceClient/cancelOperation(request:options:)``
+  public func cancelOperation(request: GoogleLongRunning.CancelOperationRequest) async throws {
+    try await self.cancelOperation(request: request, options: .init())
+  }
+
+  public func cancelOperation(
+    request: GoogleLongRunning.CancelOperationRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Provides the [Operations][google.longrunning.Operations] service functionality in this service.
+  ///
+  /// [google.longrunning.Operations]: https://www.google.com/search?q=Swift+google.longrunning+OperationsClient
+  ///
+  /// @Snippet(path: "SecretManagerService_CancelOperation")
+  ///
+  /// ## See Also
+  ///
+  /// - ``SecretManagerServiceClient/cancelOperation(request:options:)``
+  public func cancelOperation(
+    name: Swift.String,
+  ) async throws {
+    let request = GoogleLongRunning.CancelOperationRequest().with {
+      $0.name = name
+    }
+    try await self.cancelOperation(request: request)
   }
 }

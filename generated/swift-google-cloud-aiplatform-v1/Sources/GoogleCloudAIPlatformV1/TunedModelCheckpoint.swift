@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiTuningService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// TunedModelCheckpoint for the Tuned Model of a Tuning Job.

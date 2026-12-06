@@ -39,6 +39,13 @@ struct ADCPathTests {
     #expect(path == nil)
   }
 
+  @Test("ADC well-known path Windows empty APPDATA")
+  func wellKnownPathWindowsEmptyAppData() {
+    let env = ["APPDATA": ""]
+    let path = resolveWellKnownADCPathWindows(environment: env)
+    #expect(path == nil)
+  }
+
   @Test("ADC well-known path POSIX")
   func wellKnownPathPOSIX() {
     let env = ["HOME": "/home/foo"]
@@ -58,10 +65,54 @@ struct ADCPathTests {
     #expect(path == nil)
   }
 
+  @Test("ADC well-known path POSIX empty HOME")
+  func wellKnownPathPOSIXEmptyHome() {
+    let env = ["HOME": ""]
+    let path = resolveWellKnownADCPathPOSIX(environment: env)
+    #expect(path == nil)
+  }
+
   @Test("ADC path from environment")
   func pathFromEnv() {
     let env = ["GOOGLE_APPLICATION_CREDENTIALS": "/foo/bar.json"]
     let path = resolveADCPath(environment: env)
     #expect(path == .environmentVariable(FilePath("/foo/bar.json")))
+  }
+
+  @Test("ADC path empty environment variable falls back to well-known path")
+  func pathFromEmptyEnvFallsBackToWellKnown() {
+    #if os(Windows)
+      let env = [
+        "GOOGLE_APPLICATION_CREDENTIALS": "",
+        "APPDATA": "C:/Users/foo",
+      ]
+      var expected = FilePath("C:/Users/foo")
+      expected.append("gcloud")
+      expected.append("application_default_credentials.json")
+    #else
+      let env = [
+        "GOOGLE_APPLICATION_CREDENTIALS": "",
+        "HOME": "/home/foo",
+      ]
+      var expected = FilePath("/home/foo")
+      expected.append(".config")
+      expected.append("gcloud")
+      expected.append("application_default_credentials.json")
+    #endif
+
+    let path = resolveADCPath(environment: env)
+    #expect(path == .wellKnown(expected))
+  }
+
+  @Test("ADC path empty environment variable returns nil when well-known env is unset or empty")
+  func pathFromEmptyEnvReturnsNilWhenWellKnownUnsetOrEmpty() {
+    #expect(resolveADCPath(environment: ["GOOGLE_APPLICATION_CREDENTIALS": ""]) == nil)
+    #expect(
+      resolveADCPath(environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": "",
+        "HOME": "",
+        "APPDATA": "",
+      ]) == nil
+    )
   }
 }

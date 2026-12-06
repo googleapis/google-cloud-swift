@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlAvailableDatabaseVersionsService
-  import Foundation
   import GoogleGax
 
   extension Clients {

@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// An external API represents an API being provided by external sources. This
@@ -26,11 +25,11 @@ public struct ExternalApi: Codable, Equatable, GoogleWKT._AnyPackable,
   /// `projects/{project}/locations/{location}/externalApi/{externalApi}`.
   public var name: Swift.String = Swift.String()
 
-  /// Required. Display name of the external API. Max length is 63 characters
+  /// Required. Display name of the external API. Max length is 500 characters
   /// (Unicode Code Points).
   public var displayName: Swift.String = Swift.String()
 
-  /// Optional. Description of the external API. Max length is 2000 characters
+  /// Optional. Description of the external API. Max length is 500000 characters
   /// (Unicode Code Points).
   public var description: Swift.String = Swift.String()
 

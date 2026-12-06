@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Interconnects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Describes a pre-shared key used to setup MACsec in static connectivity

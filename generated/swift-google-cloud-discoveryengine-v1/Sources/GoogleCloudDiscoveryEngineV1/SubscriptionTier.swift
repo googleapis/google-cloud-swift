@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if EngineService || LicenseConfigService
-  import Foundation
-
   /// Subscription tier information.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

@@ -14,11 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import GoogleCloudLocation
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 import GoogleGax
 
 extension Clients {
@@ -229,6 +226,10 @@ extension Clients {
 
     func createOdbDnsZone(
       request: CreateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func updateOdbDnsZone(
+      request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
 
     func deleteOdbDnsZone(

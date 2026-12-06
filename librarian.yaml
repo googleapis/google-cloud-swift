@@ -12,18 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 language: swift
-version: v0.53.1-0.20261201165420-88f914c47e6a
+version: v0.54.1-0.20261204203637-5210c3da21c0
 repo: googleapis/google-cloud-swift
 sources:
   conformance:
     commit: b407e8416e3893036aee5af9a12bd9b6a0e2b2e6
     sha256: 55912546338433f465a552e9ef09930c63b9eb697053937416890cff83a8622d
   discovery:
-    commit: 0aa053282f26a04b1040c357a50a6aad3f41a11e
-    sha256: cb967bb113deb93dccc0e9b228e6a502b3c7cd1235e178a4922d0246de92d340
+    commit: 38d6ca0ff16d7d1dae98438143a32cb63f8ed20b
+    sha256: c84eb673e6c69792f678daa53687457707fc4b3bc618c8495a65648e7aaba888
   googleapis:
-    commit: 4fd96ccaf6dfa8f6d20645f7cb526570298ceaba
-    sha256: 903f30c77122766b4e286763fd1199d6cb79c27663f3651a43a43d25677d3239
+    commit: ad02046fb8ecad59334ba319a12ea454e6907483
+    sha256: 8085c9c4a6f17000d349ca16a700d77673fa7bcf6a98a4d33a8f624db13e8359
   protobuf:
     commit: b407e8416e3893036aee5af9a12bd9b6a0e2b2e6
     sha256: 55912546338433f465a552e9ef09930c63b9eb697053937416890cff83a8622d
@@ -65,6 +65,9 @@ default:
       - name: GoogleAppsScriptTypeGmail
         url: https://github.com/googleapis/swift-google-apps-script-type-gmail
         api_package: google.apps.script.type.gmail
+      - name: GoogleAppsScriptTypeMeet
+        url: https://github.com/googleapis/swift-google-apps-script-type-meet
+        api_package: google.apps.script.type.meet
       - name: GoogleAppsScriptTypeSheets
         url: https://github.com/googleapis/swift-google-apps-script-type-sheets
         api_package: google.apps.script.type.sheets
@@ -77,6 +80,9 @@ default:
       - name: GoogleBackstory
         url: https://github.com/googleapis/swift-google-backstory
         api_package: google.backstory
+      - name: GoogleCloudAgentRegistryV1
+        url: https://github.com/googleapis/swift-google-cloud-agentregistry-v1
+        api_package: google.cloud.agentregistry.v1
       - name: GoogleCloudAppHubV1
         url: https://github.com/googleapis/swift-google-cloud-apphub-v1
         api_package: google.cloud.apphub.v1
@@ -224,6 +230,9 @@ libraries:
   - name: google-apps-script-type-gmail
     version: 0.7.0
     copyright_year: "2026"
+  - name: google-apps-script-type-meet
+    version: 0.3.0
+    copyright_year: "2026"
   - name: google-apps-script-type-sheets
     version: 0.7.0
     copyright_year: "2026"
@@ -265,6 +274,16 @@ libraries:
     copyright_year: "2026"
     swift:
       library_name_override: GoogleCloudAdvisoryNotificationsV1
+  - name: google-cloud-agentregistry-v1
+    version: 0.3.0
+    copyright_year: "2026"
+    swift:
+      library_name_override: GoogleCloudAgentRegistryV1
+  - name: google-cloud-agentregistryendpoint-v1
+    version: 0.3.0
+    copyright_year: "2026"
+    swift:
+      library_name_override: GoogleCloudAgentRegistryEndpointV1
   - name: google-cloud-aiplatform-v1
     version: 0.7.0
     copyright_year: "2026"

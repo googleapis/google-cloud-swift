@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// We currently only support backup retention by specifying the number

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Specifies visibility of simulated data to include. This enum is used in
 /// multiple protos to filter out simulated data from the data returned by the
 /// API (like events, detections, and alerts, etc.).

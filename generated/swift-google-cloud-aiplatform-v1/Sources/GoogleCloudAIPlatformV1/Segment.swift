@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PredictionService || SessionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Segment of the content.

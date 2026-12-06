@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataFoundryService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a single synthetic example, composed of multiple fields.

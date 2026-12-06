@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-import GoogleWKT
 import GoogleGax
 
 extension Clients {
@@ -55,5 +53,13 @@ extension Clients {
     func getInstallStatus(
       request: GetInstallStatusRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudGSuiteAddOnsV1.InstallStatus
+
+    func getChatAppConfig(
+      request: GetChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
+
+    func updateChatAppConfig(
+      request: UpdateChatAppConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudGSuiteAddOnsV1.ChatAppConfig
   }
 }

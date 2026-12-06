@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeaturestoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Selector for entityId. Getting ids from the given source.

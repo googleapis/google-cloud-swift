@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if EngineService
-  import Foundation
-
   /// Tiers of search features. Different tiers might have different
   /// pricing. To learn more, check the pricing documentation.
   ///

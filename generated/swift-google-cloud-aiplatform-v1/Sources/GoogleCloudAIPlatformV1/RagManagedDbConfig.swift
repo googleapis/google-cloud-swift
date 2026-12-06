@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VertexRagDataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration message for RagManagedDb used by RagEngine.

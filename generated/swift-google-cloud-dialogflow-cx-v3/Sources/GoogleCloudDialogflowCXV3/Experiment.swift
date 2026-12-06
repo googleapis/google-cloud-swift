@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Experiments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents an experiment in an environment.

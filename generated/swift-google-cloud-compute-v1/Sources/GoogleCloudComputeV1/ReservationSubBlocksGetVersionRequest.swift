@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReservationSubBlocks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct ReservationSubBlocksGetVersionRequest: Codable, Equatable, GoogleWKT._AnyPackable,

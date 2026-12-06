@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specifies options for controlling advanced machine features.

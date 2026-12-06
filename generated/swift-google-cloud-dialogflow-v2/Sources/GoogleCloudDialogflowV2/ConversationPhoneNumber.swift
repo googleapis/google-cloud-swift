@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Conversations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a phone number for telephony integration. It allows for connecting

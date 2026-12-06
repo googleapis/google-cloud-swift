@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// A severity enum used to test enum capabilities in GAPIC surfaces.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

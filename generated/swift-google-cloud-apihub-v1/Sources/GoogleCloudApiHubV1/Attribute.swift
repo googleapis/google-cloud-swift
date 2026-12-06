@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// An attribute in the API Hub.
@@ -201,8 +200,8 @@ public struct Attribute: Codable, Equatable, GoogleWKT._AnyPackable,
     /// will be used. In this case, the service will handle conflict resolution
     /// by adding a system generated suffix in case of duplicates.
     ///
-    /// This value should be 4-63 characters, and valid characters
-    /// are /[a-z][0-9]-/.
+    /// This value should be 3-500 characters, and valid characters
+    /// are /[a-z][A-Z][0-9]-_/.
     public var id: Swift.String = Swift.String()
 
     /// Required. The display name of the allowed value.

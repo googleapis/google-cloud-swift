@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TargetSslProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct TargetSslProxiesSetBackendServiceRequest: Codable, Equatable, GoogleWKT

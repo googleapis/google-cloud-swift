@@ -15,10 +15,8 @@
 // limitations under the License.
 
 #if Deployments
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

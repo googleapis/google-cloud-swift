@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations || Participants || Sessions
-  import Foundation
-
   /// Variant of the specified [Speech
   /// model][google.cloud.dialogflow.v2.InputAudioConfig.model] to use.
   ///

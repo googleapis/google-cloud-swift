@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
-
   /// The suspension reason of the database instance if the state is SUSPENDED.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

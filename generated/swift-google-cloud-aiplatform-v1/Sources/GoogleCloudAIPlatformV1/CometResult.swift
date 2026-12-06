@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EvaluationService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Spec for Comet result - calculates the comet score for the given instance

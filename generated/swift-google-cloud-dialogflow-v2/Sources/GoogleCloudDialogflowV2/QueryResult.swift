@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the result of conversational query or event processing.

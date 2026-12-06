@@ -15,11 +15,9 @@
 // limitations under the License.
 
 #if DataFoundryService
-  import Foundation
   import GoogleCloudLocation
   import GoogleIAMV1
   import GoogleLongRunning
-  import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

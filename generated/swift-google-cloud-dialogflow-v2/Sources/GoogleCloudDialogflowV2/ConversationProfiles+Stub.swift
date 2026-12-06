@@ -15,11 +15,8 @@
 // limitations under the License.
 
 #if ConversationProfiles
-  import Foundation
   import GoogleCloudLocation
   import GoogleLongRunning
-  import GoogleRpc
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

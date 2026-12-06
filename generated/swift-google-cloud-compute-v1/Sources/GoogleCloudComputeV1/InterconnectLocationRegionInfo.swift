@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectLocations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Information about any potential InterconnectAttachments between an

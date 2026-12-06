@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagers || RegionInstanceGroupManagers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The list of instance statuses and the number of instances in this managed

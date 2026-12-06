@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeatureOnlineStoreService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Lookup key for a feature view.

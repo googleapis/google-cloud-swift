@@ -18,6 +18,7 @@
 // snippet.show
 import Foundation
 import GoogleCloudGSuiteAddOnsV1
+import GoogleWKT
 
 func sample(client: GSuiteAddOnsClient) async throws {
   try await client.installDeployment(

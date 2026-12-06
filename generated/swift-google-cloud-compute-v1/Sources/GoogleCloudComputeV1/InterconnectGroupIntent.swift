@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The user's intent for this group. This is the only required field besides

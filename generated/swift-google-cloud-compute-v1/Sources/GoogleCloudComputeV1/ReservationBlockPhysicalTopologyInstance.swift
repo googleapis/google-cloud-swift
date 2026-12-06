@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReservationBlocks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The instances information for a given Block

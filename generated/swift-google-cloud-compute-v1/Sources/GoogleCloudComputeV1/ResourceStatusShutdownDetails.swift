@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Instances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specifies if the instance is in `PENDING_STOP` state or there is a

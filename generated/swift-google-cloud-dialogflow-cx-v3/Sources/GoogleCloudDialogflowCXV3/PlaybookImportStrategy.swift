@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Playbooks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The playbook import strategy used for resource conflict resolution associated

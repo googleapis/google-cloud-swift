@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines the Automated Agent to connect to a conversation.

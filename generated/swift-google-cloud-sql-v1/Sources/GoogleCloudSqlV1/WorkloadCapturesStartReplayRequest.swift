@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlWorkloadCapturesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request to start executing a captured workload on a replay instance (the

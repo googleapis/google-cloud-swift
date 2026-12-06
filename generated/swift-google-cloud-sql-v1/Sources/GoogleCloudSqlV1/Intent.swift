@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlSslCertsService
-  import Foundation
-
   /// Intent for the customer managed certificate configuration.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

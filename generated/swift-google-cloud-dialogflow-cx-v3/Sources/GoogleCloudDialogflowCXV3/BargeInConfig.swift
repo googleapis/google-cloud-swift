@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Sessions || TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration of the barge-in behavior. Barge-in instructs the API to return

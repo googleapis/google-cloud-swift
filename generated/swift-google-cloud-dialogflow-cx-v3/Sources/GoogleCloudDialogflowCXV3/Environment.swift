@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Environments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents an environment for an agent. You can create multiple versions

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IndexEndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// PscAutomatedEndpoints defines the output of the forwarding rule

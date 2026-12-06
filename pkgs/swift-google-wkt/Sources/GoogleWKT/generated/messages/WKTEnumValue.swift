@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Enum value definition.
 public struct WKTEnumValue: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable

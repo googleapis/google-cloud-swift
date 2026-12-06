@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TensorboardService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// One point viewable on a blob metric plot, but mostly just a wrapper message

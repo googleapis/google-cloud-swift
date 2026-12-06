@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Networks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] Describes the state of a peering connection, not just the

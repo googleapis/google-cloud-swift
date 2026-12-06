@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NodeGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct NodeGroupsPerformMaintenanceRequest: Codable, Equatable, GoogleWKT._AnyPackable,

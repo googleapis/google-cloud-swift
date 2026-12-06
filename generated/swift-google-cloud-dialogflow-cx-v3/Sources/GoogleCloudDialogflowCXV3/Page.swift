@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Pages || Sessions || TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A Dialogflow CX conversation (session) can be described and visualized as a

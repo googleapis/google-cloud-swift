@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FeaturestoreService
-  import Foundation
   public import GoogleType
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

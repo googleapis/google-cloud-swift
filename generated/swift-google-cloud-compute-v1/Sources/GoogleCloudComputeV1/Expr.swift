@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendBuckets || BackendServices || Disks || FirewallPolicies || Images || InstanceTemplates || Instances || InstantSnapshotGroups || InstantSnapshots || InterconnectAttachmentGroups || InterconnectGroups || LicenseCodes || Licenses || MachineImages || NetworkAttachments || NetworkFirewallPolicies || NodeGroups || NodeTemplates || OrganizationSecurityPolicies || RegionBackendBuckets || RegionBackendServices || RegionDisks || RegionInstantSnapshotGroups || RegionInstantSnapshots || RegionNetworkFirewallPolicies || RegionSecurityPolicies || RegionSnapshots || RegionSslPolicies || ReservationBlocks || ReservationSubBlocks || Reservations || ResourcePolicies || Routers || SecurityPolicies || ServiceAttachments || Snapshots || SslPolicies || StoragePools || Subnetworks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a textual expression in the Common Expression Language (CEL)

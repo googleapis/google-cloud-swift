@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TensorboardService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// TensorboardRun maps to a specific execution of a training job with a given

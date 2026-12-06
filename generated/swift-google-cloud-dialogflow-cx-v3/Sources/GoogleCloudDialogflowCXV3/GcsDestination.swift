@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents || Flows || Pages || Playbooks || Sessions || TestCases || TransitionRouteGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Google Cloud Storage location for a Dialogflow operation that writes or

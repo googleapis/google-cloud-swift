@@ -30,6 +30,17 @@ struct UserAccountTokenProvider: TokenProvider {
   /// The OAuth 2.0 token endpoint URL.
   let tokenURL: URL
 
+  /// Optional `Host` header override (`oauth2.googleapis.com`) when `tokenURL` targets a shared
+  /// multi-service Google gateway (such as `private.googleapis.com`, `restricted.googleapis.com`,
+  /// or a Private Service Connect `<endpoint>.p.googleapis.com` host).
+  ///
+  /// Shared gateway VIPs front multiple Google APIs behind one hostname; when a credential's
+  /// `token_uri` points directly to a shared gateway instead of routing `oauth2.googleapis.com`
+  /// via DNS, Google Front End requires an explicit `Host: oauth2.googleapis.com` header to route
+  /// the token refresh request to the OAuth 2.0 backend. `nil` for standard `oauth2.googleapis.com`
+  /// and custom endpoints.
+  var tokenHostHeader: String? = nil
+
   /// The retry configuration controlling backoff and attempt limits for token refresh requests.
   let retryConfiguration: RetryConfiguration
 
@@ -42,15 +53,17 @@ struct UserAccountTokenProvider: TokenProvider {
   /// - Throws: `CredentialsError.cannotFetchToken` if the token endpoint cannot be reached or rejects the request.
   @concurrent
   func fetchToken() async throws -> AccessToken {
-    let scopesStr = scopes.isEmpty ? nil : scopes.joined(separator: " ")
+    let scope = scopes.isEmpty ? nil : scopes.joined(separator: " ")
 
     let requestBody = Oauth2RefreshRequest(
       grantType: "refresh_token",
       clientId: user.clientId,
       clientSecret: user.clientSecret,
       refreshToken: user.refreshToken,
-      scopes: scopesStr
+      scope: scope
     )
+
+    let requestHeaders: [String: String] = tokenHostHeader.map { ["Host": $0] } ?? [:]
 
     // Wrap active POST request in exponential backoff retry loop
     let response: Oauth2RefreshResponse
@@ -61,7 +74,8 @@ struct UserAccountTokenProvider: TokenProvider {
       ) {
         return try await httpClient.post(
           url: tokenURL,
-          body: requestBody
+          body: requestBody,
+          headers: requestHeaders
         )
       }
     } catch is CancellationError {
@@ -101,7 +115,7 @@ struct Oauth2RefreshRequest: Codable {
   let refreshToken: String
 
   /// An optional space-delimited list of requested scopes.
-  let scopes: String?
+  let scope: String?
 }
 
 /// The JSON response body returned by an OAuth 2.0 token endpoint upon successful token refresh.

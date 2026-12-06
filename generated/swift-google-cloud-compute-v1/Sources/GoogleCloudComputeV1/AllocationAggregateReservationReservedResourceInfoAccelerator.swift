@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FutureReservations || RegionCommitments || Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct AllocationAggregateReservationReservedResourceInfoAccelerator: Codable, Equatable,

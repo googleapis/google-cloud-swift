@@ -15,9 +15,7 @@
 // limitations under the License.
 
 #if WidgetConfigService
-  import Foundation
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

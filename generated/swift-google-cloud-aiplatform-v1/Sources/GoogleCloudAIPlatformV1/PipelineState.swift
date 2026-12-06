@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if PipelineService || ScheduleService
-  import Foundation
-
   /// Describes the state of a pipeline.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

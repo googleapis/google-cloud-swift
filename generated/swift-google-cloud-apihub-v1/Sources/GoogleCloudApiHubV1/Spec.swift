@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Represents a spec associated with an API version in the API
@@ -81,6 +80,14 @@ public struct Spec: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Output only. The list of sources and metadata from the sources of the spec.
   public var sourceMetadata: [SourceMetadata] = []
 
+  /// Output only. The additional spec contents for the spec.
+  public var additionalSpecContents: [AdditionalSpecContent] = []
+
+  /// Optional. The deployments linked directly to this spec.
+  /// Format is
+  /// `projects/{project}/locations/{location}/deployments/{deployment}`
+  public var deployments: [Swift.String] = []
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `Spec`.
@@ -119,6 +126,8 @@ public struct Spec: Codable, Equatable, GoogleWKT._AnyPackable,
     static let documentation = CodingKeys(stringValue: "documentation")
     static let parsingMode = CodingKeys(stringValue: "parsingMode")
     static let sourceMetadata = CodingKeys(stringValue: "sourceMetadata")
+    static let additionalSpecContents = CodingKeys(stringValue: "additionalSpecContents")
+    static let deployments = CodingKeys(stringValue: "deployments")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -134,6 +143,8 @@ public struct Spec: Codable, Equatable, GoogleWKT._AnyPackable,
       "documentation",
       "parsingMode",
       "sourceMetadata",
+      "additionalSpecContents",
+      "deployments",
     ]
   }
 
@@ -168,6 +179,14 @@ public struct Spec: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent([SourceMetadata].self, forKey: .sourceMetadata) {
       self.sourceMetadata = value
     }
+    if let value = try container.decodeIfPresent(
+      [AdditionalSpecContent].self, forKey: .additionalSpecContents)
+    {
+      self.additionalSpecContents = value
+    }
+    if let value = try container.decodeIfPresent([Swift.String].self, forKey: .deployments) {
+      self.deployments = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -191,6 +210,8 @@ public struct Spec: Codable, Equatable, GoogleWKT._AnyPackable,
       try container.encode(self.parsingMode, forKey: .parsingMode)
     }
     try container.encode(self.sourceMetadata, forKey: .sourceMetadata)
+    try container.encode(self.additionalSpecContents, forKey: .additionalSpecContents)
+    try container.encode(self.deployments, forKey: .deployments)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

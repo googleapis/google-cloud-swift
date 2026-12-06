@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// For more information about each Sensitive Data Protection likelihood level,
 /// see https://cloud.google.com/sensitive-data-protection/docs/likelihood.
 ///

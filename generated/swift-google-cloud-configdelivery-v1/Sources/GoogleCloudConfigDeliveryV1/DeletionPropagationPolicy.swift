@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Deletion Propagation Policy determines what happens to the underlying
 /// Kubernetes resources on a cluster when the `FleetPackage` managing
 /// those resources no longer targets the cluster or is deleted.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService || DeploymentResourcePoolService || EndpointService || JobService || ModelService || PipelineService || PredictionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Example-based explainability that returns the nearest neighbors from the

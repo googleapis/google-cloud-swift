@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ResourcePolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A GroupPlacementPolicy specifies resource placement configuration.

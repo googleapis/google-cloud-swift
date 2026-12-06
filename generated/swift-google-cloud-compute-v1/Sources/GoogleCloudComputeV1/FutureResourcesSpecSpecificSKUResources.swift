@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Advice
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct FutureResourcesSpecSpecificSKUResources: Codable, Equatable, GoogleWKT._AnyPackable,

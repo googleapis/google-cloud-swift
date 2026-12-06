@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Networks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A network peering attached to a network resource. The message includes the

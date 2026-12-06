@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionNotificationEndpoints
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a gRPC setting that describes one gRPC notification endpoint and

@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// The memory layer of a cluster. A memory layer serves reads from
@@ -113,9 +112,6 @@ public struct MemoryLayer: Codable, Equatable, GoogleWKT._AnyPackable,
   public struct MemoryConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
-    /// Output only. Reporting the current size of the memory layer in GiB.
-    public var storageSizeGib: Swift.Int32 = Swift.Int32()
-
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
     /// Initialize a new instance of `MemoryConfig`.
@@ -126,7 +122,7 @@ public struct MemoryLayer: Codable, Equatable, GoogleWKT._AnyPackable,
     /// Commonly used to initialize the value, for example:
     ///
     /// ```
-    /// let value = MemoryConfig().with { $0.storageSizeGib = ... }
+    /// let value = MemoryConfig().with { $0.<placeholder> = ... }
     /// ```
     @inlinable
     public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
@@ -141,18 +137,11 @@ public struct MemoryLayer: Codable, Equatable, GoogleWKT._AnyPackable,
       init(stringValue: Swift.String) { self.stringValue = stringValue }
       init?(intValue: Swift.Int) { nil }
 
-      static let storageSizeGib = CodingKeys(stringValue: "storageSizeGib")
-
-      static let _knownKeys: Set<Swift.String> = [
-        "storageSizeGib"
-      ]
+      static let _knownKeys: Set<Swift.String> = []
     }
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
-      if let value = try container.decodeIfPresent(Swift.Int32.self, forKey: .storageSizeGib) {
-        self.storageSizeGib = value
-      }
       for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
         self._unknownFields.json[key.stringValue] = try container.decode(
           GoogleWKT.WKTValue.self, forKey: key)
@@ -161,7 +150,6 @@ public struct MemoryLayer: Codable, Equatable, GoogleWKT._AnyPackable,
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
-      try container.encode(self.storageSizeGib, forKey: .storageSizeGib)
       for (key, value) in self._unknownFields.json {
         try container.encode(value, forKey: CodingKeys(stringValue: key))
       }

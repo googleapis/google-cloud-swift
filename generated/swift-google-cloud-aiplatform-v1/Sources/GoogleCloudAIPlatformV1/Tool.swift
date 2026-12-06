@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService || LlmUtilityService || PredictionService || VertexRagService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tool details that the model may use to generate response.

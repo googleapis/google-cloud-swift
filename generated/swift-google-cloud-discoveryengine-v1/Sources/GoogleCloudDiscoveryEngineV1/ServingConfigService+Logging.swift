@@ -17,7 +17,6 @@
 #if ServingConfigService
   import Foundation
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
   import struct Logging.Logger
 

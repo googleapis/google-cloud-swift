@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalVmExtensionPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Selector to target VMs for a zone VM extension policy.

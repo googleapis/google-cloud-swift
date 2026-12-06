@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstantSnapshotGroups || RegionInstantSnapshotGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents an InstantSnapshotGroup resource.

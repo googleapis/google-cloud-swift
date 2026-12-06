@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceTemplates || Instances || MachineImages || RegionInstanceTemplates || RegionInstances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specifies the reservations that this instance can consume from.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlInstancesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Instance reencrypt request.

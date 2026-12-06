@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionAutoscalers
-  import Foundation
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

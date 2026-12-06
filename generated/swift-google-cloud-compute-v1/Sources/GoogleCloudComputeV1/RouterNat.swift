@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Routers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a Nat resource. It enables the VMs within the specified

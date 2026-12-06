@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceTemplates || Instances || MachineImages || RegionInstanceTemplates || RegionInstances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An access configuration attached to an instance's network interface.

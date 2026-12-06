@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Deployments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a deployment in an environment. A deployment happens when a flow

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Tools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request of DeleteTool.

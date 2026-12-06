@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AssistantService || ConversationalSearchService || SessionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A piece of content and possibly its grounding information.

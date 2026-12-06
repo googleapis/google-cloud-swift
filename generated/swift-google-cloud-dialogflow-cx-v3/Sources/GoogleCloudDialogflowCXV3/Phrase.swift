@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Generators
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Text input which can be used for prompt or banned phrases.

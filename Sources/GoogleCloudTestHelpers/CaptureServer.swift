@@ -18,11 +18,12 @@ import NIOCore
 public import NIOHTTP1
 import NIOPosix
 
-/// A minimal HTTP/1.1 server that records the requests it receives.
+/// A minimal HTTP/1.1 loopback server that records the requests it receives.
 ///
-/// The generated clients create their own HTTP client, we cannot mock the transport. Tests point
-/// a client at this server using `ClientOptions.endpoint` and then inspect the captured request.
-/// The server always replies with the same canned payload.
+/// The generated clients create their own HTTP client, so tests point a client at this server
+/// using `ClientOptions.endpoint` and inspect the captured requests. Callers can reply with a
+/// canned payload or supply a per-request ``Handler`` closure for dynamic responses (such as
+/// redirects or multi-step upload flows).
 public final class CaptureServer: Sendable {
   /// A request received by the server.
   public struct CapturedRequest: Sendable {
@@ -30,6 +31,12 @@ public final class CaptureServer: Sendable {
     public let uri: String
     public let headers: HTTPHeaders
     public let body: Data
+    public let port: Int
+
+    /// Builds a loopback URL pointing to `path` on the port that received this request.
+    public func url(_ path: String) -> String {
+      "http://127.0.0.1:\(self.port)\(path)"
+    }
 
     /// The request body parsed as a JSON object.
     public func json() throws -> [String: Any] {
@@ -41,7 +48,41 @@ public final class CaptureServer: Sendable {
     }
   }
 
-  private let group: MultiThreadedEventLoopGroup
+  /// A response returned by a ``CaptureServer`` request handler.
+  public struct Response: Sendable {
+    public var status: HTTPResponseStatus
+    public var headers: HTTPHeaders
+    public var body: Data
+
+    /// Creates a response with the given status, headers, and body.
+    public init(
+      status: HTTPResponseStatus = .ok,
+      headers: HTTPHeaders = .init(),
+      body: Data = Data()
+    ) {
+      self.status = status
+      self.headers = headers
+      self.body = body
+    }
+
+    /// Creates an HTTP redirect response with a `Location` header.
+    public static func redirect(_ status: HTTPResponseStatus, to location: String) -> Self {
+      Self(status: status, headers: HTTPHeaders([("Location", location)]))
+    }
+
+    /// Creates a JSON response with `Content-Type: application/json`.
+    public static func json(_ payload: String, status: HTTPResponseStatus = .ok) -> Self {
+      Self(
+        status: status,
+        headers: HTTPHeaders([("Content-Type", "application/json")]),
+        body: Data(payload.utf8)
+      )
+    }
+  }
+
+  /// Closure invoked for each request received by the server.
+  public typealias Handler = @Sendable (CapturedRequest) -> Response
+
   private let channel: any Channel
   private let recorded: NIOLockedValueBox<[CapturedRequest]>
 
@@ -51,45 +92,54 @@ public final class CaptureServer: Sendable {
   /// The endpoint to use in `ClientOptions`.
   public var endpoint: String { "http://127.0.0.1:\(self.port)" }
 
+  /// Builds a loopback URL pointing to `path` on this server.
+  public func url(_ path: String) -> String {
+    "\(self.endpoint)\(path)"
+  }
+
   /// The requests received so far.
   public var requests: [CapturedRequest] { self.recorded.withLockedValue { $0 } }
 
   /// Starts a server replying with `response` and `contentType` to every request.
-  public init(
+  public convenience init(
     responding response: Data = Data("{}".utf8),
     contentType: String = "application/json"
   ) async throws {
-    let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+    let headers = HTTPHeaders([("Content-Type", contentType)])
+    try await self.init(handler: { _ in
+      Response(status: .ok, headers: headers, body: response)
+    })
+  }
+
+  /// Starts a server that computes each response via `handler`.
+  public init(
+    maxContentLength: Int = 1 << 20,
+    handler: @escaping Handler
+  ) async throws {
     let recorded = NIOLockedValueBox<[CapturedRequest]>([])
-    let bootstrap = ServerBootstrap(group: group)
+    let bootstrap = ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
       .serverChannelOption(.backlog, value: 16)
       .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
       .childChannelInitializer { channel in
         channel.eventLoop.makeCompletedFuture {
           try channel.pipeline.syncOperations.configureHTTPServerPipeline()
           try channel.pipeline.syncOperations.addHandler(
-            NIOHTTPServerRequestAggregator(maxContentLength: 1 << 20))
+            NIOHTTPServerRequestAggregator(maxContentLength: maxContentLength))
           try channel.pipeline.syncOperations.addHandler(
-            CaptureHandler(recorded: recorded, response: response, contentType: contentType))
+            CaptureHandler(recorded: recorded, handler: handler))
         }
       }
-    do {
-      self.channel = try await bootstrap.bind(host: "127.0.0.1", port: 0).get()
-    } catch {
-      try? await group.shutdownGracefully()
-      throw error
-    }
-    self.group = group
+    self.channel = try await bootstrap.bind(host: "127.0.0.1", port: 0).get()
     self.recorded = recorded
   }
 
   /// Stops the server, releasing all its resources.
   public func shutdown() async throws {
     try? await self.channel.close().get()
-    try await self.group.shutdownGracefully()
   }
 
-  /// Runs `body` against a running server, stopping the server on the way out.
+  /// Runs `body` against a running server replying with a canned response, stopping the server on
+  /// the way out.
   public static func withServer(
     responding response: Data = Data("{}".utf8),
     contentType: String = "application/json",
@@ -104,6 +154,23 @@ public final class CaptureServer: Sendable {
     }
     try await server.shutdown()
   }
+
+  /// Runs `body` against a running server backed by `handler`, stopping the server on the way out.
+  public static func withServer<T>(
+    maxContentLength: Int = 1 << 20,
+    handler: @escaping Handler,
+    _ body: (CaptureServer) async throws -> T
+  ) async throws -> T {
+    let server = try await CaptureServer(maxContentLength: maxContentLength, handler: handler)
+    let result: Result<T, any Error>
+    do {
+      result = .success(try await body(server))
+    } catch {
+      result = .failure(error)
+    }
+    try? await server.shutdown()
+    return try result.get()
+  }
 }
 
 /// The errors reported by ``CaptureServer``.
@@ -112,45 +179,49 @@ public enum CaptureServerError: Swift.Error {
   case invalidBody
 }
 
-/// Records each request and replies with a canned response.
+/// Records each request and writes the response produced by `handler`.
 private final class CaptureHandler: ChannelInboundHandler {
   typealias InboundIn = NIOHTTPServerRequestFull
   typealias OutboundOut = HTTPServerResponsePart
 
   private let recorded: NIOLockedValueBox<[CaptureServer.CapturedRequest]>
-  private let response: Data
-  private let contentType: String
+  private let handler: CaptureServer.Handler
 
   init(
     recorded: NIOLockedValueBox<[CaptureServer.CapturedRequest]>,
-    response: Data,
-    contentType: String
+    handler: @escaping CaptureServer.Handler
   ) {
     self.recorded = recorded
-    self.response = response
-    self.contentType = contentType
+    self.handler = handler
   }
 
   func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-    let request = self.unwrapInboundIn(data)
-    let body = request.body.map { Data($0.readableBytesView) } ?? Data()
-    self.recorded.withLockedValue {
-      $0.append(
-        .init(
-          method: request.head.method,
-          uri: request.head.uri,
-          headers: request.head.headers,
-          body: body))
-    }
+    let raw = self.unwrapInboundIn(data)
+    let body = raw.body.map { Data($0.readableBytesView) } ?? Data()
+    let port = context.channel.localAddress?.port ?? 0
+    let request = CaptureServer.CapturedRequest(
+      method: raw.head.method,
+      uri: raw.head.uri,
+      headers: raw.head.headers,
+      body: body,
+      port: port
+    )
+    self.recorded.withLockedValue { $0.append(request) }
 
-    var headers = HTTPHeaders()
-    headers.add(name: "Content-Type", value: self.contentType)
-    headers.add(name: "Content-Length", value: "\(self.response.count)")
-    let head = HTTPResponseHead(version: request.head.version, status: .ok, headers: headers)
+    let response = self.handler(request)
+    var headers = response.headers
+    headers.replaceOrAdd(name: "Content-Length", value: "\(response.body.count)")
+    let head = HTTPResponseHead(
+      version: raw.head.version,
+      status: response.status,
+      headers: headers
+    )
     context.write(self.wrapOutboundOut(.head(head)), promise: nil)
-    var buffer = context.channel.allocator.buffer(capacity: self.response.count)
-    buffer.writeBytes(self.response)
-    context.write(self.wrapOutboundOut(.body(.byteBuffer(buffer))), promise: nil)
+    if !response.body.isEmpty {
+      var buffer = context.channel.allocator.buffer(capacity: response.body.count)
+      buffer.writeBytes(response.body)
+      context.write(self.wrapOutboundOut(.body(.byteBuffer(buffer))), promise: nil)
+    }
     context.writeAndFlush(self.wrapOutboundOut(.end(nil)), promise: nil)
   }
 }

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectGroups || Interconnects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Diagnostics information about the Interconnect connection, which contains

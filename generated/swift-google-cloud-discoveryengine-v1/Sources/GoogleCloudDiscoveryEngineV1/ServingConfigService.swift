@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ServingConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleWKT
   @_spi(GoogleCloudInternal) public import GoogleGax

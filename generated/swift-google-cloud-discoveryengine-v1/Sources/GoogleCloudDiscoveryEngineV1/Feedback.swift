@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RecommendationService || UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Information about the user feedback. This information will be used for

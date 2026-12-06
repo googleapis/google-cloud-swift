@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectAttachmentGroups
-  import Foundation
   import GoogleGax
 
   extension Clients {

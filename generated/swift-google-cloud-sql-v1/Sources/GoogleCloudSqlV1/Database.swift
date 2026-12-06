@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlDatabasesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a SQL database on the Cloud SQL instance.

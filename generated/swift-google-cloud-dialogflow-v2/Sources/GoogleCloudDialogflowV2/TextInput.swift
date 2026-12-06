@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Conversations || Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Auxiliary proto messages.

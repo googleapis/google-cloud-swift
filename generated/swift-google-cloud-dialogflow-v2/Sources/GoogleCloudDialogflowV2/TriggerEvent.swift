@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations || GeneratorEvaluations || Generators
-  import Foundation
-
   /// The event that triggers the generator and LLM execution.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

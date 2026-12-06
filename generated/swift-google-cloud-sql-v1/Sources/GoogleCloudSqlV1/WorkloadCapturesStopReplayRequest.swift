@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlWorkloadCapturesService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request to stop an active workload replay on a target Cloud SQL replay

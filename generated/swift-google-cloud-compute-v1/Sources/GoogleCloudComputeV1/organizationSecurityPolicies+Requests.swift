@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if OrganizationSecurityPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension OrganizationSecurityPoliciesClient {

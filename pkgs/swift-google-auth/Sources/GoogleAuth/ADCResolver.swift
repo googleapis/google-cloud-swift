@@ -26,9 +26,10 @@ package enum ADCContents: Equatable, Sendable {
 /// Loads the Application Default Credentials file content if available, or signals fallback to the Metadata Server.
 ///
 /// Follows the error semantics defined for [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials):
-/// - If `GOOGLE_APPLICATION_CREDENTIALS` is set but points to a non-existent or unreadable file,
+/// - If `GOOGLE_APPLICATION_CREDENTIALS` is set to a non-empty value that points to a non-existent or unreadable file,
 ///   throws `CredentialsError.cannotLoadFile(message:underlyingError:)` immediately rather than falling back.
-/// - If the well-known file location does not exist, returns `.fallbackToMds`.
+/// - If `GOOGLE_APPLICATION_CREDENTIALS` is unset or empty and the well-known file location cannot be resolved or does not exist,
+///   returns `.fallbackToMds`.
 ///
 /// - Parameter environment: The environment dictionary to inspect.
 /// - Returns: An `ADCContents` value containing either raw file data or a fallback signal.

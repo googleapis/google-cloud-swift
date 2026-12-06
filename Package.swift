@@ -311,6 +311,18 @@ let package = Package(
       swiftSettings: swiftSettings
     ),
     .testTarget(
+      name: "HTTPRedirects",
+      dependencies: [
+        .product(name: "GoogleAuth", package: "swift-google-auth"),
+        .product(name: "GoogleCloudStorage", package: "swift-google-cloud-storage"),
+        .product(name: "GoogleGax", package: "swift-google-gax"),
+        .product(name: "NIOHTTP1", package: "swift-nio"),
+        "GoogleCloudTestHelpers",
+      ],
+      exclude: ["README.md"],
+      swiftSettings: swiftSettings
+    ),
+    .testTarget(
       name: "Showcase",
       dependencies: [
         .product(name: "AsyncHTTPClient", package: "async-http-client"),

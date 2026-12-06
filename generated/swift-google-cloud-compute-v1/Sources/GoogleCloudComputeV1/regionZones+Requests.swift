@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionZones
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension RegionZonesClient {

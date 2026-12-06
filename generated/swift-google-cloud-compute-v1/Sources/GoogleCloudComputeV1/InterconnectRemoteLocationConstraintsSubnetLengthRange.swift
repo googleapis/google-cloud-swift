@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectRemoteLocations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct InterconnectRemoteLocationConstraintsSubnetLengthRange: Codable, Equatable,

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Operators available for comparing the value of fields.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

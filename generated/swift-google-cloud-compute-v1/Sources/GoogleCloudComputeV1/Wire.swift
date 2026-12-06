@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if WireGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A pseudowire that connects two Interconnect connections.

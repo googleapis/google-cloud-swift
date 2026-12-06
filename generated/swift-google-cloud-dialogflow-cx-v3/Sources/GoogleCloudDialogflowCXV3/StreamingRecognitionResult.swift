@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains a speech recognition result corresponding to a portion of the audio

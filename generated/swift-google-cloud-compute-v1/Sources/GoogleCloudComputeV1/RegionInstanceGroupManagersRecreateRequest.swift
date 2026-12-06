@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionInstanceGroupManagers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct RegionInstanceGroupManagersRecreateRequest: Codable, Equatable, GoogleWKT

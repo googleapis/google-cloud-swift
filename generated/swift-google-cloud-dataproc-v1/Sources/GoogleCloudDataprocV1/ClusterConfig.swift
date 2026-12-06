@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// The cluster config.
@@ -176,6 +175,9 @@ public struct ClusterConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   /// [google.cloud.dataproc.v1.ClusterConfig.secondary_worker_config]: <doc:ClusterConfig/secondaryWorkerConfig>
   public var secondaryWorkerFlexibleConfig: FlexibleInstanceGroupConfig? = nil
 
+  /// Config for provisioning the Compute Engine resources.
+  public var provisioningConfig: ProvisioningConfigOneOf? = nil
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `ClusterConfig`.
@@ -220,6 +222,7 @@ public struct ClusterConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     static let metastoreConfig = CodingKeys(stringValue: "metastoreConfig")
     static let dataprocMetricConfig = CodingKeys(stringValue: "dataprocMetricConfig")
     static let auxiliaryNodeGroups = CodingKeys(stringValue: "auxiliaryNodeGroups")
+    static let schedulingConfig = CodingKeys(stringValue: "schedulingConfig")
     static let masterFlexibleConfig = CodingKeys(stringValue: "masterFlexibleConfig")
     static let workerFlexibleConfig = CodingKeys(stringValue: "workerFlexibleConfig")
     static let secondaryWorkerFlexibleConfig = CodingKeys(
@@ -245,6 +248,7 @@ public struct ClusterConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       "metastoreConfig",
       "dataprocMetricConfig",
       "auxiliaryNodeGroups",
+      "schedulingConfig",
       "masterFlexibleConfig",
       "workerFlexibleConfig",
       "secondaryWorkerFlexibleConfig",
@@ -312,6 +316,23 @@ public struct ClusterConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       FlexibleInstanceGroupConfig.self, forKey: .workerFlexibleConfig)
     self.secondaryWorkerFlexibleConfig = try container.decodeIfPresent(
       FlexibleInstanceGroupConfig.self, forKey: .secondaryWorkerFlexibleConfig)
+
+    var provisioningConfig: ProvisioningConfigOneOf? = nil
+    let provisioningConfigCheckAndSet = {
+      if provisioningConfig != nil {
+        throw DecodingError.dataCorrupted(
+          DecodingError.Context(
+            codingPath: decoder.codingPath,
+            debugDescription: "Multiple values set for oneof 'provisioningConfig'"))
+      }
+      provisioningConfig = $0
+    }
+    if let schedulingConfig = try container.decodeIfPresent(
+      SchedulingConfig.self, forKey: .schedulingConfig)
+    {
+      try provisioningConfigCheckAndSet(.schedulingConfig(schedulingConfig))
+    }
+    self.provisioningConfig = provisioningConfig
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -349,6 +370,13 @@ public struct ClusterConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.workerFlexibleConfig, forKey: .workerFlexibleConfig)
     try container.encodeIfPresent(
       self.secondaryWorkerFlexibleConfig, forKey: .secondaryWorkerFlexibleConfig)
+
+    if let choice = self.provisioningConfig {
+      switch choice {
+      case .schedulingConfig(let value):
+        try container.encodeIfPresent(value, forKey: .schedulingConfig)
+      }
+    }
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }
@@ -711,6 +739,13 @@ public struct ClusterConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       case .unknownStringValue(let v): return try container.encode(v)
       }
     }
+  }
+
+  /// Config for provisioning the Compute Engine resources.
+  public enum ProvisioningConfigOneOf: Equatable, Sendable {
+    /// Optional. Config for scheduling the resources to be allocated when
+    /// available.
+    indirect case schedulingConfig(SchedulingConfig)
   }
 
   /// The type URL for `ClusterConfig`: `"type.googleapis.com/google.cloud.dataproc.v1.ClusterConfig"`.

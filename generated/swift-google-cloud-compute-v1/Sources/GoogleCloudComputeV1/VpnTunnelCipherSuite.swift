@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VpnTunnels
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct VpnTunnelCipherSuite: Codable, Equatable, GoogleWKT._AnyPackable,

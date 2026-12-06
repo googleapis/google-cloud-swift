@@ -14,12 +14,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import GoogleCloudLocation
 import GoogleIAMV1
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 @_spi(GoogleCloudInternal) import GoogleGax
 
 extension Clients {
@@ -391,6 +388,81 @@ extension Clients {
             -> GoogleLongRunning.Operation
           in
           return try await self.inner.updateGroup(request: r, options: o)
+        })
+    }
+
+    public func createGatewayAdvertisedRoute(
+      request: CreateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: false,
+        action: {
+          (r: CreateGatewayAdvertisedRouteRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.createGatewayAdvertisedRoute(request: r, options: o)
+        })
+    }
+
+    public func getGatewayAdvertisedRoute(
+      request: GetGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: true,
+        action: {
+          (r: GetGatewayAdvertisedRouteRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudNetworkConnectivityV1.GatewayAdvertisedRoute
+          in
+          return try await self.inner.getGatewayAdvertisedRoute(request: r, options: o)
+        })
+    }
+
+    public func listGatewayAdvertisedRoutes(
+      request: ListGatewayAdvertisedRoutesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: true,
+        action: {
+          (r: ListGatewayAdvertisedRoutesRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudNetworkConnectivityV1.ListGatewayAdvertisedRoutesResponse
+          in
+          return try await self.inner.listGatewayAdvertisedRoutes(request: r, options: o)
+        })
+    }
+
+    public func updateGatewayAdvertisedRoute(
+      request: UpdateGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: false,
+        action: {
+          (r: UpdateGatewayAdvertisedRouteRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.updateGatewayAdvertisedRoute(request: r, options: o)
+        })
+    }
+
+    public func deleteGatewayAdvertisedRoute(
+      request: DeleteGatewayAdvertisedRouteRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      return try await self._intercept(
+        request: request,
+        options: options,
+        idempotent: false,
+        action: {
+          (r: DeleteGatewayAdvertisedRouteRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.deleteGatewayAdvertisedRoute(request: r, options: o)
         })
     }
 

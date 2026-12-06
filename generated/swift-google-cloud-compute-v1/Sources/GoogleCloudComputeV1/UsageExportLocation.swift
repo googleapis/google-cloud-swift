@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ProjectViews || Projects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The location in Cloud Storage and naming method of the daily usage

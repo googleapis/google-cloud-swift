@@ -15,10 +15,7 @@
 // limitations under the License.
 
 #if DocumentService
-  import Foundation
   import GoogleLongRunning
-  import GoogleRpc
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

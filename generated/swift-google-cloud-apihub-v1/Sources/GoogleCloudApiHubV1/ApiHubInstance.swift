@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// An ApiHubInstance represents the instance resources of the API Hub.
@@ -167,6 +166,10 @@ public struct ApiHubInstance: Codable, Equatable, GoogleWKT._AnyPackable,
     public var encryptionType: ApiHubInstance.Config.EncryptionType = ApiHubInstance.Config
       .EncryptionType()
 
+    /// Optional. The configuration for syncing MCP data in the API Hub instance
+    /// to the Agent Registry.
+    public var agentRegistrySyncConfig: ApiHubInstance.Config.AgentRegistrySyncConfig? = nil
+
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
     /// Initialize a new instance of `Config`.
@@ -196,12 +199,14 @@ public struct ApiHubInstance: Codable, Equatable, GoogleWKT._AnyPackable,
       static let disableSearch = CodingKeys(stringValue: "disableSearch")
       static let vertexLocation = CodingKeys(stringValue: "vertexLocation")
       static let encryptionType = CodingKeys(stringValue: "encryptionType")
+      static let agentRegistrySyncConfig = CodingKeys(stringValue: "agentRegistrySyncConfig")
 
       static let _knownKeys: Set<Swift.String> = [
         "cmekKeyName",
         "disableSearch",
         "vertexLocation",
         "encryptionType",
+        "agentRegistrySyncConfig",
       ]
     }
 
@@ -221,6 +226,8 @@ public struct ApiHubInstance: Codable, Equatable, GoogleWKT._AnyPackable,
       {
         self.encryptionType = value
       }
+      self.agentRegistrySyncConfig = try container.decodeIfPresent(
+        ApiHubInstance.Config.AgentRegistrySyncConfig.self, forKey: .agentRegistrySyncConfig)
       for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
         self._unknownFields.json[key.stringValue] = try container.decode(
           GoogleWKT.WKTValue.self, forKey: key)
@@ -235,8 +242,91 @@ public struct ApiHubInstance: Codable, Equatable, GoogleWKT._AnyPackable,
       if self.encryptionType != ApiHubInstance.Config.EncryptionType() {
         try container.encode(self.encryptionType, forKey: .encryptionType)
       }
+      try container.encodeIfPresent(self.agentRegistrySyncConfig, forKey: .agentRegistrySyncConfig)
       for (key, value) in self._unknownFields.json {
         try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// The configuration for Agent Registry sync.
+    public struct AgentRegistrySyncConfig: Codable, Equatable, GoogleWKT._AnyPackable,
+      Sendable
+    {
+      /// Optional. If true, the MCP data sync to the Agent Registry will be
+      /// disabled. The default value is false.
+      public var disabled: Swift.Bool = Swift.Bool()
+
+      @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+      /// Initialize a new instance of `AgentRegistrySyncConfig`.
+      public init() {}
+
+      /// Use `config` to return a new instance of this object, with some fields updated.
+      ///
+      /// Commonly used to initialize the value, for example:
+      ///
+      /// ```
+      /// let value = AgentRegistrySyncConfig().with { $0.disabled = ... }
+      /// ```
+      @inlinable
+      public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+        var copy = self
+        try config(&copy)
+        return copy
+      }
+
+      private struct CodingKeys: CodingKey {
+        var stringValue: Swift.String
+        var intValue: Swift.Int? { nil }
+        init(stringValue: Swift.String) { self.stringValue = stringValue }
+        init?(intValue: Swift.Int) { nil }
+
+        static let disabled = CodingKeys(stringValue: "disabled")
+
+        static let _knownKeys: Set<Swift.String> = [
+          "disabled"
+        ]
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .disabled) {
+          self.disabled = value
+        }
+        for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+          self._unknownFields.json[key.stringValue] = try container.decode(
+            GoogleWKT.WKTValue.self, forKey: key)
+        }
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.disabled, forKey: .disabled)
+        for (key, value) in self._unknownFields.json {
+          try container.encode(value, forKey: CodingKeys(stringValue: key))
+        }
+      }
+
+      /// The type URL for `AgentRegistrySyncConfig`: `"type.googleapis.com/google.cloud.apihub.v1.ApiHubInstance.Config.AgentRegistrySyncConfig"`.
+      public static var _anyTypeUrl: Swift.String {
+        return
+          "type.googleapis.com/google.cloud.apihub.v1.ApiHubInstance.Config.AgentRegistrySyncConfig"
+      }
+
+      /// Initialize an instance of `AgentRegistrySyncConfig` by unpacking from a `GoogleWKT.WKTAny`.
+      ///
+      /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+      /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.apihub.v1.ApiHubInstance.Config.AgentRegistrySyncConfig"`,
+      ///   or if deserialization fails.
+      public init(fromAny any: GoogleWKT.WKTAny) throws {
+        self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+      }
+
+      /// Packs this `AgentRegistrySyncConfig` into a `GoogleWKT.WKTStruct` representation.
+      ///
+      /// - Throws: An error if serialization fails.
+      public func _pack() throws -> GoogleWKT.WKTStruct {
+        return try GoogleWKT._anySerialize(message: self)
       }
     }
 

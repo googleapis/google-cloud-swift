@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Rollouts
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Details of the wave for products using the Orchestrated integration

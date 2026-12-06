@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ImageFamilyViews
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct ImageFamilyView: Codable, Equatable, GoogleWKT._AnyPackable,

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService || EndpointService || IndexEndpointService || ModelGardenService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A description of resources that are dedicated to a DeployedModel or

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReservationBlocks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The PhysicalHostTopology of the instance within a Block resource.

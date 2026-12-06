@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReliabilityRisks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Detailed insights for a global DNS reliability risk.

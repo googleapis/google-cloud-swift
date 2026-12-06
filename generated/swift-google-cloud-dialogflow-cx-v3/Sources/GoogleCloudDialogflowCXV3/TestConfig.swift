@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TestCases
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents configurations for a test case.

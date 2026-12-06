@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Instances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A guest attributes namespace/key/value entry.

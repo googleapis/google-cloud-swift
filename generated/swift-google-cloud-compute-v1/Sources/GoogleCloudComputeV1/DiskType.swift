@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DiskTypes || RegionDiskTypes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a Disk Type resource.

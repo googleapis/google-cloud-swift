@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The part of the request or response for which the extension is called.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

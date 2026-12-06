@@ -14,12 +14,55 @@
 
 import Foundation
 import Testing
-@testable import GoogleAuth
+@_spi(GoogleCloudInternal) @testable import GoogleAuth
 
 @Suite struct ADCTest {
   @Test func resolvesToMDSCredentials() async throws {
     let provider = try ADC.resolve(environment: [:])
     #expect(provider is MDSCredentials)
+  }
+
+  @Test func emptyGoogleApplicationCredentialsFallsBackToMDS() throws {
+    #expect(try ADC.resolve(environment: ["GOOGLE_APPLICATION_CREDENTIALS": ""]) is MDSCredentials)
+    #expect(
+      try ADC.resolve(environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": "",
+        "HOME": "",
+        "APPDATA": "",
+      ]) is MDSCredentials
+    )
+  }
+
+  @Test func emptyGoogleApplicationCredentialsFallsBackToWellKnown() throws {
+    let json = """
+      {
+        "type": "authorized_user",
+        "client_id": "test-client-id",
+        "client_secret": "test-client-secret",
+        "refresh_token": "test-refresh-token"
+      }
+      """
+    let tempHome = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tempHome) }
+
+    let posixDir = tempHome.appendingPathComponent(".config/gcloud", isDirectory: true)
+    let windowsDir = tempHome.appendingPathComponent("gcloud", isDirectory: true)
+    try FileManager.default.createDirectory(at: posixDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: windowsDir, withIntermediateDirectories: true)
+    try Data(json.utf8).write(
+      to: posixDir.appendingPathComponent("application_default_credentials.json"))
+    try Data(json.utf8).write(
+      to: windowsDir.appendingPathComponent("application_default_credentials.json"))
+
+    let provider = try ADC.resolve(
+      environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": "",
+        "HOME": tempHome.path,
+        "APPDATA": tempHome.path,
+      ]
+    )
+    #expect(provider is UserCredentials)
   }
 
   @Test(arguments: ["true", "TRUE", "True", "1", " true ", "\tTRUE\n"])
@@ -414,7 +457,7 @@ import Testing
       return
     }
     #expect(impersonated.quotaProjectID == "json-quota-project")
-    #expect(try await impersonated.universeDomain() == "googleapis.com")
+    #expect(try await impersonated.universeDomain() == .default)
     #expect(
       impersonated.provider.iamEndpointURL.absoluteString
         == "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
@@ -464,7 +507,7 @@ import Testing
       return
     }
     #expect(impersonated.quotaProjectID == "env-quota-proj")
-    #expect(try await impersonated.universeDomain() == "my-universe.com")
+    #expect(try await impersonated.universeDomain().rawValue == "my-universe.com")
     #expect(impersonated.provider.sourceCredentials is ServiceAccountCredentials)
     let sourceHeaders = try await impersonated.provider.sourceCredentials.headers()
     #expect(sourceHeaders["Authorization"]?.hasPrefix("Bearer ") == true)
@@ -513,7 +556,7 @@ import Testing
     #expect(impersonated.quotaProjectID == nil)
     let sourceUser = try #require(impersonated.provider.sourceCredentials as? UserCredentials)
     #expect(sourceUser.quotaProjectID == nil)
-    #expect(try await impersonated.universeDomain() == "googleapis.com")
+    #expect(try await impersonated.universeDomain() == .default)
   }
 
   @Test func resolvesNestedImpersonatedServiceAccountInSourceCredentials() throws {
@@ -660,7 +703,7 @@ import Testing
       Issue.record("Expected MDSCredentials")
       return
     }
-    #expect(try await mdsCreds.universeDomain() == "custom.universe.com")
+    #expect(try await mdsCreds.universeDomain().rawValue == "custom.universe.com")
   }
 
   @Test func rejectsConflictingSourceUniverseDomainInImpersonatedADC() throws {

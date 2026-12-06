@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionCommitments || Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Advance control for cluster management, applicable only to DENSE deployment

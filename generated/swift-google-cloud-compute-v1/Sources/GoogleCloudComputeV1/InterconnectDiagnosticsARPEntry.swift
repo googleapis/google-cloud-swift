@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectGroups || Interconnects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Describing the ARP neighbor entries seen on this link

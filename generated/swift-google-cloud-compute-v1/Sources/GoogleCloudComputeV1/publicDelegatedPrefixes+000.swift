@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PublicDelegatedPrefixes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service for the `publicDelegatedPrefixes` resource.

@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// The metadata associated with a spec of the API version.
@@ -35,6 +34,14 @@ public struct SpecMetadata: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Required. Timestamp indicating when the spec was last updated at the
   /// source.
   public var originalUpdateTime: GoogleWKT.WKTTimestamp? = nil
+
+  /// Optional. The gateway-side URIs of deployments that serve this spec. If
+  /// provided, the API Hub service creates links between this spec and the
+  /// deployments identified by these URIs. URIs that don't match any known
+  /// deployment are ignored; a subsequent ingestion cycle that includes the
+  /// missing deployment will re-establish the link. The maximum number of URIs
+  /// allowed is 100.
+  public var deploymentResourceUris: [Swift.String] = []
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -65,12 +72,14 @@ public struct SpecMetadata: Codable, Equatable, GoogleWKT._AnyPackable,
     static let originalId = CodingKeys(stringValue: "originalId")
     static let originalCreateTime = CodingKeys(stringValue: "originalCreateTime")
     static let originalUpdateTime = CodingKeys(stringValue: "originalUpdateTime")
+    static let deploymentResourceUris = CodingKeys(stringValue: "deploymentResourceUris")
 
     static let _knownKeys: Set<Swift.String> = [
       "spec",
       "originalId",
       "originalCreateTime",
       "originalUpdateTime",
+      "deploymentResourceUris",
     ]
   }
 
@@ -84,6 +93,11 @@ public struct SpecMetadata: Codable, Equatable, GoogleWKT._AnyPackable,
       GoogleWKT.WKTTimestamp.self, forKey: .originalCreateTime)
     self.originalUpdateTime = try container.decodeIfPresent(
       GoogleWKT.WKTTimestamp.self, forKey: .originalUpdateTime)
+    if let value = try container.decodeIfPresent(
+      [Swift.String].self, forKey: .deploymentResourceUris)
+    {
+      self.deploymentResourceUris = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -96,6 +110,7 @@ public struct SpecMetadata: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.originalId, forKey: .originalId)
     try container.encodeIfPresent(self.originalCreateTime, forKey: .originalCreateTime)
     try container.encodeIfPresent(self.originalUpdateTime, forKey: .originalUpdateTime)
+    try container.encode(self.deploymentResourceUris, forKey: .deploymentResourceUris)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

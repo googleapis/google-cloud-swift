@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Metadata of a Secure Source Manager repository.
@@ -505,6 +504,9 @@ public struct Repository: Codable, Equatable, GoogleWKT._AnyPackable,
     /// Optional. Configuration for secret scanning.
     public var secretScanConfig: Repository.ScanConfig.SecretScanConfig? = nil
 
+    /// Optional. Configuration for vulnerability scanning.
+    public var vulnerabilityScanConfig: Repository.ScanConfig.VulnerabilityScanConfig? = nil
+
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
     /// Initialize a new instance of `ScanConfig`.
@@ -531,9 +533,11 @@ public struct Repository: Codable, Equatable, GoogleWKT._AnyPackable,
       init?(intValue: Swift.Int) { nil }
 
       static let secretScanConfig = CodingKeys(stringValue: "secretScanConfig")
+      static let vulnerabilityScanConfig = CodingKeys(stringValue: "vulnerabilityScanConfig")
 
       static let _knownKeys: Set<Swift.String> = [
-        "secretScanConfig"
+        "secretScanConfig",
+        "vulnerabilityScanConfig",
       ]
     }
 
@@ -541,6 +545,8 @@ public struct Repository: Codable, Equatable, GoogleWKT._AnyPackable,
       let container = try decoder.container(keyedBy: CodingKeys.self)
       self.secretScanConfig = try container.decodeIfPresent(
         Repository.ScanConfig.SecretScanConfig.self, forKey: .secretScanConfig)
+      self.vulnerabilityScanConfig = try container.decodeIfPresent(
+        Repository.ScanConfig.VulnerabilityScanConfig.self, forKey: .vulnerabilityScanConfig)
       for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
         self._unknownFields.json[key.stringValue] = try container.decode(
           GoogleWKT.WKTValue.self, forKey: key)
@@ -550,6 +556,7 @@ public struct Repository: Codable, Equatable, GoogleWKT._AnyPackable,
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encodeIfPresent(self.secretScanConfig, forKey: .secretScanConfig)
+      try container.encodeIfPresent(self.vulnerabilityScanConfig, forKey: .vulnerabilityScanConfig)
       for (key, value) in self._unknownFields.json {
         try container.encode(value, forKey: CodingKeys(stringValue: key))
       }
@@ -638,6 +645,87 @@ public struct Repository: Codable, Equatable, GoogleWKT._AnyPackable,
       }
 
       /// Packs this `SecretScanConfig` into a `GoogleWKT.WKTStruct` representation.
+      ///
+      /// - Throws: An error if serialization fails.
+      public func _pack() throws -> GoogleWKT.WKTStruct {
+        return try GoogleWKT._anySerialize(message: self)
+      }
+    }
+
+    /// Configuration for vulnerability scanning.
+    public struct VulnerabilityScanConfig: Codable, Equatable, GoogleWKT._AnyPackable,
+      Sendable
+    {
+      /// Optional. Enables vulnerability scanning for the repository.
+      public var enabled: Swift.Bool = Swift.Bool()
+
+      @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+      /// Initialize a new instance of `VulnerabilityScanConfig`.
+      public init() {}
+
+      /// Use `config` to return a new instance of this object, with some fields updated.
+      ///
+      /// Commonly used to initialize the value, for example:
+      ///
+      /// ```
+      /// let value = VulnerabilityScanConfig().with { $0.enabled = ... }
+      /// ```
+      @inlinable
+      public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+        var copy = self
+        try config(&copy)
+        return copy
+      }
+
+      private struct CodingKeys: CodingKey {
+        var stringValue: Swift.String
+        var intValue: Swift.Int? { nil }
+        init(stringValue: Swift.String) { self.stringValue = stringValue }
+        init?(intValue: Swift.Int) { nil }
+
+        static let enabled = CodingKeys(stringValue: "enabled")
+
+        static let _knownKeys: Set<Swift.String> = [
+          "enabled"
+        ]
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .enabled) {
+          self.enabled = value
+        }
+        for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+          self._unknownFields.json[key.stringValue] = try container.decode(
+            GoogleWKT.WKTValue.self, forKey: key)
+        }
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.enabled, forKey: .enabled)
+        for (key, value) in self._unknownFields.json {
+          try container.encode(value, forKey: CodingKeys(stringValue: key))
+        }
+      }
+
+      /// The type URL for `VulnerabilityScanConfig`: `"type.googleapis.com/google.cloud.securesourcemanager.v1.Repository.ScanConfig.VulnerabilityScanConfig"`.
+      public static var _anyTypeUrl: Swift.String {
+        return
+          "type.googleapis.com/google.cloud.securesourcemanager.v1.Repository.ScanConfig.VulnerabilityScanConfig"
+      }
+
+      /// Initialize an instance of `VulnerabilityScanConfig` by unpacking from a `GoogleWKT.WKTAny`.
+      ///
+      /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+      /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.securesourcemanager.v1.Repository.ScanConfig.VulnerabilityScanConfig"`,
+      ///   or if deserialization fails.
+      public init(fromAny any: GoogleWKT.WKTAny) throws {
+        self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+      }
+
+      /// Packs this `VulnerabilityScanConfig` into a `GoogleWKT.WKTStruct` representation.
       ///
       /// - Throws: An error if serialization fails.
       public func _pack() throws -> GoogleWKT.WKTStruct {

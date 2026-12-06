@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionTargetTcpProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension RegionTargetTcpProxiesClient {

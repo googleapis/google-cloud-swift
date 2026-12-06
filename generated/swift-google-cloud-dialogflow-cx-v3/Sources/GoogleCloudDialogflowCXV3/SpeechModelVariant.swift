@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Sessions || TestCases
-  import Foundation
-
   /// Variant of the specified [Speech
   /// model][google.cloud.dialogflow.cx.v3.InputAudioConfig.model] to use.
   ///

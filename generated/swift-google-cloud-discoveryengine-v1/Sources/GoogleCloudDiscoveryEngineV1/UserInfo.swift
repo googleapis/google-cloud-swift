@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AssistantService || CompletionService || ConversationalSearchService || RecommendationService || SearchService || ServingConfigService || UserEventService
-  import Foundation
   public import GoogleType
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

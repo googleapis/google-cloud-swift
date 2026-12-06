@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] Reasons why configuration.topologyCapability.sla differs

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BackendServices || RegionBackendServices
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A Subject Alternative Name that the load balancer matches against the SAN

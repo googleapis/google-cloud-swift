@@ -15,11 +15,8 @@
 // limitations under the License.
 
 #if EngineService
-  import Foundation
   import GoogleIAMV1
   import GoogleLongRunning
-  import GoogleRpc
-  import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

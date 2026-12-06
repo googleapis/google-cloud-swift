@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct ReservationsResizeRequest: Codable, Equatable, GoogleWKT._AnyPackable,

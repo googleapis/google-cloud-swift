@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Flows || Pages || Sessions || TestCases || TransitionRouteGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A transition route specifies a [intent][google.cloud.dialogflow.cx.v3.Intent]

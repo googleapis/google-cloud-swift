@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Request message for
@@ -24,11 +23,12 @@ import Foundation
 public struct CreateAuditScheduleRequest: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Required. Project or folder that this audit schedule is for, in one of the
-  /// following formats:
+  /// Required. Project, folder, or organization that this audit schedule is for,
+  /// in one of the following formats:
   ///
   /// * `projects/{project}/locations/{location}`
   /// * `folders/{folder}/locations/{location}`
+  /// * `organizations/{organization}/locations/{location}`
   public var parent: Swift.String = Swift.String()
 
   /// Required. Audit schedule to create.

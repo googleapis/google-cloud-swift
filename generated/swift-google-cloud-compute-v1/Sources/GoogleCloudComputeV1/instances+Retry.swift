@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Instances
-  import Foundation
-  import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

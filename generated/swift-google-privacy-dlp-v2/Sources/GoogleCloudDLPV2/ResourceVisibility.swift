@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// How broadly the data in the resource has been shared. New items may be added
 /// over time. A higher number means more restricted.
 ///

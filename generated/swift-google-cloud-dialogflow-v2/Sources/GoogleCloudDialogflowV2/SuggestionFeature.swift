@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The type of Human Agent Assistant API suggestion to perform, and the maximum

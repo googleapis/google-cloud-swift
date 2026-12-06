@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalPublicDelegatedPrefixes || PublicDelegatedPrefixes
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a sub PublicDelegatedPrefix.

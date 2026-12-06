@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if WidgetConfigService
-  import Foundation
-
   /// Selects which "view" of the model selector configuration the backend
   /// computes for `WidgetConfig.UiSettings.ModelConfigInfo`.
   ///

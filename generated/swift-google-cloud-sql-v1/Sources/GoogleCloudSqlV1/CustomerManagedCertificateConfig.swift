@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlSslCertsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Customer managed certificate SSL configuration.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A container for a single DataItem and Annotations on it.

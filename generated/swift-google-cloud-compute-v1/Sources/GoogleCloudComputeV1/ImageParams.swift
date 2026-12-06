@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ImageFamilyViews || ImageViews || Images
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Additional image params.

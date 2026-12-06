@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// An audit report.
@@ -74,6 +73,10 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
   /// tunable parameters, stored in the DB, keyed by control name.
   public var cloudControlParameterStates: [Swift.String: CloudControlParameterStates] = [:]
 
+  /// Output only. Additional formats in which the audit report was requested to
+  /// be exported.
+  public var reportExportFormats: [ReportExportFormat] = []
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `AuditReport`.
@@ -111,6 +114,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
     static let complianceFramework = CodingKeys(stringValue: "complianceFramework")
     static let scopeId = CodingKeys(stringValue: "scopeId")
     static let cloudControlParameterStates = CodingKeys(stringValue: "cloudControlParameterStates")
+    static let reportExportFormats = CodingKeys(stringValue: "reportExportFormats")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -125,6 +129,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
       "complianceFramework",
       "scopeId",
       "cloudControlParameterStates",
+      "reportExportFormats",
     ]
   }
 
@@ -169,6 +174,11 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       self.cloudControlParameterStates = value
     }
+    if let value = try container.decodeIfPresent(
+      [ReportExportFormat].self, forKey: .reportExportFormats)
+    {
+      self.reportExportFormats = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -194,6 +204,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.complianceFramework, forKey: .complianceFramework)
     try container.encode(self.scopeId, forKey: .scopeId)
     try container.encode(self.cloudControlParameterStates, forKey: .cloudControlParameterStates)
+    try container.encode(self.reportExportFormats, forKey: .reportExportFormats)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }
@@ -221,6 +232,10 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
     /// The process completed, but the report summary's status is unknown. This
     /// state isn't used for new reports.
     case summaryUnknown
+    /// The process completed and the mandatory report was generated, but an
+    /// optional additional report export (for example, PDF) failed. The
+    /// operation state is `OPERATION_STATE_DONE`.
+    case doneWithErrors
     /// Encodes an unknown integer value.
     ///
     /// The most common cause for an unknown value is for the service to send
@@ -254,6 +269,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
       case .completed: return 2
       case .failed: return 3
       case .summaryUnknown: return 4
+      case .doneWithErrors: return 5
       case .unknownIntValue(let v): return v
       case .unknownStringValue: return nil
       }
@@ -269,6 +285,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
       case .completed: return "COMPLETED"
       case .failed: return "FAILED"
       case .summaryUnknown: return "SUMMARY_UNKNOWN"
+      case .doneWithErrors: return "DONE_WITH_ERRORS"
       case .unknownIntValue: return nil
       case .unknownStringValue(let v): return v
       }
@@ -284,6 +301,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
       case "COMPLETED": self = .completed
       case "FAILED": self = .failed
       case "SUMMARY_UNKNOWN": self = .summaryUnknown
+      case "DONE_WITH_ERRORS": self = .doneWithErrors
       default: self = .unknownStringValue(stringValue)
       }
     }
@@ -298,6 +316,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
       case 2: self = .completed
       case 3: self = .failed
       case 4: self = .summaryUnknown
+      case 5: self = .doneWithErrors
       default: self = .unknownIntValue(intValue)
       }
     }
@@ -328,6 +347,7 @@ public struct AuditReport: Codable, Equatable, GoogleWKT._AnyPackable,
       case .completed: return try container.encode("COMPLETED")
       case .failed: return try container.encode("FAILED")
       case .summaryUnknown: return try container.encode("SUMMARY_UNKNOWN")
+      case .doneWithErrors: return try container.encode("DONE_WITH_ERRORS")
       case .unknownIntValue(let v): return try container.encode(v)
       case .unknownStringValue(let v): return try container.encode(v)
       }

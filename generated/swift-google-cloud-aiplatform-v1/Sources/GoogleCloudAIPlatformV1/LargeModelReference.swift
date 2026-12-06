@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ModelGardenService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Contains information about the Large Model.

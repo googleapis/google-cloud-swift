@@ -9,6 +9,7 @@ Provides convenience while improving security.
 The following types provide methods to make RPCs. They are a good starting point
 to learn about this library.
 
+- ``SecretOperationsServiceClient``: Manages backups of secrets.
 - ``SecretManagerServiceClient``: Manages secrets and operations using those secrets.
 
 ## Quickstart

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if OrganizationSecurityPolicies || RegionSecurityPolicies || SecurityPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration options for L7 DDoS detection.

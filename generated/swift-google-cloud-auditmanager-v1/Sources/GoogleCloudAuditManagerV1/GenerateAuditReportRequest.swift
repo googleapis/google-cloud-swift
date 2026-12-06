@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Request message for
@@ -67,6 +66,10 @@ public struct GenerateAuditReportRequest: Codable, Equatable, GoogleWKT._AnyPack
   ///   consuming resource quotas.
   public var validateOnly: Swift.Bool = Swift.Bool()
 
+  /// Optional. Formats in which to export the audit report, in addition to the
+  /// ODF report. Each format can be listed only once.
+  public var reportExportFormats: [ReportExportFormat] = []
+
   /// Options for the report destination location.
   public var destination: DestinationOneOf? = nil
 
@@ -102,6 +105,7 @@ public struct GenerateAuditReportRequest: Codable, Equatable, GoogleWKT._AnyPack
     static let complianceFramework = CodingKeys(stringValue: "complianceFramework")
     static let parameterOverrides = CodingKeys(stringValue: "parameterOverrides")
     static let validateOnly = CodingKeys(stringValue: "validateOnly")
+    static let reportExportFormats = CodingKeys(stringValue: "reportExportFormats")
 
     static let _knownKeys: Set<Swift.String> = [
       "gcsUri",
@@ -111,6 +115,7 @@ public struct GenerateAuditReportRequest: Codable, Equatable, GoogleWKT._AnyPack
       "complianceFramework",
       "parameterOverrides",
       "validateOnly",
+      "reportExportFormats",
     ]
   }
 
@@ -140,6 +145,11 @@ public struct GenerateAuditReportRequest: Codable, Equatable, GoogleWKT._AnyPack
     }
     if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .validateOnly) {
       self.validateOnly = value
+    }
+    if let value = try container.decodeIfPresent(
+      [ReportExportFormat].self, forKey: .reportExportFormats)
+    {
+      self.reportExportFormats = value
     }
 
     var destination: DestinationOneOf? = nil
@@ -175,6 +185,7 @@ public struct GenerateAuditReportRequest: Codable, Equatable, GoogleWKT._AnyPack
     try container.encode(self.complianceFramework, forKey: .complianceFramework)
     try container.encode(self.parameterOverrides, forKey: .parameterOverrides)
     try container.encode(self.validateOnly, forKey: .validateOnly)
+    try container.encode(self.reportExportFormats, forKey: .reportExportFormats)
 
     if let choice = self.destination {
       switch choice {

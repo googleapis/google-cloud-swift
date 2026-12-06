@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalNetworkEndpointGroups || NetworkEndpointGroups || RegionNetworkEndpointGroups || TargetPools
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A full or valid partial URL to a health check. For example, the following are

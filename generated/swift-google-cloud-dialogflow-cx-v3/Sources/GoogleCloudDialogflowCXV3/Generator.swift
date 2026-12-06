@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Generators
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Generators contain prompt to be sent to the LLM model to generate text. The

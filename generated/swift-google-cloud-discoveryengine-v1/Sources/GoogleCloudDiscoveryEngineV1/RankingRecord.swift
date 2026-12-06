@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RankService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Record message for

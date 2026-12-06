@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ForwardingRules || GlobalForwardingRules || RegionUrlMaps || UrlMaps
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Opaque filter criteria used by load balancers to restrict routing

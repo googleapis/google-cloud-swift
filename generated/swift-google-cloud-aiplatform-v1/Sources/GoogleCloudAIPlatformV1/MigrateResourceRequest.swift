@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if MigrationService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Config of migrating one resource from automl.googleapis.com,

@@ -14,10 +14,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import GoogleCloudLocation
 import GoogleIAMV1
-import GoogleWKT
+import GoogleLongRunning
 import GoogleGax
 
 extension Clients {
@@ -97,5 +96,17 @@ extension Clients {
     func getLocation(
       request: GoogleCloudLocation.GetLocationRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudLocation.Location
+
+    func listOperations(
+      request: GoogleLongRunning.ListOperationsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.ListOperationsResponse
+
+    func getOperation(
+      request: GoogleLongRunning.GetOperationRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func cancelOperation(
+      request: GoogleLongRunning.CancelOperationRequest, options: GoogleGax.RequestOptions
+    ) async throws
   }
 }

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IndexEndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// IndexPrivateEndpoints proto is used to provide paths for users to send

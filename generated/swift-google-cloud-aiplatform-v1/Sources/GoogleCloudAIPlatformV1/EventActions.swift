@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SessionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Actions are parts of events that are executed by the agent.

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Enum for the gateway type.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.
@@ -40,6 +38,10 @@ public enum GatewayType: Codable, Equatable, Hashable, Sendable {
   case apiDiscovery
   /// The gateway type for any other types of gateways.
   case others
+  /// The gateway type is AWS API Gateway.
+  case awsApiGateway
+  /// The gateway type is Azure API Management.
+  case azureApiManagement
   /// Encodes an unknown integer value.
   ///
   /// The most common cause for an unknown value is for the service to send
@@ -76,6 +78,8 @@ public enum GatewayType: Codable, Equatable, Hashable, Sendable {
     case .cloudEndpoints: return 5
     case .apiDiscovery: return 6
     case .others: return 7
+    case .awsApiGateway: return 8
+    case .azureApiManagement: return 9
     case .unknownIntValue(let v): return v
     case .unknownStringValue: return nil
     }
@@ -94,6 +98,8 @@ public enum GatewayType: Codable, Equatable, Hashable, Sendable {
     case .cloudEndpoints: return "CLOUD_ENDPOINTS"
     case .apiDiscovery: return "API_DISCOVERY"
     case .others: return "OTHERS"
+    case .awsApiGateway: return "AWS_API_GATEWAY"
+    case .azureApiManagement: return "AZURE_API_MANAGEMENT"
     case .unknownIntValue: return nil
     case .unknownStringValue(let v): return v
     }
@@ -112,6 +118,8 @@ public enum GatewayType: Codable, Equatable, Hashable, Sendable {
     case "CLOUD_ENDPOINTS": self = .cloudEndpoints
     case "API_DISCOVERY": self = .apiDiscovery
     case "OTHERS": self = .others
+    case "AWS_API_GATEWAY": self = .awsApiGateway
+    case "AZURE_API_MANAGEMENT": self = .azureApiManagement
     default: self = .unknownStringValue(stringValue)
     }
   }
@@ -129,6 +137,8 @@ public enum GatewayType: Codable, Equatable, Hashable, Sendable {
     case 5: self = .cloudEndpoints
     case 6: self = .apiDiscovery
     case 7: self = .others
+    case 8: self = .awsApiGateway
+    case 9: self = .azureApiManagement
     default: self = .unknownIntValue(intValue)
     }
   }
@@ -162,6 +172,8 @@ public enum GatewayType: Codable, Equatable, Hashable, Sendable {
     case .cloudEndpoints: return try container.encode("CLOUD_ENDPOINTS")
     case .apiDiscovery: return try container.encode("API_DISCOVERY")
     case .others: return try container.encode("OTHERS")
+    case .awsApiGateway: return try container.encode("AWS_API_GATEWAY")
+    case .azureApiManagement: return try container.encode("AZURE_API_MANAGEMENT")
     case .unknownIntValue(let v): return try container.encode(v)
     case .unknownStringValue(let v): return try container.encode(v)
     }

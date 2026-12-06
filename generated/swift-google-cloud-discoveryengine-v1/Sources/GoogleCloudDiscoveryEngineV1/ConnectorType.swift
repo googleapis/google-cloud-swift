@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if DataConnectorService || WidgetConfigService
-  import Foundation
-
   /// The type of connector.
   /// New values may be added to this enum in the future.
   ///

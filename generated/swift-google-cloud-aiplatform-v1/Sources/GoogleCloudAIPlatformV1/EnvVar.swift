@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DatasetService || JobService || ModelGardenService || ModelService || NotebookService || PipelineService || ReasoningEngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents an environment variable present in a Container or Python Module.

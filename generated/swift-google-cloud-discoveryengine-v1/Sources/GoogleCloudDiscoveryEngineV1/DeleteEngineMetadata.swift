@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Metadata related to the progress of the

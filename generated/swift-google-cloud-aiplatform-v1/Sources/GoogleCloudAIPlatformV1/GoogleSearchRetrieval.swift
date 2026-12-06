@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService || LlmUtilityService || PredictionService || VertexRagService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tool to retrieve public web data for grounding, powered by Google.

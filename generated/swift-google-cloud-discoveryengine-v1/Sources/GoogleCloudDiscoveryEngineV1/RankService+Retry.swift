@@ -15,9 +15,7 @@
 // limitations under the License.
 
 #if RankService
-  import Foundation
   import GoogleLongRunning
-  import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

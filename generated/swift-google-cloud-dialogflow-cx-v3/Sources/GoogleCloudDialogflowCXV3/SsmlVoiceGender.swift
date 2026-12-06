@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Agents || Sessions
-  import Foundation
-
   /// Gender of the voice as described in
   /// [SSML voice element](https://www.w3.org/TR/speech-synthesis11/#edef_voice).
   ///

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Models are deployed into it, and afterwards Endpoint is called to obtain

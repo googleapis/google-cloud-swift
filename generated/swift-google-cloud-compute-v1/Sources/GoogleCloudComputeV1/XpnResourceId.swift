@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Projects
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Service resource (a.k.a service project) ID.

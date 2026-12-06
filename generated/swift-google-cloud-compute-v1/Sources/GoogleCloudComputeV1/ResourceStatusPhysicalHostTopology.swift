@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Instances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the physical host topology of the host on which the VM is

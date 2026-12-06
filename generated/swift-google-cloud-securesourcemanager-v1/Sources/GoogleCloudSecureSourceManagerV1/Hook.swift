@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Metadata of a Secure Source Manager Hook.
@@ -51,6 +50,10 @@ public struct Hook: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Optional. The sensitive query string to be appended to the target URI.
   public var sensitiveQueryString: Swift.String = Swift.String()
 
+  /// Optional. Determines if the hook uses the Repository Service Account to
+  /// generate an OIDC ID Token for webhook authentication.
+  public var serviceAccountAuth: Swift.Bool = Swift.Bool()
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `Hook`.
@@ -85,6 +88,7 @@ public struct Hook: Codable, Equatable, GoogleWKT._AnyPackable,
     static let uid = CodingKeys(stringValue: "uid")
     static let pushOption = CodingKeys(stringValue: "pushOption")
     static let sensitiveQueryString = CodingKeys(stringValue: "sensitiveQueryString")
+    static let serviceAccountAuth = CodingKeys(stringValue: "serviceAccountAuth")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -96,6 +100,7 @@ public struct Hook: Codable, Equatable, GoogleWKT._AnyPackable,
       "uid",
       "pushOption",
       "sensitiveQueryString",
+      "serviceAccountAuth",
     ]
   }
 
@@ -124,6 +129,9 @@ public struct Hook: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .sensitiveQueryString) {
       self.sensitiveQueryString = value
     }
+    if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .serviceAccountAuth) {
+      self.serviceAccountAuth = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -141,6 +149,7 @@ public struct Hook: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.uid, forKey: .uid)
     try container.encodeIfPresent(self.pushOption, forKey: .pushOption)
     try container.encode(self.sensitiveQueryString, forKey: .sensitiveQueryString)
+    try container.encode(self.serviceAccountAuth, forKey: .serviceAccountAuth)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

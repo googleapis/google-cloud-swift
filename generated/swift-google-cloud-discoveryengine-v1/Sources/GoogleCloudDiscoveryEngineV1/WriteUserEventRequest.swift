@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request message for WriteUserEvent method.

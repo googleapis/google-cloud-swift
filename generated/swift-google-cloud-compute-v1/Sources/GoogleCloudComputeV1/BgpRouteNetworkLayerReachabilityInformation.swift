@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Routers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Network Layer Reachability Information (NLRI) for a route.

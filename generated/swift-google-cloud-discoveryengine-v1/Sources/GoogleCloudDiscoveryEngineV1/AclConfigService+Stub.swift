@@ -15,9 +15,7 @@
 // limitations under the License.
 
 #if AclConfigService
-  import Foundation
   import GoogleLongRunning
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

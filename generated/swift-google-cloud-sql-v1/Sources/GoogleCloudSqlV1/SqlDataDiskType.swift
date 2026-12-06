@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
-
   /// The type of disk that is used for a v2 instance to use.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

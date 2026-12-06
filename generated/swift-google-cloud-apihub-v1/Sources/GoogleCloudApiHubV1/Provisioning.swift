@@ -14,9 +14,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleCloudLocation
 @_spi(GoogleCloudInternal) public import GoogleLongRunning
+@_spi(GoogleCloudInternal) public import GoogleWKT
 @_spi(GoogleCloudInternal) public import GoogleGax
 
 /// This service is used for managing the data plane provisioning of the API hub.
@@ -95,6 +95,8 @@ public final class ProvisioningClient: Clients.ProvisioningProtocol, Sendable {
   }
 
   /// Deletes the API hub instance.
+  /// Deleting the API hub instance will also result in the removal of all
+  /// associated runtime project attachments and the host project registration.
   ///
   /// @Snippet(path: "Provisioning_DeleteApiHubInstance")
   ///
@@ -111,6 +113,8 @@ public final class ProvisioningClient: Clients.ProvisioningProtocol, Sendable {
   }
 
   /// Deletes the API hub instance.
+  /// Deleting the API hub instance will also result in the removal of all
+  /// associated runtime project attachments and the host project registration.
   ///
   /// @Snippet(path: "Provisioning_DeleteApiHubInstance")
   ///
@@ -158,8 +162,84 @@ public final class ProvisioningClient: Clients.ProvisioningProtocol, Sendable {
     try await self.inner.getApiHubInstance(request: request, options: options)
   }
 
-  /// Looks up an Api Hub instance in a given GCP project. There will always be
-  /// only one Api Hub instance for a GCP project across all locations.
+  /// Update an Api Hub instance. The following fields in the
+  /// [ApiHubInstance][google.cloud.apihub.v1.ApiHubInstance] can be updated:
+  ///
+  /// * [disable_search][ApiHubInstance.config.disable_search]
+  /// * [vertex_location][ApiHubInstance.config.vertex_location]
+  /// * [agent_registry_sync_config][ApiHubInstance.config.agent_registry_sync_config]
+  ///
+  /// The
+  /// [update_mask][google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]
+  /// should be used to specify the fields being updated.
+  ///
+  /// [google.cloud.apihub.v1.ApiHubInstance]: <doc:ApiHubInstance>
+  /// [google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]: <doc:UpdateApiHubInstanceRequest/updateMask>
+  ///
+  /// @Snippet(path: "Provisioning_UpdateApiHubInstance")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateApiHubInstance(request:)``
+  /// - ``updateApiHubInstancePollingUntilDone(apiHubInstance:updateMask:)``
+  /// - ``updateApiHubInstancePollingUntilDone(request:)``
+  /// - ``updateApiHubInstancePollingUntilDone(request:options:)``
+  public func updateApiHubInstance(
+    request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.updateApiHubInstance(request: request, options: options)
+  }
+
+  /// Update an Api Hub instance. The following fields in the
+  /// [ApiHubInstance][google.cloud.apihub.v1.ApiHubInstance] can be updated:
+  ///
+  /// * [disable_search][ApiHubInstance.config.disable_search]
+  /// * [vertex_location][ApiHubInstance.config.vertex_location]
+  /// * [agent_registry_sync_config][ApiHubInstance.config.agent_registry_sync_config]
+  ///
+  /// The
+  /// [update_mask][google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]
+  /// should be used to specify the fields being updated.
+  ///
+  /// [google.cloud.apihub.v1.ApiHubInstance]: <doc:ApiHubInstance>
+  /// [google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]: <doc:UpdateApiHubInstanceRequest/updateMask>
+  ///
+  /// @Snippet(path: "Provisioning_UpdateApiHubInstance")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateApiHubInstance(request:)``
+  /// - ``updateApiHubInstance(request:options:)``
+  /// - ``updateApiHubInstancePollingUntilDone(apiHubInstance:updateMask:)``
+  /// - ``updateApiHubInstancePollingUntilDone(request:)``
+  public func updateApiHubInstancePollingUntilDone(
+    request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+  ) async throws -> ApiHubInstance {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<ApiHubInstance>.State in
+      return try op._extractStatus(ApiHubInstance.self)
+    }
+    let rawOp = try await self.updateApiHubInstance(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws -> GoogleGax._PollableOperationImpl<ApiHubInstance>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Looks up an Api Hub instance in a given Google Cloud project. There will
+  /// always be only one Api Hub instance for a Google Cloud project across all
+  /// locations.
   ///
   /// @Snippet(path: "Provisioning_LookupApiHubInstance")
   ///
@@ -174,6 +254,23 @@ public final class ProvisioningClient: Clients.ProvisioningProtocol, Sendable {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "Provisioning_ListLocations")
   ///
@@ -295,6 +392,16 @@ extension Clients {
       request: GetApiHubInstanceRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudApiHubV1.ApiHubInstance
 
+    /// See `ProvisioningClient.updateApiHubInstance`.
+    func updateApiHubInstance(
+      request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `ProvisioningClient.updateApiHubInstance`.
+    func updateApiHubInstancePollingUntilDone(
+      request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+    ) async throws -> ApiHubInstance
+
     /// See `ProvisioningClient.lookupApiHubInstance`.
     func lookupApiHubInstance(
       request: LookupApiHubInstanceRequest, options: GoogleGax.RequestOptions
@@ -388,6 +495,8 @@ extension Clients.ProvisioningProtocol {
   }
 
   /// Deletes the API hub instance.
+  /// Deleting the API hub instance will also result in the removal of all
+  /// associated runtime project attachments and the host project registration.
   ///
   /// @Snippet(path: "Provisioning_DeleteApiHubInstance")
   ///
@@ -407,6 +516,8 @@ extension Clients.ProvisioningProtocol {
   }
 
   /// Deletes the API hub instance.
+  /// Deleting the API hub instance will also result in the removal of all
+  /// associated runtime project attachments and the host project registration.
   ///
   /// @Snippet(path: "Provisioning_DeleteApiHubInstance")
   ///
@@ -426,6 +537,8 @@ extension Clients.ProvisioningProtocol {
   }
 
   /// Deletes the API hub instance.
+  /// Deleting the API hub instance will also result in the removal of all
+  /// associated runtime project attachments and the host project registration.
   ///
   /// @Snippet(path: "Provisioning_DeleteApiHubInstance")
   ///
@@ -476,8 +589,101 @@ extension Clients.ProvisioningProtocol {
     return try await self.getApiHubInstance(request: request)
   }
 
-  /// Looks up an Api Hub instance in a given GCP project. There will always be
-  /// only one Api Hub instance for a GCP project across all locations.
+  /// Update an Api Hub instance. The following fields in the
+  /// [ApiHubInstance][google.cloud.apihub.v1.ApiHubInstance] can be updated:
+  ///
+  /// * [disable_search][ApiHubInstance.config.disable_search]
+  /// * [vertex_location][ApiHubInstance.config.vertex_location]
+  /// * [agent_registry_sync_config][ApiHubInstance.config.agent_registry_sync_config]
+  ///
+  /// The
+  /// [update_mask][google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]
+  /// should be used to specify the fields being updated.
+  ///
+  /// [google.cloud.apihub.v1.ApiHubInstance]: <doc:ApiHubInstance>
+  /// [google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]: <doc:UpdateApiHubInstanceRequest/updateMask>
+  ///
+  /// @Snippet(path: "Provisioning_UpdateApiHubInstance")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ProvisioningClient/updateApiHubInstance(request:options:)``
+  public func updateApiHubInstance(request: UpdateApiHubInstanceRequest) async throws
+    -> GoogleLongRunning.Operation
+  {
+    try await self.updateApiHubInstance(request: request, options: .init())
+  }
+
+  public func updateApiHubInstance(
+    request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Update an Api Hub instance. The following fields in the
+  /// [ApiHubInstance][google.cloud.apihub.v1.ApiHubInstance] can be updated:
+  ///
+  /// * [disable_search][ApiHubInstance.config.disable_search]
+  /// * [vertex_location][ApiHubInstance.config.vertex_location]
+  /// * [agent_registry_sync_config][ApiHubInstance.config.agent_registry_sync_config]
+  ///
+  /// The
+  /// [update_mask][google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]
+  /// should be used to specify the fields being updated.
+  ///
+  /// [google.cloud.apihub.v1.ApiHubInstance]: <doc:ApiHubInstance>
+  /// [google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]: <doc:UpdateApiHubInstanceRequest/updateMask>
+  ///
+  /// @Snippet(path: "Provisioning_UpdateApiHubInstance")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ProvisioningClient/updateApiHubInstancePollingUntilDone(request:options:)``
+  public func updateApiHubInstancePollingUntilDone(request: UpdateApiHubInstanceRequest)
+    async throws -> ApiHubInstance
+  {
+    return try await self.updateApiHubInstancePollingUntilDone(request: request, options: .init())
+  }
+
+  public func updateApiHubInstancePollingUntilDone(
+    request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+  ) async throws -> ApiHubInstance {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Update an Api Hub instance. The following fields in the
+  /// [ApiHubInstance][google.cloud.apihub.v1.ApiHubInstance] can be updated:
+  ///
+  /// * [disable_search][ApiHubInstance.config.disable_search]
+  /// * [vertex_location][ApiHubInstance.config.vertex_location]
+  /// * [agent_registry_sync_config][ApiHubInstance.config.agent_registry_sync_config]
+  ///
+  /// The
+  /// [update_mask][google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]
+  /// should be used to specify the fields being updated.
+  ///
+  /// [google.cloud.apihub.v1.ApiHubInstance]: <doc:ApiHubInstance>
+  /// [google.cloud.apihub.v1.UpdateApiHubInstanceRequest.update_mask]: <doc:UpdateApiHubInstanceRequest/updateMask>
+  ///
+  /// @Snippet(path: "Provisioning_UpdateApiHubInstance")
+  ///
+  /// ## See Also
+  ///
+  /// - ``ProvisioningClient/updateApiHubInstancePollingUntilDone(request:options:)``
+  public func updateApiHubInstancePollingUntilDone(
+    apiHubInstance: ApiHubInstance?,
+    updateMask: GoogleWKT.WKTFieldMask?,
+  ) async throws -> ApiHubInstance {
+    let request = UpdateApiHubInstanceRequest().with {
+      $0.apiHubInstance = apiHubInstance
+      $0.updateMask = updateMask
+    }
+    return try await self.updateApiHubInstancePollingUntilDone(request: request)
+  }
+
+  /// Looks up an Api Hub instance in a given Google Cloud project. There will
+  /// always be only one Api Hub instance for a Google Cloud project across all
+  /// locations.
   ///
   /// @Snippet(path: "Provisioning_LookupApiHubInstance")
   ///
@@ -496,8 +702,9 @@ extension Clients.ProvisioningProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Looks up an Api Hub instance in a given GCP project. There will always be
-  /// only one Api Hub instance for a GCP project across all locations.
+  /// Looks up an Api Hub instance in a given Google Cloud project. There will
+  /// always be only one Api Hub instance for a Google Cloud project across all
+  /// locations.
   ///
   /// @Snippet(path: "Provisioning_LookupApiHubInstance")
   ///
@@ -514,6 +721,23 @@ extension Clients.ProvisioningProtocol {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "Provisioning_ListLocations")
   ///
@@ -534,6 +758,23 @@ extension Clients.ProvisioningProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "Provisioning_ListLocations")
   ///
   /// ## See Also
@@ -546,6 +787,23 @@ extension Clients.ProvisioningProtocol {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "Provisioning_ListLocations")
   ///

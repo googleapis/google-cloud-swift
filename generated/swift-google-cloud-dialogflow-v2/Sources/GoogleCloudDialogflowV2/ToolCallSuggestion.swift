@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Structured wrapper that pairs tool execution details with strongly-typed

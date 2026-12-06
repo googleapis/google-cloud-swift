@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Make a snapshot once a month e.g. at 2nd 04:00, 7th 05:20, 24th 23:50

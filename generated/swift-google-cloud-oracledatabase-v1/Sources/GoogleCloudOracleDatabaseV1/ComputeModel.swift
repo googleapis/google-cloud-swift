@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// The compute model of the Exadata Infrastructure, VM Cluster and Autonomous
 /// Database.
 ///

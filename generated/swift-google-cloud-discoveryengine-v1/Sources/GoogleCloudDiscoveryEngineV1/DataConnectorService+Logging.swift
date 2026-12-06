@@ -17,8 +17,6 @@
 #if DataConnectorService
   import Foundation
   import GoogleLongRunning
-  import GoogleRpc
-  import GoogleWKT
   import GoogleGax
   import struct Logging.Logger
 

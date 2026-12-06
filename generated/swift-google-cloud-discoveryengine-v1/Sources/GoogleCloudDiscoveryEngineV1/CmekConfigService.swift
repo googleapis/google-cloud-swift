@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CmekConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleLongRunning
   @_spi(GoogleCloudInternal) public import GoogleGax
 

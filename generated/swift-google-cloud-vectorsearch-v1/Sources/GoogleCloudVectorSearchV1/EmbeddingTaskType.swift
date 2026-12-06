@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Represents the task the embeddings will be used for.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

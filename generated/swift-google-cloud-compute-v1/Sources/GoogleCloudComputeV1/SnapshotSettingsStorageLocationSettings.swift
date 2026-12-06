@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionSnapshotSettings || SnapshotSettings
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct SnapshotSettingsStorageLocationSettings: Codable, Equatable, GoogleWKT._AnyPackable,

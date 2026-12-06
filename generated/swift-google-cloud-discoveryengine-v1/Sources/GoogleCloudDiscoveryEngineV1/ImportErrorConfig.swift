@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CompletionService || DocumentService || SearchTuningService || UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration of destination for Import related errors.

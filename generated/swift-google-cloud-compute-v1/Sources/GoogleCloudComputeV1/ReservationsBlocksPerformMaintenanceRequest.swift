@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReservationBlocks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct ReservationsBlocksPerformMaintenanceRequest: Codable, Equatable, GoogleWKT

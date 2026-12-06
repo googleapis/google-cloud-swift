@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataConnectorService || WidgetConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Defines target endpoints used to connect to third-party sources.

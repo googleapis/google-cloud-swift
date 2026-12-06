@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if HttpHealthChecks
-  import Foundation
   import GoogleGax
 
   extension Clients {

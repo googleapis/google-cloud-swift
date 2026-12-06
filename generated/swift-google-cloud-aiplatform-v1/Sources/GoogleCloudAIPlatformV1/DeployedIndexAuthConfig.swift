@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if IndexEndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Used to set up the auth on the DeployedIndex's private endpoint.

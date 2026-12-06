@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NetworkFirewallPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct FirewallPoliciesScopedList: Codable, Equatable, GoogleWKT._AnyPackable,

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GlobalVmExtensionPolicies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A LabelSelector is applicable for a VM only if it matches all labels in

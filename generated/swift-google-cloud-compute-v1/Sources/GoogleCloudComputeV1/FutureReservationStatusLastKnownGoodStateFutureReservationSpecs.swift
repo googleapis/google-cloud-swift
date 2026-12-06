@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FutureReservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The properties of the last known good state for the Future Reservation.

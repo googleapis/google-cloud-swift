@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService || SqlInstancesService
-  import Foundation
-
   /// The availability type of the given Cloud SQL instance.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

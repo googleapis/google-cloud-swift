@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService || EndpointService || IndexEndpointService || JobService || ModelGardenService || NotebookService || PersistentResourceService || ScheduleService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Specification of a single machine.

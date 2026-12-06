@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlTiersService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Tiers list request.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Environments
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents a result from running a test case in an agent environment.

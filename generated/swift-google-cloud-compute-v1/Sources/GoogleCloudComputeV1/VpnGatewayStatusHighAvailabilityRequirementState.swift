@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VpnGateways
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Describes the high availability requirement state for the VPN connection

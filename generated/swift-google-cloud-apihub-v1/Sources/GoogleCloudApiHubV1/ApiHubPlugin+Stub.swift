@@ -14,11 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import GoogleCloudLocation
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 import GoogleGax
 
 extension Clients {
@@ -78,6 +75,10 @@ extension Clients {
     func deletePluginInstance(
       request: DeletePluginInstanceRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
+
+    func managePluginInstanceSourceData(
+      request: ManagePluginInstanceSourceDataRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudApiHubV1.ManagePluginInstanceSourceDataResponse
 
     func listLocations(
       request: GoogleCloudLocation.ListLocationsRequest, options: GoogleGax.RequestOptions

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Subnetworks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Secondary IP range of a usable subnetwork.

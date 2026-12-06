@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TargetHttpsProxies || TargetSslProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct SslPolicyReference: Codable, Equatable, GoogleWKT._AnyPackable,

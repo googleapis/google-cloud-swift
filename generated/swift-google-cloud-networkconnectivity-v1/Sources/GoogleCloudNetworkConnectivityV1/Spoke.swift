@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// A Network Connectivity Center spoke represents one or more network
@@ -67,6 +66,10 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Optional. VPC network that is associated with the spoke.
   public var linkedVpcNetwork: LinkedVpcNetwork? = nil
 
+  /// Optional. This is a gateway that can apply specialized processing to
+  /// traffic going through it.
+  public var gateway: Gateway? = nil
+
   /// Optional. The linked producer VPC that is associated with the spoke.
   public var linkedProducerVpcNetwork: LinkedProducerVpcNetwork? = nil
 
@@ -90,7 +93,7 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
   /// client has an up-to-date value before proceeding.
   public var etag: Swift.String = Swift.String()
 
-  /// Optional. The list of fields waiting for hub administration's approval.
+  /// Output only. The list of fields waiting for hub administrator's approval.
   public var fieldPathsPendingUpdate: [Swift.String] = []
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -131,6 +134,7 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
     static let linkedRouterApplianceInstances = CodingKeys(
       stringValue: "linkedRouterApplianceInstances")
     static let linkedVpcNetwork = CodingKeys(stringValue: "linkedVpcNetwork")
+    static let gateway = CodingKeys(stringValue: "gateway")
     static let linkedProducerVpcNetwork = CodingKeys(stringValue: "linkedProducerVpcNetwork")
     static let uniqueId = CodingKeys(stringValue: "uniqueId")
     static let state = CodingKeys(stringValue: "state")
@@ -151,6 +155,7 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
       "linkedInterconnectAttachments",
       "linkedRouterApplianceInstances",
       "linkedVpcNetwork",
+      "gateway",
       "linkedProducerVpcNetwork",
       "uniqueId",
       "state",
@@ -191,6 +196,7 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
       LinkedRouterApplianceInstances.self, forKey: .linkedRouterApplianceInstances)
     self.linkedVpcNetwork = try container.decodeIfPresent(
       LinkedVpcNetwork.self, forKey: .linkedVpcNetwork)
+    self.gateway = try container.decodeIfPresent(Gateway.self, forKey: .gateway)
     self.linkedProducerVpcNetwork = try container.decodeIfPresent(
       LinkedProducerVpcNetwork.self, forKey: .linkedProducerVpcNetwork)
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .uniqueId) {
@@ -236,6 +242,7 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(
       self.linkedRouterApplianceInstances, forKey: .linkedRouterApplianceInstances)
     try container.encodeIfPresent(self.linkedVpcNetwork, forKey: .linkedVpcNetwork)
+    try container.encodeIfPresent(self.gateway, forKey: .gateway)
     try container.encodeIfPresent(self.linkedProducerVpcNetwork, forKey: .linkedProducerVpcNetwork)
     try container.encode(self.uniqueId, forKey: .uniqueId)
     if self.state != GoogleCloudNetworkConnectivityV1.State() {
@@ -252,7 +259,7 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
     }
   }
 
-  /// The reason a spoke is inactive.
+  /// The reason for the current state of the spoke.
   public struct StateReason: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
@@ -330,7 +337,7 @@ public struct Spoke: Codable, Equatable, GoogleWKT._AnyPackable,
       }
     }
 
-    /// The Code enum represents the various reasons a state can be `INACTIVE`.
+    /// The Code enum represents the various reasons for the state of the spoke.
     ///
     /// - Note: Adding cases to this enumeration is not considered a breaking change.
     ///   Always include an `@unknown default:` case when switching over this type.

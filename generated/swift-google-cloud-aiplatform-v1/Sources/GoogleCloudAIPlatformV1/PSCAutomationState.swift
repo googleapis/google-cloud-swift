@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if EndpointService || FeatureOnlineStoreAdminService || IndexEndpointService
-  import Foundation
-
   /// The state of the PSC service automation.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

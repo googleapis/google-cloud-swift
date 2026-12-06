@@ -17,8 +17,6 @@
 import Foundation
 import GoogleCloudLocation
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 
@@ -98,6 +96,21 @@ extension Clients {
             -> GoogleCloudApiHubV1.ApiHubInstance
           in
           return try await self.inner.getApiHubInstance(request: r, options: o)
+        })
+    }
+
+    public func updateApiHubInstance(
+      request: UpdateApiHubInstanceRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "updateApiHubInstance",
+        action: {
+          (r: UpdateApiHubInstanceRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.updateApiHubInstance(request: r, options: o)
         })
     }
 

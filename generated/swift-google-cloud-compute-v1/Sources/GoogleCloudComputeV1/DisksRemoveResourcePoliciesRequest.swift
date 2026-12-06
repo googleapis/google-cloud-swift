@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Disks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct DisksRemoveResourcePoliciesRequest: Codable, Equatable, GoogleWKT._AnyPackable,

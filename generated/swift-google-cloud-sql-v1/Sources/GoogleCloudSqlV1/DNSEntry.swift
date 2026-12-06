@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlSslCertsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// DNS Entry for the primary instance in a replication topology.

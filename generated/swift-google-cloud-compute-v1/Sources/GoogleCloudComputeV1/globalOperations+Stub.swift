@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if GlobalOperations
-  import Foundation
-  import GoogleWKT
   import GoogleGax
 
   extension Clients {

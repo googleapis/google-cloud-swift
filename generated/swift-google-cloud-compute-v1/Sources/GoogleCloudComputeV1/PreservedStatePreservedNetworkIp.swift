@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagerResizeRequests || InstanceGroupManagers || RegionInstanceGroupManagerResizeRequests || RegionInstanceGroupManagers
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct PreservedStatePreservedNetworkIp: Codable, Equatable, GoogleWKT._AnyPackable,

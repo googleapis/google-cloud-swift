@@ -14,13 +14,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// An audit schedule, in one of the following formats:
 ///
 /// * `projects/{project}/locations/{location}/auditSchedules/{audit_schedule}`
 /// * `folders/{folder}/locations/{location}/auditSchedules/{audit_schedule}`
+/// * `organizations/{organization}/locations/{location}/auditSchedules/{audit_schedule}`
 public struct AuditSchedule: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
@@ -78,6 +78,10 @@ public struct AuditSchedule: Codable, Equatable, GoogleWKT._AnyPackable,
   /// {parameters: [...]}}`
   public var parameterOverrides: [Swift.String: ParameterOverrides] = [:]
 
+  /// Optional. Formats in which to export each scheduled audit report, in
+  /// addition to the ODF report. Each format can be listed only once.
+  public var reportExportFormats: [ReportExportFormat] = []
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `AuditSchedule`.
@@ -116,6 +120,7 @@ public struct AuditSchedule: Codable, Equatable, GoogleWKT._AnyPackable,
     static let lastTriggerTime = CodingKeys(stringValue: "lastTriggerTime")
     static let errorMessage = CodingKeys(stringValue: "errorMessage")
     static let parameterOverrides = CodingKeys(stringValue: "parameterOverrides")
+    static let reportExportFormats = CodingKeys(stringValue: "reportExportFormats")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -131,6 +136,7 @@ public struct AuditSchedule: Codable, Equatable, GoogleWKT._AnyPackable,
       "lastTriggerTime",
       "errorMessage",
       "parameterOverrides",
+      "reportExportFormats",
     ]
   }
 
@@ -174,6 +180,11 @@ public struct AuditSchedule: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       self.parameterOverrides = value
     }
+    if let value = try container.decodeIfPresent(
+      [ReportExportFormat].self, forKey: .reportExportFormats)
+    {
+      self.reportExportFormats = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -199,6 +210,7 @@ public struct AuditSchedule: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.lastTriggerTime, forKey: .lastTriggerTime)
     try container.encode(self.errorMessage, forKey: .errorMessage)
     try container.encode(self.parameterOverrides, forKey: .parameterOverrides)
+    try container.encode(self.reportExportFormats, forKey: .reportExportFormats)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

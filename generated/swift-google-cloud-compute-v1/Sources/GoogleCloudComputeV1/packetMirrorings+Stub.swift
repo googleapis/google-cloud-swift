@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PacketMirrorings
-  import Foundation
   import GoogleGax
 
   extension Clients {

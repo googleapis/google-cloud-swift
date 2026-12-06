@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ForwardingRules || GlobalForwardingRules
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Describes the auto-registration of the forwarding rule to Service Directory.

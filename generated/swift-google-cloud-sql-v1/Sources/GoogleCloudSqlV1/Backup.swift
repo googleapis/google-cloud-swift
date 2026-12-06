@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupsService
-  import Foundation
   public import GoogleType
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

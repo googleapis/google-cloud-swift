@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// Respresents an API Observation observed in one of the sources.
@@ -47,8 +46,8 @@ public struct DiscoveredApiObservation: Codable, Equatable, GoogleWKT._AnyPackab
   /// Optional. The number of observed API Operations.
   public var apiOperationCount: Swift.Int64 = Swift.Int64()
 
-  /// Optional. For an observation pushed from a gcp resource, this would be the
-  /// gcp project id.
+  /// Optional. For an observation pushed from a Google Cloud resource, this
+  /// would be the Google Cloud project id.
   public var origin: Swift.String = Swift.String()
 
   /// Optional. The type of the source from which the observation was collected.
@@ -336,9 +335,9 @@ public struct DiscoveredApiObservation: Codable, Equatable, GoogleWKT._AnyPackab
   public enum SourceType: Codable, Equatable, Hashable, Sendable {
     /// Source type not specified.
     case unspecified
-    /// GCP external load balancer.
+    /// Google Cloud external load balancer.
     case gcpXlb
-    /// GCP internal load balancer.
+    /// Google Cloud internal load balancer.
     case gcpIlb
     /// Encodes an unknown integer value.
     ///

@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlBackupRunsService || SqlBackupsService
-  import Foundation
-
   /// Defines the supported backup kinds.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

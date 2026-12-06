@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Conversations || Participants
-  import Foundation
-
   /// Response reason from datastore which indicates data serving status or
   /// answer quality degradation.
   ///

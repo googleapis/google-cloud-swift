@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// The [CreateApiOperation][google.cloud.apihub.v1.ApiHub.CreateApiOperation]
@@ -40,7 +39,7 @@ public struct CreateApiOperationRequest: Codable, Equatable, GoogleWKT._AnyPacka
   /// This value should be 4-500 characters, overall resource name which
   /// will be of format
   /// `projects/{project}/locations/{location}/apis/{api}/versions/{version}/operations/{operation}`,
-  /// its length is limited to 700 characters, and valid characters are
+  /// its length is limited to 1000 characters, and valid characters are
   /// /[a-z][A-Z][0-9]-_/.
   public var apiOperationId: Swift.String = Swift.String()
 

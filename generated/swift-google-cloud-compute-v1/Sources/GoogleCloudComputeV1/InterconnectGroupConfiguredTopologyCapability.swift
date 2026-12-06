@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InterconnectGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Output Only] How reliable this topology is configured to be, and why

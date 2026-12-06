@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RegionNetworkEndpointGroups
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct RegionNetworkEndpointGroupsAttachEndpointsRequest: Codable, Equatable, GoogleWKT

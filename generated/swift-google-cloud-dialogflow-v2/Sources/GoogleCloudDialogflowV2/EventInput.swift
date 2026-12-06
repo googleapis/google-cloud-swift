@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Events allow for matching intents by event name instead of the natural

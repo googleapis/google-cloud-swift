@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlSslCertsService
-  import Foundation
-
   /// Certificate type for customer managed certificates.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

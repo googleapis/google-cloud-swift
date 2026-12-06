@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ReasoningEngineService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents an environment variable where the value is a secret in Cloud

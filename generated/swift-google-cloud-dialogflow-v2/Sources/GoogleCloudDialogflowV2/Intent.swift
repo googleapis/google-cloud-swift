@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AnswerRecords || Intents || Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An intent categorizes an end-user's intention for one conversation turn. For

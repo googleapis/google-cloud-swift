@@ -33,7 +33,7 @@ enum ADC: Sendable {
   /// Resolves and initializes a concrete `CredentialsProvider` matching the environment's ADC configuration.
   ///
   /// Following [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials), this method executes the following discovery steps:
-  /// 1. Inspects the `GOOGLE_APPLICATION_CREDENTIALS` environment variable. If defined, attempts to read and parse the referenced file.
+  /// 1. Inspects the `GOOGLE_APPLICATION_CREDENTIALS` environment variable. If set to a non-empty value, attempts to read and parse the referenced file.
   /// 2. Inspects the well-known user credentials file (created via `gcloud auth application-default login`).
   /// 3. Falls back to the link-local [Metadata Server](https://cloud.google.com/compute/docs/metadata/overview) (MDS)
   ///    found in Google Cloud runtime environments (GCE, GKE, Cloud Run), unless `NO_GCE_CHECK` is set to `"true"` or `"1"`
@@ -44,7 +44,9 @@ enum ADC: Sendable {
   ///
   /// - Parameters:
   ///   - quotaProjectID: An optional project ID used for billing and quota attribution (`x-goog-user-project`).
-  ///   - universeDomain: An optional target universe domain (defaults to `googleapis.com`).
+  ///   - universeDomain: An optional universe domain override. When `nil` or empty, local credential
+  ///     files use their `"universe_domain"` field (defaulting to `googleapis.com`) and metadata
+  ///     server credentials query `/computeMetadata/v1/universe/universe-domain`.
   ///   - scopes: Scopes requested for the issued token.
   ///   - environment: The environment variable dictionary used for discovery (defaults to `ProcessInfo.processInfo.environment`).
   /// - Returns: A configured `CredentialsProvider` ready to furnish authentication headers.
@@ -59,7 +61,7 @@ enum ADC: Sendable {
     _ = isInitialized
     let quotaProject =
       nonEmpty(environment["GOOGLE_CLOUD_QUOTA_PROJECT"]) ?? nonEmpty(quotaProjectID)
-    let resolvedUniverseDomain = nonEmpty(universeDomain)
+    let resolvedUniverseDomain = nonEmpty(universeDomain).map(_UniverseDomain.init)
 
     let contents = try loadADC(environment: environment)
     switch contents {
@@ -78,7 +80,7 @@ enum ADC: Sendable {
       }
       return MDSCredentials(
         quotaProjectID: quotaProject,
-        universeDomain: resolvedUniverseDomain,
+        universeDomain: resolvedUniverseDomain?.rawValue,
         scopes: scopes,
         fromADC: true,
         environment: environment

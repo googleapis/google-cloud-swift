@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if LlmUtilityService || PredictionService
-  import Foundation
-
   /// Content Part modality
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

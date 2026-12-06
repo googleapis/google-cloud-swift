@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ScheduleService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// An instance of a Schedule periodically schedules runs to make API calls based

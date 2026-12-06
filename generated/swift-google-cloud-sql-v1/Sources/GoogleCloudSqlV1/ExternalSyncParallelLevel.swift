@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if SqlInstancesService
-  import Foundation
-
   /// External Sync parallel level.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

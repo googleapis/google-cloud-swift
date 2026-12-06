@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlUsersService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Read-only password status.

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VizierService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// This message will be placed in the metadata field of a

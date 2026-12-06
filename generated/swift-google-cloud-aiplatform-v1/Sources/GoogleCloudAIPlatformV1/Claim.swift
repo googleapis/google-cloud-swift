@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if VertexRagService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Claim that is extracted from the input text and facts that support it.

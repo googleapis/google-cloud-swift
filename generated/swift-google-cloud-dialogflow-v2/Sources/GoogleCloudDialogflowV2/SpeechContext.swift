@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Participants || Sessions
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Hints for the speech recognizer to help with recognition in a specific

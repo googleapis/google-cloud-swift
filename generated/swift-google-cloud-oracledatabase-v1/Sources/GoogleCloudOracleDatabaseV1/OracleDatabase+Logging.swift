@@ -17,8 +17,6 @@
 import Foundation
 import GoogleCloudLocation
 import GoogleLongRunning
-import GoogleRpc
-import GoogleWKT
 import GoogleGax
 import struct Logging.Logger
 
@@ -834,6 +832,21 @@ extension Clients {
             -> GoogleLongRunning.Operation
           in
           return try await self.inner.createOdbDnsZone(request: r, options: o)
+        })
+    }
+
+    public func updateOdbDnsZone(
+      request: UpdateOdbDnsZoneRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "updateOdbDnsZone",
+        action: {
+          (r: UpdateOdbDnsZoneRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.updateOdbDnsZone(request: r, options: o)
         })
     }
 

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if NotebookService || ScheduleService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request message for [NotebookService.CreateNotebookExecutionJob]

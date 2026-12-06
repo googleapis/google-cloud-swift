@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DataFoundryService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Request message for DataFoundryService.GenerateSyntheticData.

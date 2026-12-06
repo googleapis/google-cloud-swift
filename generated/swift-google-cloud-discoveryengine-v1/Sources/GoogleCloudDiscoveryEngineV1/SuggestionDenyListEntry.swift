@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if CompletionService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Suggestion deny list entry identifying the phrase to block from suggestions

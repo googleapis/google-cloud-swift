@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AcceleratorTypes || DiskTypes || ImageFamilyViews || ImageViews || Images || MachineTypes || NodeTypes || RegionDiskTypes || RegionZones || Regions || StoragePoolTypes || Zones
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Deprecation status for a public resource.

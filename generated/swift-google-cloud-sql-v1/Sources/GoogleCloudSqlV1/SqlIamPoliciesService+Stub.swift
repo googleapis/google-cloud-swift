@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlIamPoliciesService
-  import Foundation
   import GoogleGax
 
   extension Clients {

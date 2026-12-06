@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if DeploymentResourcePoolService || EndpointService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Configuration for faster model deployment.

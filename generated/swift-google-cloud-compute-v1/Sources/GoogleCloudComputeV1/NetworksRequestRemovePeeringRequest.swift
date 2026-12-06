@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Networks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   public struct NetworksRequestRemovePeeringRequest: Codable, Equatable, GoogleWKT._AnyPackable,

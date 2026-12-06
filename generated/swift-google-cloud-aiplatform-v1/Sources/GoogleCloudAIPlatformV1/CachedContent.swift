@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if GenAiCacheService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A resource used in LLM queries for users to explicitly specify what to cache

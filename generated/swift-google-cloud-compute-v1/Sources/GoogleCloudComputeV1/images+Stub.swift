@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Images
-  import Foundation
   import GoogleGax
 
   extension Clients {

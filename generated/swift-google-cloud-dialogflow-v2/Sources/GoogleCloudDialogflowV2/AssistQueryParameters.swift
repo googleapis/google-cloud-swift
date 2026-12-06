@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Conversations || Participants
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// Represents the parameters of human assist query.

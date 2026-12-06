@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if TargetHttpProxies
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   extension TargetHttpProxiesClient {

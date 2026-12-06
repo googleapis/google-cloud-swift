@@ -10,7 +10,7 @@
 The following types provide methods to make RPCs. They are a good starting point
 to learn about this library.
 
-- `GSuiteAddOnsClient`: A service for managing Google Workspace add-ons deployments.
+- `GSuiteAddOnsClient`: A service for managing Google Workspace add-ons.
 
 ## Quickstart
 
@@ -19,6 +19,7 @@ The following example demonstrates using `GSuiteAddOnsClient`:
 ```swift
 import Foundation
 import GoogleCloudGSuiteAddOnsV1
+import GoogleWKT
 
 func sample(parent: String, ) async throws {
   let client = try GoogleCloudGSuiteAddOnsV1.GSuiteAddOnsClient()

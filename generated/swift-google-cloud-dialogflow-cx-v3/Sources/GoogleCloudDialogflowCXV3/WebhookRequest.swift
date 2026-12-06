@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Agents && Changelogs && Deployments && EntityTypes && Environments && Examples && Experiments && Flows && Generators && Intents && Pages && Playbooks && SecuritySettingsService && SessionEntityTypes && Sessions && TestCases && Tools && TransitionRouteGroups && Versions && Webhooks
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The request message for a webhook call. The request is sent as a JSON object

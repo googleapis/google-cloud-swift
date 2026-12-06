@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Defines the remote peering destination for the interface. It is required
 /// when peering separation is enabled.
 ///

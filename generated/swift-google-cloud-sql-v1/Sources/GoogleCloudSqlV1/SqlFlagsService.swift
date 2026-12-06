@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if SqlFlagsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleGax
 
   /// Service to manage database flags for Cloud SQL instances.

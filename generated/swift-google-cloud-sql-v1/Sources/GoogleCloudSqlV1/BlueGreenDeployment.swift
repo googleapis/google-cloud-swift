@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if BlueGreenDeploymentsService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A `BlueGreenDeployment` resource represents a Cloud SQL blue-green deployment

@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if FutureReservations || RegionCommitments || Reservations
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// This reservation type is specified by total resource amounts (e.g. total

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Specifies the types of import job views that provide complete or partial
 /// details of an import job.
 ///

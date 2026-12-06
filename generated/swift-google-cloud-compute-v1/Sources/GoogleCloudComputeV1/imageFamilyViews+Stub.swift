@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if ImageFamilyViews
-  import Foundation
   import GoogleGax
 
   extension Clients {

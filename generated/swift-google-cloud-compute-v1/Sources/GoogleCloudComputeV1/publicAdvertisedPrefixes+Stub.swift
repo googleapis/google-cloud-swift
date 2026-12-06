@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PublicAdvertisedPrefixes
-  import Foundation
   import GoogleGax
 
   extension Clients {

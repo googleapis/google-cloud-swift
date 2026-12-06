@@ -15,11 +15,8 @@
 // limitations under the License.
 
 #if UserEventService
-  import Foundation
   import GoogleApi
   import GoogleLongRunning
-  import GoogleRpc
-  import GoogleWKT
   @_spi(GoogleCloudInternal) import GoogleGax
 
   extension Clients {

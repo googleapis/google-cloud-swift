@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if EndpointService || FeaturestoreService || JobService || PipelineService || VertexRagDataService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The BigQuery location for the output content.

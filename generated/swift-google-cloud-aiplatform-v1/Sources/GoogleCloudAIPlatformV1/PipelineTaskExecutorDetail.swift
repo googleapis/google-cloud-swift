@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if PipelineService || ScheduleService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// The runtime detail of a pipeline executor.

@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Specifies behavior if an encryption key used by a resource is revoked.
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.

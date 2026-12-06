@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if Examples || Playbooks || Sessions
-  import Foundation
-
   /// Output state.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.

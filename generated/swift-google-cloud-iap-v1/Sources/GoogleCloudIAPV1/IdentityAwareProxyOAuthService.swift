@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleGax
 
 /// API to programmatically create, list and retrieve Identity Aware Proxy (IAP)

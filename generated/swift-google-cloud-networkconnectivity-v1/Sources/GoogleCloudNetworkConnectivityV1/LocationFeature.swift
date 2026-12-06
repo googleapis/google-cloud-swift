@@ -14,8 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
-
 /// Supported features for a location
 ///
 /// - Note: Adding cases to this enumeration is not considered a breaking change.
@@ -30,6 +28,10 @@ public enum LocationFeature: Codable, Equatable, Hashable, Sendable {
   case siteToCloudSpokes
   /// Site-to-site spokes are supported in this location
   case siteToSiteSpokes
+  /// Gateway spokes are supported in this location.
+  case gatewaySpokes
+  /// Supports transports in this location.
+  case transports
   /// Encodes an unknown integer value.
   ///
   /// The most common cause for an unknown value is for the service to send
@@ -61,6 +63,8 @@ public enum LocationFeature: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return 0
     case .siteToCloudSpokes: return 1
     case .siteToSiteSpokes: return 2
+    case .gatewaySpokes: return 3
+    case .transports: return 4
     case .unknownIntValue(let v): return v
     case .unknownStringValue: return nil
     }
@@ -74,6 +78,8 @@ public enum LocationFeature: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return "LOCATION_FEATURE_UNSPECIFIED"
     case .siteToCloudSpokes: return "SITE_TO_CLOUD_SPOKES"
     case .siteToSiteSpokes: return "SITE_TO_SITE_SPOKES"
+    case .gatewaySpokes: return "GATEWAY_SPOKES"
+    case .transports: return "TRANSPORTS"
     case .unknownIntValue: return nil
     case .unknownStringValue(let v): return v
     }
@@ -87,6 +93,8 @@ public enum LocationFeature: Codable, Equatable, Hashable, Sendable {
     case "LOCATION_FEATURE_UNSPECIFIED": self = .unspecified
     case "SITE_TO_CLOUD_SPOKES": self = .siteToCloudSpokes
     case "SITE_TO_SITE_SPOKES": self = .siteToSiteSpokes
+    case "GATEWAY_SPOKES": self = .gatewaySpokes
+    case "TRANSPORTS": self = .transports
     default: self = .unknownStringValue(stringValue)
     }
   }
@@ -99,6 +107,8 @@ public enum LocationFeature: Codable, Equatable, Hashable, Sendable {
     case 0: self = .unspecified
     case 1: self = .siteToCloudSpokes
     case 2: self = .siteToSiteSpokes
+    case 3: self = .gatewaySpokes
+    case 4: self = .transports
     default: self = .unknownIntValue(intValue)
     }
   }
@@ -127,6 +137,8 @@ public enum LocationFeature: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return try container.encode("LOCATION_FEATURE_UNSPECIFIED")
     case .siteToCloudSpokes: return try container.encode("SITE_TO_CLOUD_SPOKES")
     case .siteToSiteSpokes: return try container.encode("SITE_TO_SITE_SPOKES")
+    case .gatewaySpokes: return try container.encode("GATEWAY_SPOKES")
+    case .transports: return try container.encode("TRANSPORTS")
     case .unknownIntValue(let v): return try container.encode(v)
     case .unknownStringValue(let v): return try container.encode(v)
     }

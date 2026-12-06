@@ -14,7 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
 /// The execution status for the plugin instance.
@@ -105,6 +104,11 @@ public struct ExecutionStatus: Codable, Equatable, GoogleWKT._AnyPackable,
     /// Output only. The last execution end time of the plugin instance.
     public var endTime: GoogleWKT.WKTTimestamp? = nil
 
+    /// Output only. The result metadata of the last execution of the plugin
+    /// instance. This will be a string representation of a JSON object and will
+    /// be available on successful execution.
+    public var resultMetadata: Swift.String = Swift.String()
+
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
     /// Initialize a new instance of `LastExecution`.
@@ -134,12 +138,14 @@ public struct ExecutionStatus: Codable, Equatable, GoogleWKT._AnyPackable,
       static let errorMessage = CodingKeys(stringValue: "errorMessage")
       static let startTime = CodingKeys(stringValue: "startTime")
       static let endTime = CodingKeys(stringValue: "endTime")
+      static let resultMetadata = CodingKeys(stringValue: "resultMetadata")
 
       static let _knownKeys: Set<Swift.String> = [
         "result",
         "errorMessage",
         "startTime",
         "endTime",
+        "resultMetadata",
       ]
     }
 
@@ -156,6 +162,9 @@ public struct ExecutionStatus: Codable, Equatable, GoogleWKT._AnyPackable,
       self.startTime = try container.decodeIfPresent(
         GoogleWKT.WKTTimestamp.self, forKey: .startTime)
       self.endTime = try container.decodeIfPresent(GoogleWKT.WKTTimestamp.self, forKey: .endTime)
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .resultMetadata) {
+        self.resultMetadata = value
+      }
       for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
         self._unknownFields.json[key.stringValue] = try container.decode(
           GoogleWKT.WKTValue.self, forKey: key)
@@ -170,6 +179,7 @@ public struct ExecutionStatus: Codable, Equatable, GoogleWKT._AnyPackable,
       try container.encode(self.errorMessage, forKey: .errorMessage)
       try container.encodeIfPresent(self.startTime, forKey: .startTime)
       try container.encodeIfPresent(self.endTime, forKey: .endTime)
+      try container.encode(self.resultMetadata, forKey: .resultMetadata)
       for (key, value) in self._unknownFields.json {
         try container.encode(value, forKey: CodingKeys(stringValue: key))
       }

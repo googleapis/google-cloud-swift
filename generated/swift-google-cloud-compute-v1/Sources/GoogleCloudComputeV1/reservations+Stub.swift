@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if Reservations
-  import Foundation
   import GoogleGax
 
   extension Clients {

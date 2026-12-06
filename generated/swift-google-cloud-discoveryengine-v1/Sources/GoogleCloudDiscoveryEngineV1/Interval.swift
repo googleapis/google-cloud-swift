@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if AssistantService || ConversationalSearchService || SearchService || ServingConfigService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// A floating point interval.

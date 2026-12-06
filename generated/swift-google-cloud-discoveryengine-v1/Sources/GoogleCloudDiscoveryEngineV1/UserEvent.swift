@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if RecommendationService || UserEventService
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// UserEvent captures all metadata information Discovery Engine API needs to

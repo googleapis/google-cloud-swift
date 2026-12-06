@@ -15,8 +15,6 @@
 // limitations under the License.
 
 #if ConversationProfiles || Conversations || Participants || Sessions
-  import Foundation
-
   /// Audio encoding of the audio content sent in the conversational query request.
   /// Refer to the
   /// [Cloud Speech API

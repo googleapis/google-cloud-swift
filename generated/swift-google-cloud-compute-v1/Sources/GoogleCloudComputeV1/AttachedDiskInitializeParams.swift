@@ -15,7 +15,6 @@
 // limitations under the License.
 
 #if InstanceGroupManagers || InstanceTemplates || Instances || MachineImages || RegionInstanceGroupManagers || RegionInstanceTemplates || RegionInstances
-  import Foundation
   @_spi(GoogleCloudInternal) public import GoogleWKT
 
   /// [Input Only] Specifies the parameters for a new disk that will be created
