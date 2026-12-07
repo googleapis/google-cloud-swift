@@ -67,9 +67,10 @@ For Application Default Credentials (`ADC`), `CredentialsConfiguration.adc(_:)` 
 ### Endpoint, Host, and Authority Derivation (`_ResolvedEndpoint`)
 
 - Clients resolve the effective universe domain via `_UniverseDomain.resolveClient(configured:environment:)` in precedence order: `options.universeDomain` (when non-empty), `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (when non-empty), and `_UniverseDomain.default` (`"googleapis.com"`).
-- `_ResolvedEndpoint.resolve(endpoint:defaultEndpoint:universeDomain:allowsBareHost:)` validates `defaultEndpoint` and any `endpoint` override against the resolved `universeDomain` in a single pass, storing `baseURL`, `defaultEndpoint`, `service`, `universeDomain`, `hostHeader`, and `authority`:
+- `_ResolvedEndpoint.resolve(endpoint:defaultEndpoint:universeDomain:allowsBareHost:)` validates `defaultEndpoint` and any `endpoint` override against the resolved `universeDomain` in a single pass, storing `baseURL`, `defaultEndpoint`, `service`, `universeDomain`, `host`, `hostHeader`, and `authority`:
   - When `endpoint` is `nil` and `universeDomain` differs from `"googleapis.com"`, it replaces the `.googleapis.com` suffix on `defaultEndpoint`'s host with `.<universeDomain>`, throwing `ClientError.invalidEndpoint` if a valid URL cannot be constructed.
   - HTTP transport requires explicit `http` or `https` schemes (`allowsBareHost: false`), while gRPC transport permits bare `host[:port]` endpoints (`allowsBareHost: true`, defaulting to `https`).
+  - Bracketed hosts are validated as RFC 4291 IPv6 literals (rejecting invalid bracketed non-IPv6 hosts and zone IDs), exposing the unbracketed address in `host` for socket/DNS resolvers while preserving RFC 3986 brackets in `hostHeader` and `authority`.
   - `hostHeader` and `authority` preserve regional/locational endpoints and non-universe custom hosts (and ports), while default endpoints and non-regional universe hosts (such as VPC-SC `private.<universeDomain>` or `restricted.<universeDomain>`) use `<service>.<universeDomain>`.
 
 ### HTTP Client Universe Validation and Retry Policies

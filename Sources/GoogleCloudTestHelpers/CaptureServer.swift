@@ -25,17 +25,26 @@ import NIOPosix
 /// canned payload or supply a per-request ``Handler`` closure for dynamic responses (such as
 /// redirects or multi-step upload flows).
 public final class CaptureServer: Sendable {
+  /// Whether the current host has an IPv6 loopback (`::1`) network interface.
+  public static var supportsIPv6Loopback: Bool {
+    guard let devices = try? NIOCore.System.enumerateDevices() else {
+      return false
+    }
+    return devices.contains { $0.address?.ipAddress == "::1" }
+  }
+
   /// A request received by the server.
   public struct CapturedRequest: Sendable {
     public let method: HTTPMethod
     public let uri: String
     public let headers: HTTPHeaders
     public let body: Data
+    public let host: String
     public let port: Int
 
-    /// Builds a loopback URL pointing to `path` on the port that received this request.
+    /// Builds a loopback URL pointing to `path` on the host and port that received this request.
     public func url(_ path: String) -> String {
-      "http://127.0.0.1:\(self.port)\(path)"
+      "http://\(CaptureServer.formatHost(self.host)):\(self.port)\(path)"
     }
 
     /// The request body parsed as a JSON object.
@@ -86,11 +95,14 @@ public final class CaptureServer: Sendable {
   private let channel: any Channel
   private let recorded: NIOLockedValueBox<[CapturedRequest]>
 
+  /// The bind host where the server is listening (for example, `"127.0.0.1"` or `"::1"`).
+  public let host: String
+
   /// The port where the server is listening.
   public var port: Int { self.channel.localAddress?.port ?? 0 }
 
   /// The endpoint to use in `ClientOptions`.
-  public var endpoint: String { "http://127.0.0.1:\(self.port)" }
+  public var endpoint: String { "http://\(Self.formatHost(self.host)):\(self.port)" }
 
   /// Builds a loopback URL pointing to `path` on this server.
   public func url(_ path: String) -> String {
@@ -100,19 +112,28 @@ public final class CaptureServer: Sendable {
   /// The requests received so far.
   public var requests: [CapturedRequest] { self.recorded.withLockedValue { $0 } }
 
+  fileprivate static func formatHost(_ host: String) -> String {
+    host.contains(":") ? "[\(host)]" : host
+  }
+
   /// Starts a server replying with `response` and `contentType` to every request.
   public convenience init(
+    host: String = "127.0.0.1",
     responding response: Data = Data("{}".utf8),
     contentType: String = "application/json"
   ) async throws {
     let headers = HTTPHeaders([("Content-Type", contentType)])
-    try await self.init(handler: { _ in
-      Response(status: .ok, headers: headers, body: response)
-    })
+    try await self.init(
+      host: host,
+      handler: { _ in
+        Response(status: .ok, headers: headers, body: response)
+      }
+    )
   }
 
   /// Starts a server that computes each response via `handler`.
   public init(
+    host: String = "127.0.0.1",
     maxContentLength: Int = 1 << 20,
     handler: @escaping Handler
   ) async throws {
@@ -126,10 +147,11 @@ public final class CaptureServer: Sendable {
           try channel.pipeline.syncOperations.addHandler(
             NIOHTTPServerRequestAggregator(maxContentLength: maxContentLength))
           try channel.pipeline.syncOperations.addHandler(
-            CaptureHandler(recorded: recorded, handler: handler))
+            CaptureHandler(host: host, recorded: recorded, handler: handler))
         }
       }
-    self.channel = try await bootstrap.bind(host: "127.0.0.1", port: 0).get()
+    self.host = host
+    self.channel = try await bootstrap.bind(host: host, port: 0).get()
     self.recorded = recorded
   }
 
@@ -141,11 +163,13 @@ public final class CaptureServer: Sendable {
   /// Runs `body` against a running server replying with a canned response, stopping the server on
   /// the way out.
   public static func withServer(
+    host: String = "127.0.0.1",
     responding response: Data = Data("{}".utf8),
     contentType: String = "application/json",
     _ body: (CaptureServer) async throws -> Void
   ) async throws {
-    let server = try await CaptureServer(responding: response, contentType: contentType)
+    let server = try await CaptureServer(
+      host: host, responding: response, contentType: contentType)
     do {
       try await body(server)
     } catch {
@@ -157,11 +181,13 @@ public final class CaptureServer: Sendable {
 
   /// Runs `body` against a running server backed by `handler`, stopping the server on the way out.
   public static func withServer<T>(
+    host: String = "127.0.0.1",
     maxContentLength: Int = 1 << 20,
     handler: @escaping Handler,
     _ body: (CaptureServer) async throws -> T
   ) async throws -> T {
-    let server = try await CaptureServer(maxContentLength: maxContentLength, handler: handler)
+    let server = try await CaptureServer(
+      host: host, maxContentLength: maxContentLength, handler: handler)
     let result: Result<T, any Error>
     do {
       result = .success(try await body(server))
@@ -184,13 +210,16 @@ private final class CaptureHandler: ChannelInboundHandler {
   typealias InboundIn = NIOHTTPServerRequestFull
   typealias OutboundOut = HTTPServerResponsePart
 
+  private let host: String
   private let recorded: NIOLockedValueBox<[CaptureServer.CapturedRequest]>
   private let handler: CaptureServer.Handler
 
   init(
+    host: String,
     recorded: NIOLockedValueBox<[CaptureServer.CapturedRequest]>,
     handler: @escaping CaptureServer.Handler
   ) {
+    self.host = host
     self.recorded = recorded
     self.handler = handler
   }
@@ -204,6 +233,7 @@ private final class CaptureHandler: ChannelInboundHandler {
       uri: raw.head.uri,
       headers: raw.head.headers,
       body: body,
+      host: self.host,
       port: port
     )
     self.recorded.withLockedValue { $0.append(request) }

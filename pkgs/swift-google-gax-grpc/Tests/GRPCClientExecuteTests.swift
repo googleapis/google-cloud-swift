@@ -1057,4 +1057,98 @@ import Testing
       #expect(flakyProvider.callCount == 2)
     }
   }
+
+  @Test func executeIPv6LoopbackSuccess() async throws {
+    actor AuthorityCollector {
+      var authorities: [String] = []
+      func record(_ values: [String]) {
+        self.authorities = values
+      }
+    }
+    let collector = AuthorityCollector()
+
+    struct AuthorityInspectingEchoService: RegistrableRPCService {
+      let collector: AuthorityCollector
+      func registerMethods<Transport: ServerTransport>(with router: inout RPCRouter<Transport>) {
+        router.registerHandler(
+          forMethod: MethodDescriptor(
+            service: ServiceDescriptor(package: "test", service: "Echo"),
+            method: "Echo"
+          ),
+          deserializer: ProtobufDeserializer<Google_Protobuf_Empty>(),
+          serializer: ProtobufSerializer<Google_Protobuf_Empty>()
+        ) { request, _ in
+          let values = request.metadata[stringValues: ":authority"].map { String($0) }
+          await self.collector.record(values)
+          return StreamingServerResponse(metadata: [:]) { writer in
+            try await writer.write(Google_Protobuf_Empty())
+            return [:]
+          }
+        }
+      }
+    }
+
+    let server = GRPCServer(
+      transport: .http2NIOPosix(
+        address: .ipv6(host: "::1", port: 0),
+        transportSecurity: .plaintext
+      ),
+      services: [AuthorityInspectingEchoService(collector: collector)]
+    )
+
+    let serveTask = Task {
+      try await server.serve()
+    }
+
+    let port: Int
+    if let listeningPort = try? await server.listeningAddress?.ipv6?.port {
+      port = listeningPort
+    } else {
+      server.beginGracefulShutdown()
+      _ = await serveTask.result
+      #if compiler(>=6.3)
+        try Test.cancel("IPv6 loopback (::1) is not available in this environment")
+      #else
+        return
+      #endif
+    }
+
+    let endpoint = "http://[::1]:\(port)"
+    var clientOptions = ClientOptions()
+    clientOptions.endpoint = endpoint
+    clientOptions.credentials = try Credentials(configuration: .anonymous)
+
+    let client = try _GRPCClient(
+      from: clientOptions,
+      withDefaultEndpoint: "https://example.googleapis.com",
+      environment: [:]
+    )
+    #expect(client.endpoint.host == "::1")
+    #expect(client.endpoint.port == port)
+    #expect(client.endpoint.authority == "[::1]:\(port)")
+
+    let rpcResult: Result<Google_Protobuf_Empty, any Error>
+    do {
+      rpcResult = .success(
+        try await client.execute(
+          path: "/test.Echo/Echo",
+          request: Google_Protobuf_Empty(),
+          options: RequestOptions()
+        )
+      )
+    } catch {
+      rpcResult = .failure(error)
+    }
+
+    client.close()
+    server.beginGracefulShutdown()
+    switch rpcResult {
+    case .success:
+      try await serveTask.value
+    case .failure(let error):
+      _ = await serveTask.result
+      throw error
+    }
+    #expect(await collector.authorities == ["[::1]:\(port)"])
+  }
 }
