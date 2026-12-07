@@ -1212,6 +1212,9 @@ extension StorageClient {
       return false
     }
     do {
+      // Throws unless `location` is an absolute URI matching the client's scheme, port, host, and
+      // universe-domain rules, distinguishing a disallowed redirect from a GCS `308 Resume
+      // Incomplete` that echoes the upload session URI.
       try httpClient.validateRequestURI(location)
       return false
     } catch {
