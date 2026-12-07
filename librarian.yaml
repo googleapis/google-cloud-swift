@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 language: swift
-version: v0.54.1-0.20261204203637-5210c3da21c0
+version: v0.55.1-0.20261207182343-0fedd5d8d33c
 repo: googleapis/google-cloud-swift
 sources:
   conformance:
