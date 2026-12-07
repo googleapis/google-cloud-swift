@@ -19,7 +19,6 @@ internal import StorageControlProtos
 internal import SwiftProtobuf
 @_spi(GoogleCloudInternal) import GoogleIAMV1
 @_spi(GoogleCloudInternal) import GoogleWKT
-@_spi(GoogleCloudInternal) import GoogleWKTConvert
 
 extension GoogleIAMV1.AuditConfigDelta {
   internal typealias ProtoType = StorageControlProtos.Google_Iam_V1_AuditConfigDelta
