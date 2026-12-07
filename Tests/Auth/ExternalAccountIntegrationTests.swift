@@ -60,6 +60,7 @@ struct ExternalAccountIntegrationTests {
         request: GenerateIdTokenRequest().with {
           $0.name = "projects/-/serviceAccounts/\(saEmail)"
           $0.audience = audience
+          $0.includeEmail = true
         }
       )
       idToken = response.token
