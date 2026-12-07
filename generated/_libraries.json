@@ -449,15 +449,6 @@
       "Product": "Binary Authorization API"
     }
   ],
-  "swift-google-cloud-blockchainnodeengine-v1": [
-    {
-      "PkgName": "swift-google-cloud-blockchainnodeengine-v1",
-      "Language": "Swift",
-      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-blockchainnodeengine-v1/0.7.0/documentation",
-      "APIShortname": "blockchainnodeengine",
-      "Product": "Blockchain Node Engine API"
-    }
-  ],
   "swift-google-cloud-certificatemanager-v1": [
     {
       "PkgName": "swift-google-cloud-certificatemanager-v1",

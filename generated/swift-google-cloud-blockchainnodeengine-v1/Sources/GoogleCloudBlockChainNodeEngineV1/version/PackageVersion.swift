@@ -14,10 +14,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-@_spi(GoogleCloudInternal) import GoogleGax
-
-// Defines concrete implementations of the client protocols.
-public enum Clients {
-  static let clientHeader: GoogleGax._ApiClientHeader =
-    .gapic(packageVersion: "0.7.0")
+enum PackageVersion {
+  static let version: Swift.String = "0.7.0"
 }
