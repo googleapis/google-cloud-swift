@@ -102,10 +102,9 @@ public final class StorageClient: StorageProtocol, Sendable {
       configured: options.client.universeDomain,
       environment: environment
     )
-    let resolvedEndpoint = try GoogleGax._ResolvedEndpoint.resolve(
-      endpoint: options.client.endpoint,
-      defaultEndpoint: Self.defaultEndpoint,
-      universeDomain: universeDomain
+    let resolvedEndpoint = try GoogleGax._ServiceEndpoint.service("storage").resolve(
+      universeDomain: universeDomain,
+      endpoint: options.client.endpoint
     )
     let resolvedCredentials: GoogleAuth.Credentials?
     if let credentials {

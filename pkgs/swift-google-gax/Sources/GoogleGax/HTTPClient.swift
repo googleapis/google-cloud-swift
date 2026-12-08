@@ -25,7 +25,6 @@ public import Foundation
   let inner: any _HTTPClientProtocol
   public let clientHeader: _ApiClientHeader
 
-  // Creates a new client.
   public convenience init(
     from: ClientOptions,
     withDefaultEndpoint: String,
@@ -45,14 +44,14 @@ public import Foundation
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
+    let defaultEndpoint = try _ServiceEndpoint.parseLegacy(withDefaultEndpoint)
     let universeDomain = _UniverseDomain.resolveClient(
       configured: from.universeDomain,
       environment: environment
     )
-    let resolvedEndpoint = try _ResolvedEndpoint.resolve(
-      endpoint: from.endpoint,
-      defaultEndpoint: withDefaultEndpoint,
-      universeDomain: universeDomain
+    let resolvedEndpoint = try defaultEndpoint.resolve(
+      universeDomain: universeDomain,
+      endpoint: from.endpoint
     )
     let credentials = try from.credentials ?? GoogleAuth.Credentials(environment: environment)
     self.init(
@@ -65,7 +64,7 @@ public import Foundation
     )
   }
 
-  @_spi(GoogleCloudInternal) public convenience init(
+  public convenience init(
     _ inner: any _HTTPClientProtocol,
     endpoint: _ResolvedEndpoint,
     credentials: GoogleAuth.Credentials? = nil,
@@ -101,10 +100,9 @@ public import Foundation
       configured: universeDomain,
       environment: [:]
     )
-    let resolvedEndpoint = try _ResolvedEndpoint.resolve(
-      endpoint: endpoint,
-      defaultEndpoint: defaultEndpoint ?? endpoint,
-      universeDomain: resolvedUniverse
+    let resolvedEndpoint = try _ServiceEndpoint.parseLegacy(defaultEndpoint ?? endpoint).resolve(
+      universeDomain: resolvedUniverse,
+      endpoint: endpoint
     )
     self.init(
       inner,

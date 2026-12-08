@@ -64,14 +64,14 @@ public final class _GRPCClient: Sendable {
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
+    let parsedDefault = try _ServiceEndpoint.parseLegacy(defaultEndpoint, allowsBareHost: true)
     let universeDomain = _UniverseDomain.resolveClient(
       configured: options.universeDomain,
       environment: environment
     )
-    let resolvedEndpoint = try _ResolvedEndpoint.resolve(
-      endpoint: options.endpoint,
-      defaultEndpoint: defaultEndpoint,
+    let resolvedEndpoint = try parsedDefault.resolve(
       universeDomain: universeDomain,
+      endpoint: options.endpoint,
       allowsBareHost: true
     )
     self.endpoint = resolvedEndpoint
