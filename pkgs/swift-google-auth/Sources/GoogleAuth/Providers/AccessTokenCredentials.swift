@@ -26,7 +26,7 @@ struct AccessTokenCredentials: CredentialsProvider, AccessTokenProvider, Sendabl
   init(config: AccessTokenConfig) {
     self.provider = config.provider
     self.quotaProjectID = nonEmpty(config.quotaProjectID)
-    self.universeDomain = _UniverseDomain.resolveAuth(config.universeDomain)
+    self.universeDomain = _UniverseDomain.resolveAuth(configured: config.universeDomain)
   }
 
   func accessToken() async throws -> AccessToken {

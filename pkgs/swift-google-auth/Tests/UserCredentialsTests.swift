@@ -956,15 +956,13 @@ import Testing
     }
   }
 
-  @Test func tokenURIVerifiesHTTPSDefaultUniverseAndPropagatesGatewayHostHeader() async throws {
+  @Test func tokenURIValidatesHTTPSAndSendsFixedURLWithoutHostRewrite() async throws {
     for badTokenURI in [
       "http://oauth2.googleapis.com/token",
       "http://attacker.example/token",
       "https://user:pass@oauth2.googleapis.com/token",
       "https://oauth2.googleapis.com/token#frag",
-      "https://oauth2.apis-tpclp.goog/token",
-      "https://private.apis-tpclp.goog/token",
-      "https://attacker-bucket.storage.googleapis.com/token",
+      "https://[]/token",
     ] {
       let badData = UserAccountData(
         type: "authorized_user",
@@ -983,66 +981,44 @@ import Testing
       }
     }
 
-    // Shared gateway `token_uri` (`private.googleapis.com`) forwards `Host: oauth2.googleapis.com`.
+    // Explicit `token_uri` values (including legacy `www.googleapis.com`, shared VIPs, and custom
+    // enterprise proxies) are treated as fixed URLs without rewriting the `Host` header.
     let responseJSON = Data(
-      #"{"access_token":"gateway-user-tok","expires_in":3600,"token_type":"Bearer"}"#.utf8
+      #"{"access_token":"fixed-user-tok","expires_in":3600,"token_type":"Bearer"}"#.utf8
     )
-    let mock = MockHTTPClient([
-      { request in
-        #expect(request.url == "https://private.googleapis.com/token")
-        #expect(request.headers["Host"] == ["oauth2.googleapis.com"])
-        return HTTPClientResponse(
-          version: .http2,
-          status: .ok,
-          headers: .init([("Content-Type", "application/json")]),
-          body: .bytes(.init(data: responseJSON))
-        )
-      }
-    ])
-    let gatewayData = UserAccountData(
-      type: "authorized_user",
-      clientId: "cid",
-      clientSecret: "csecret",
-      refreshToken: "rtoken",
-      tokenUri: "https://private.googleapis.com/token",
-      quotaProjectId: nil,
-      universeDomain: nil
-    )
-    let gatewayCreds = try UserCredentials(
-      user: gatewayData,
-      httpClient: AuthHTTPClient(mock: mock)
-    )
-    let headers = try await gatewayCreds.headers()
-    #expect(headers["Authorization"] == "Bearer gateway-user-tok")
-
-    // Legacy `https://www.googleapis.com/oauth2/v4/token` must not rewrite `Host: oauth2.googleapis.com`.
-    let legacyMock = MockHTTPClient([
-      { request in
-        #expect(request.url == "https://www.googleapis.com/oauth2/v4/token")
-        #expect(request.headers["Host"].isEmpty)
-        return HTTPClientResponse(
-          version: .http2,
-          status: .ok,
-          headers: .init([("Content-Type", "application/json")]),
-          body: .bytes(.init(data: responseJSON))
-        )
-      }
-    ])
-    let legacyData = UserAccountData(
-      type: "authorized_user",
-      clientId: "cid",
-      clientSecret: "csecret",
-      refreshToken: "rtoken",
-      tokenUri: "https://www.googleapis.com/oauth2/v4/token",
-      quotaProjectId: nil,
-      universeDomain: nil
-    )
-    let legacyCreds = try UserCredentials(
-      user: legacyData,
-      httpClient: AuthHTTPClient(mock: legacyMock)
-    )
-    let legacyHeaders = try await legacyCreds.headers()
-    #expect(legacyHeaders["Authorization"] == "Bearer gateway-user-tok")
+    for tokenURI in [
+      "https://www.googleapis.com/oauth2/v4/token",
+      "https://private.googleapis.com/token",
+      "https://www.corp.example.com/oauth2/token",
+    ] {
+      let mock = MockHTTPClient([
+        { request in
+          #expect(request.url == tokenURI)
+          #expect(request.headers["Host"].isEmpty)
+          return HTTPClientResponse(
+            version: .http2,
+            status: .ok,
+            headers: .init([("Content-Type", "application/json")]),
+            body: .bytes(.init(data: responseJSON))
+          )
+        }
+      ])
+      let data = UserAccountData(
+        type: "authorized_user",
+        clientId: "cid",
+        clientSecret: "csecret",
+        refreshToken: "rtoken",
+        tokenUri: tokenURI,
+        quotaProjectId: nil,
+        universeDomain: nil
+      )
+      let creds = try UserCredentials(
+        user: data,
+        httpClient: AuthHTTPClient(mock: mock)
+      )
+      let headers = try await creds.headers()
+      #expect(headers["Authorization"] == "Bearer fixed-user-tok")
+    }
   }
 
   @Test func emptyTokenURIFallsBackToDefaultEndpoint() async throws {
