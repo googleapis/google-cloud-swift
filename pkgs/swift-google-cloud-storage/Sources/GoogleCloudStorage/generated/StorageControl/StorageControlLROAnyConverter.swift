@@ -15,10 +15,6 @@
 // limitations under the License.
 
 @_spi(GoogleCloudInternal) import GoogleGax
-import GoogleIAMV1
-import GoogleLongRunning
-import GoogleRpc
-import GoogleType
 import GoogleWKT
 internal import StorageControlProtos
 @_spi(GoogleCloudInternal) import GoogleWKTConvert
