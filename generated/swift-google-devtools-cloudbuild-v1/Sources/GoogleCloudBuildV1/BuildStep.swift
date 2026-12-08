@@ -137,6 +137,9 @@ public struct BuildStep: Codable, Equatable, GoogleWKT._AnyPackable,
   /// in BuildOption.
   public var automapSubstitutions: Swift.Bool? = nil
 
+  /// Declaration of results for this build step.
+  public var results: [StepResult] = []
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `BuildStep`.
@@ -180,6 +183,7 @@ public struct BuildStep: Codable, Equatable, GoogleWKT._AnyPackable,
     static let allowExitCodes = CodingKeys(stringValue: "allowExitCodes")
     static let script = CodingKeys(stringValue: "script")
     static let automapSubstitutions = CodingKeys(stringValue: "automapSubstitutions")
+    static let results = CodingKeys(stringValue: "results")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
@@ -200,6 +204,7 @@ public struct BuildStep: Codable, Equatable, GoogleWKT._AnyPackable,
       "allowExitCodes",
       "script",
       "automapSubstitutions",
+      "results",
     ]
   }
 
@@ -252,6 +257,9 @@ public struct BuildStep: Codable, Equatable, GoogleWKT._AnyPackable,
     }
     self.automapSubstitutions = try container.decodeIfPresent(
       Swift.Bool.self, forKey: .automapSubstitutions)
+    if let value = try container.decodeIfPresent([StepResult].self, forKey: .results) {
+      self.results = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -280,6 +288,7 @@ public struct BuildStep: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.allowExitCodes, forKey: .allowExitCodes)
     try container.encode(self.script, forKey: .script)
     try container.encodeIfPresent(self.automapSubstitutions, forKey: .automapSubstitutions)
+    try container.encode(self.results, forKey: .results)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

@@ -45,6 +45,7 @@ To enable additional traits alongside the defaults, specify them in `Package.swi
 | `ReasoningEngineExecutionService` | No | ``ReasoningEngineExecutionServiceClient`` |
 | `ReasoningEngineService` | No | ``ReasoningEngineServiceClient`` |
 | `ScheduleService` | No | ``ScheduleServiceClient`` |
+| `SemanticGovernancePolicyService` | No | ``SemanticGovernancePolicyServiceClient`` |
 | `SessionService` | No | ``SessionServiceClient`` |
 | `SpecialistPoolService` | No | ``SpecialistPoolServiceClient`` |
 | `TensorboardService` | No | ``TensorboardServiceClient`` |

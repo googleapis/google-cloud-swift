@@ -43,7 +43,6 @@
       /// The request ID must be
       /// a valid UUID with the exception that zero UUID is not supported
       /// (00000000-0000-0000-0000-000000000000).
-      /// end_interface: MixerMutationRequestBuilder
       public var requestId: Swift.String? = nil
 
       @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -446,7 +445,6 @@
       /// The request ID must be
       /// a valid UUID with the exception that zero UUID is not supported
       /// (00000000-0000-0000-0000-000000000000).
-      /// end_interface: MixerMutationRequestBuilder
       public var requestId: Swift.String? = nil
 
       /// Synthetic request body field for the [insert()][google.cloud.compute.v1.interconnectAttachmentGroups.insert] method.
@@ -600,6 +598,9 @@
       ///
       /// You cannot combine constraints on multiple fields using regular
       /// expressions.
+      ///
+      /// Note: For non-aggregated `list` requests, `filter` and `orderBy` cannot be
+      /// combined in the same request.
       public var filter: Swift.String? = nil
 
       /// The maximum number of results per page that should be returned.
@@ -618,8 +619,14 @@
       /// reverse chronological order (newest result first). Use this to sort
       /// resources like operations so that the newest operation is returned first.
       ///
-      /// Currently, only sorting by `name` or
-      /// `creationTimestamp desc` is supported.
+      /// Currently, only sorting by `name` (or `name asc`) and
+      /// `creationTimestamp desc` is supported. Sorting by `name desc` or
+      /// `creationTimestamp` (which defaults to ascending order) is not supported.
+      ///
+      /// For `aggregatedList` requests, `orderBy` sorts resources within each
+      /// individual location (`zones/*`, `regions/*`, or `global`) rather than
+      /// across all locations. For non-aggregated `list` requests, `orderBy` cannot
+      /// be combined with `filter` in the same request.
       public var orderBy: Swift.String? = nil
 
       /// Specifies a page token to use. Set `pageToken` to the
@@ -745,7 +752,6 @@
       /// The request ID must be
       /// a valid UUID with the exception that zero UUID is not supported
       /// (00000000-0000-0000-0000-000000000000).
-      /// end_interface: MixerMutationRequestBuilder
       public var requestId: Swift.String? = nil
 
       /// The list of fields to update.

@@ -217,6 +217,10 @@ extension Clients {
       request: ListSharedTemplateRevisionsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudDesignCenterV1.ListSharedTemplateRevisionsResponse
 
+    func fetchSharedTemplateRevisionAssessmentReport(
+      request: FetchSharedTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse
+
     func createCatalogTemplateRevision(
       request: CreateCatalogTemplateRevisionRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
@@ -228,6 +232,11 @@ extension Clients {
     func listCatalogTemplateRevisions(
       request: ListCatalogTemplateRevisionsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudDesignCenterV1.ListCatalogTemplateRevisionsResponse
+
+    func fetchCatalogTemplateRevisionAssessmentReport(
+      request: FetchCatalogTemplateRevisionAssessmentReportRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse
 
     func deleteCatalogTemplateRevision(
       request: DeleteCatalogTemplateRevisionRequest, options: GoogleGax.RequestOptions

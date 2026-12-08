@@ -778,6 +778,24 @@ extension Clients {
         })
     }
 
+    public func fetchSharedTemplateRevisionAssessmentReport(
+      request: FetchSharedTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse
+    {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "fetchSharedTemplateRevisionAssessmentReport",
+        action: {
+          (r: FetchSharedTemplateRevisionAssessmentReportRequest, o: GoogleGax.RequestOptions)
+            async throws
+            -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse
+          in
+          return try await self.inner.fetchSharedTemplateRevisionAssessmentReport(
+            request: r, options: o)
+        })
+    }
+
     public func createCatalogTemplateRevision(
       request: CreateCatalogTemplateRevisionRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation {
@@ -820,6 +838,25 @@ extension Clients {
             -> GoogleCloudDesignCenterV1.ListCatalogTemplateRevisionsResponse
           in
           return try await self.inner.listCatalogTemplateRevisions(request: r, options: o)
+        })
+    }
+
+    public func fetchCatalogTemplateRevisionAssessmentReport(
+      request: FetchCatalogTemplateRevisionAssessmentReportRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse
+    {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "fetchCatalogTemplateRevisionAssessmentReport",
+        action: {
+          (r: FetchCatalogTemplateRevisionAssessmentReportRequest, o: GoogleGax.RequestOptions)
+            async throws
+            -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse
+          in
+          return try await self.inner.fetchCatalogTemplateRevisionAssessmentReport(
+            request: r, options: o)
         })
     }
 

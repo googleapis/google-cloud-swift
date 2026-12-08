@@ -53,6 +53,7 @@ public struct Source: Codable, Equatable, GoogleWKT._AnyPackable,
     static let gitSource = CodingKeys(stringValue: "gitSource")
     static let storageSourceManifest = CodingKeys(stringValue: "storageSourceManifest")
     static let connectedRepository = CodingKeys(stringValue: "connectedRepository")
+    static let developerConnectConfig = CodingKeys(stringValue: "developerConnectConfig")
 
     static let _knownKeys: Set<Swift.String> = [
       "storageSource",
@@ -60,6 +61,7 @@ public struct Source: Codable, Equatable, GoogleWKT._AnyPackable,
       "gitSource",
       "storageSourceManifest",
       "connectedRepository",
+      "developerConnectConfig",
     ]
   }
 
@@ -96,6 +98,11 @@ public struct Source: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       try sourceCheckAndSet(.connectedRepository(connectedRepository))
     }
+    if let developerConnectConfig = try container.decodeIfPresent(
+      DeveloperConnectConfig.self, forKey: .developerConnectConfig)
+    {
+      try sourceCheckAndSet(.developerConnectConfig(developerConnectConfig))
+    }
     self.source = source
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -118,6 +125,8 @@ public struct Source: Codable, Equatable, GoogleWKT._AnyPackable,
         try container.encodeIfPresent(value, forKey: .storageSourceManifest)
       case .connectedRepository(let value):
         try container.encodeIfPresent(value, forKey: .connectedRepository)
+      case .developerConnectConfig(let value):
+        try container.encodeIfPresent(value, forKey: .developerConnectConfig)
       }
     }
     for (key, value) in self._unknownFields.json {
@@ -141,6 +150,8 @@ public struct Source: Codable, Equatable, GoogleWKT._AnyPackable,
     /// Optional. If provided, get the source from this 2nd-gen Google Cloud
     /// Build repository resource.
     indirect case connectedRepository(ConnectedRepository)
+    /// If provided, get the source from this Developer Connect config.
+    indirect case developerConnectConfig(DeveloperConnectConfig)
   }
 
   /// The type URL for `Source`: `"type.googleapis.com/google.devtools.cloudbuild.v1.Source"`.

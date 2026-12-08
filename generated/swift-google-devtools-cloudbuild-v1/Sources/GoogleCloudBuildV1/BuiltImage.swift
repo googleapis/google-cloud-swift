@@ -33,6 +33,10 @@ public struct BuiltImage: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Output only. Path to the artifact in Artifact Registry.
   public var artifactRegistryPackage: Swift.String = Swift.String()
 
+  /// Output only. The OCI media type of the artifact. Non-OCI images, such as
+  /// Docker images, will have an unspecified value.
+  public var ociMediaType: BuiltImage.OCIMediaType = BuiltImage.OCIMediaType()
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `BuiltImage`.
@@ -62,12 +66,14 @@ public struct BuiltImage: Codable, Equatable, GoogleWKT._AnyPackable,
     static let digest = CodingKeys(stringValue: "digest")
     static let pushTiming = CodingKeys(stringValue: "pushTiming")
     static let artifactRegistryPackage = CodingKeys(stringValue: "artifactRegistryPackage")
+    static let ociMediaType = CodingKeys(stringValue: "ociMediaType")
 
     static let _knownKeys: Set<Swift.String> = [
       "name",
       "digest",
       "pushTiming",
       "artifactRegistryPackage",
+      "ociMediaType",
     ]
   }
 
@@ -85,6 +91,11 @@ public struct BuiltImage: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       self.artifactRegistryPackage = value
     }
+    if let value = try container.decodeIfPresent(
+      BuiltImage.OCIMediaType.self, forKey: .ociMediaType)
+    {
+      self.ociMediaType = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -97,8 +108,132 @@ public struct BuiltImage: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.digest, forKey: .digest)
     try container.encodeIfPresent(self.pushTiming, forKey: .pushTiming)
     try container.encode(self.artifactRegistryPackage, forKey: .artifactRegistryPackage)
+    if self.ociMediaType != BuiltImage.OCIMediaType() {
+      try container.encode(self.ociMediaType, forKey: .ociMediaType)
+    }
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
+    }
+  }
+
+  /// Possible values for the OCI media type of the artifact.
+  /// See https://specs.opencontainers.org/image-spec/media-types/ for more
+  /// details.
+  ///
+  /// - Note: Adding cases to this enumeration is not considered a breaking change.
+  ///   Always include an `@unknown default:` case when switching over this type.
+  ///   Do not pattern-match against `unknownStringValue` or `unknownIntValue`
+  ///   expecting specific values to remain unparsed; future releases may promote
+  ///   them to named cases.
+  public enum OCIMediaType: Codable, Equatable, Hashable, Sendable {
+    /// Default value.
+    case unspecified
+    /// The artifact is an image manifest, which represents a single image with
+    /// all its layers.
+    case imageManifest
+    /// The artifact is an image index, which can contain a list of image
+    /// manifests.
+    case imageIndex
+    /// Encodes an unknown integer value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific integer values in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownIntValue(Int)
+    /// Encodes an unknown string value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific string literals in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownStringValue(String)
+
+    public init() {
+      self = .unspecified
+    }
+
+    /// Returns the integer value associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown string value, this returns `nil`.
+    public var intValue: Int? {
+      switch self {
+      case .unspecified: return 0
+      case .imageManifest: return 1
+      case .imageIndex: return 2
+      case .unknownIntValue(let v): return v
+      case .unknownStringValue: return nil
+      }
+    }
+
+    /// Returns the string value (or name) associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown integer value, this returns `nil`.
+    public var stringValue: Swift.String? {
+      switch self {
+      case .unspecified: return "OCI_MEDIA_TYPE_UNSPECIFIED"
+      case .imageManifest: return "IMAGE_MANIFEST"
+      case .imageIndex: return "IMAGE_INDEX"
+      case .unknownIntValue: return nil
+      case .unknownStringValue(let v): return v
+      }
+    }
+
+    /// Initialize from a string value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownStringValue`](doc:OCIMediaType/unknownStringValue(_:)).
+    public init(stringValue: Swift.String) {
+      switch stringValue {
+      case "OCI_MEDIA_TYPE_UNSPECIFIED": self = .unspecified
+      case "IMAGE_MANIFEST": self = .imageManifest
+      case "IMAGE_INDEX": self = .imageIndex
+      default: self = .unknownStringValue(stringValue)
+      }
+    }
+
+    /// Initialize from an integer value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownIntValue`](doc:OCIMediaType/unknownIntValue(_:)).
+    public init(intValue: Int) {
+      switch intValue {
+      case 0: self = .unspecified
+      case 1: self = .imageManifest
+      case 2: self = .imageIndex
+      default: self = .unknownIntValue(intValue)
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.singleValueContainer()
+      if let v = try? container.decode(Int.self) {
+        self.init(intValue: v)
+        return
+      }
+      if let s = try? container.decode(String.self) {
+        if let v = Int(s) {
+          self.init(intValue: v)
+        } else {
+          self.init(stringValue: s)
+        }
+        return
+      }
+      throw DecodingError.dataCorruptedError(
+        in: container, debugDescription: "Expected enum value, must be integer or string.")
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      switch self {
+      case .unspecified: return try container.encode("OCI_MEDIA_TYPE_UNSPECIFIED")
+      case .imageManifest: return try container.encode("IMAGE_MANIFEST")
+      case .imageIndex: return try container.encode("IMAGE_INDEX")
+      case .unknownIntValue(let v): return try container.encode(v)
+      case .unknownStringValue(let v): return try container.encode(v)
+      }
     }
   }
 

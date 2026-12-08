@@ -317,9 +317,9 @@
     /// values:
     ///
     ///
-    ///      - https://www.googleapis.com/compute/v1/projects/project/global/machineImages/machineImage
-    ///    - projects/project/global/machineImages/machineImage
-    ///      - global/machineImages/machineImage
+    ///      - `https://www.googleapis.com/compute/v1/projects/{project}/global/machineImages/{machineImage}`
+    ///      - `projects/{project}/global/machineImages/{machineImage}`
+    ///      - `global/machineImages/{machineImage}`
     public var sourceMachineImage: Swift.String? = nil
 
     /// The device name of a disk within a given machine image. The

@@ -22,6 +22,22 @@
 public struct GitHubEnterpriseSecrets: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
+  /// The resource name for the private key secret.
+  @available(*, deprecated)
+  public var privateKeyName: Swift.String = Swift.String()
+
+  /// The resource name for the webhook secret in Secret Manager.
+  @available(*, deprecated)
+  public var webhookSecretName: Swift.String = Swift.String()
+
+  /// The resource name for the OAuth secret in Secret Manager.
+  @available(*, deprecated)
+  public var oauthSecretName: Swift.String = Swift.String()
+
+  /// The resource name for the OAuth client ID secret in Secret Manager.
+  @available(*, deprecated)
+  public var oauthClientIdName: Swift.String = Swift.String()
+
   /// The resource name for the private key secret version.
   public var privateKeyVersionName: Swift.String = Swift.String()
 
@@ -44,7 +60,7 @@ public struct GitHubEnterpriseSecrets: Codable, Equatable, GoogleWKT._AnyPackabl
   /// Commonly used to initialize the value, for example:
   ///
   /// ```
-  /// let value = GitHubEnterpriseSecrets().with { $0.privateKeyVersionName = ... }
+  /// let value = GitHubEnterpriseSecrets().with { $0.privateKeyName = ... }
   /// ```
   @inlinable
   public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
@@ -59,12 +75,20 @@ public struct GitHubEnterpriseSecrets: Codable, Equatable, GoogleWKT._AnyPackabl
     init(stringValue: Swift.String) { self.stringValue = stringValue }
     init?(intValue: Swift.Int) { nil }
 
+    static let privateKeyName = CodingKeys(stringValue: "privateKeyName")
+    static let webhookSecretName = CodingKeys(stringValue: "webhookSecretName")
+    static let oauthSecretName = CodingKeys(stringValue: "oauthSecretName")
+    static let oauthClientIdName = CodingKeys(stringValue: "oauthClientIdName")
     static let privateKeyVersionName = CodingKeys(stringValue: "privateKeyVersionName")
     static let webhookSecretVersionName = CodingKeys(stringValue: "webhookSecretVersionName")
     static let oauthSecretVersionName = CodingKeys(stringValue: "oauthSecretVersionName")
     static let oauthClientIdVersionName = CodingKeys(stringValue: "oauthClientIdVersionName")
 
     static let _knownKeys: Set<Swift.String> = [
+      "privateKeyName",
+      "webhookSecretName",
+      "oauthSecretName",
+      "oauthClientIdName",
       "privateKeyVersionName",
       "webhookSecretVersionName",
       "oauthSecretVersionName",
@@ -72,8 +96,23 @@ public struct GitHubEnterpriseSecrets: Codable, Equatable, GoogleWKT._AnyPackabl
     ]
   }
 
+  #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored)
+  #endif
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .privateKeyName) {
+      self.privateKeyName = value
+    }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .webhookSecretName) {
+      self.webhookSecretName = value
+    }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .oauthSecretName) {
+      self.oauthSecretName = value
+    }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .oauthClientIdName) {
+      self.oauthClientIdName = value
+    }
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .privateKeyVersionName)
     {
       self.privateKeyVersionName = value
@@ -98,8 +137,15 @@ public struct GitHubEnterpriseSecrets: Codable, Equatable, GoogleWKT._AnyPackabl
     }
   }
 
+  #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored)
+  #endif
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(self.privateKeyName, forKey: .privateKeyName)
+    try container.encode(self.webhookSecretName, forKey: .webhookSecretName)
+    try container.encode(self.oauthSecretName, forKey: .oauthSecretName)
+    try container.encode(self.oauthClientIdName, forKey: .oauthClientIdName)
     try container.encode(self.privateKeyVersionName, forKey: .privateKeyVersionName)
     try container.encode(self.webhookSecretVersionName, forKey: .webhookSecretVersionName)
     try container.encode(self.oauthSecretVersionName, forKey: .oauthSecretVersionName)

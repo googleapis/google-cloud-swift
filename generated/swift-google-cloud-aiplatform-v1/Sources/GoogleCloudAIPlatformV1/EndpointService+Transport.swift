@@ -3363,6 +3363,33 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/ui/\(pathVariable0)/operations"
+            var query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            let encoder = GoogleGax._QueryParameterEncoder()
+            query.append(contentsOf: try encoder.encode(request.filter, prefix: "filter"))
+            query.append(contentsOf: try encoder.encode(request.pageSize, prefix: "pageSize"))
+            query.append(contentsOf: try encoder.encode(request.pageToken, prefix: "pageToken"))
+            query.append(
+              contentsOf: try encoder.encode(
+                request.returnPartialSuccess, prefix: "returnPartialSuccess"))
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/specialistPools/"), .singleWildcard,
                 ],
                 fieldName: "name")
@@ -4460,6 +4487,33 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0)/operations"
+            var query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            let encoder = GoogleGax._QueryParameterEncoder()
+            query.append(contentsOf: try encoder.encode(request.filter, prefix: "filter"))
+            query.append(contentsOf: try encoder.encode(request.pageSize, prefix: "pageSize"))
+            query.append(contentsOf: try encoder.encode(request.pageToken, prefix: "pageToken"))
+            query.append(
+              contentsOf: try encoder.encode(
+                request.returnPartialSuccess, prefix: "returnPartialSuccess"))
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/studies/"), .singleWildcard,
                 ],
                 fieldName: "name")
@@ -4957,6 +5011,30 @@
                   .literal("reasoningEngines/"), .singleWildcard, .literal("/sessions/"),
                   .singleWildcard,
                 ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0)/operations"
+            var query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            let encoder = GoogleGax._QueryParameterEncoder()
+            query.append(contentsOf: try encoder.encode(request.filter, prefix: "filter"))
+            query.append(contentsOf: try encoder.encode(request.pageSize, prefix: "pageSize"))
+            query.append(contentsOf: try encoder.encode(request.pageToken, prefix: "pageToken"))
+            query.append(
+              contentsOf: try encoder.encode(
+                request.returnPartialSuccess, prefix: "returnPartialSuccess"))
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [.literal("semanticGovernancePolicies/"), .singleWildcard],
                 fieldName: "name")
             else {
               return nil
@@ -5523,6 +5601,19 @@
               request.name as Swift.String?,
               matching: [
                 .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                 .literal("/specialistPools/"), .singleWildcard,
               ],
               fieldName: "name",
@@ -6060,6 +6151,19 @@
               request.name as Swift.String?,
               matching: [
                 .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                 .literal("/studies/"), .singleWildcard,
               ],
               fieldName: "name",
@@ -6306,6 +6410,16 @@
               ],
               fieldName: "name",
               expecting: "reasoningEngines/*/sessions/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [.literal("semanticGovernancePolicies/"), .singleWildcard],
+              fieldName: "name",
+              expecting: "semanticGovernancePolicies/*"
             )
             paths.append(builder.build())
           }
@@ -7209,6 +7323,27 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/ui/\(pathVariable0)"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/specialistPools/"), .singleWildcard, .literal("/operations/"),
                   .singleWildcard,
                 ],
@@ -8112,6 +8247,27 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0)"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
@@ -8429,6 +8585,26 @@
                 matching: [
                   .literal("reasoningEngines/"), .singleWildcard, .literal("/sessions/"),
                   .singleWildcard, .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0)"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
             else {
@@ -9021,6 +9197,20 @@
               ],
               fieldName: "name",
               expecting: "projects/*/locations/*/schedules/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
             )
             paths.append(builder.build())
           }
@@ -9632,6 +9822,20 @@
               request.name as Swift.String?,
               matching: [
                 .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                 .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
               ],
               fieldName: "name",
@@ -9847,6 +10051,19 @@
               ],
               fieldName: "name",
               expecting: "reasoningEngines/*/sessions/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "semanticGovernancePolicies/*/operations/*"
             )
             paths.append(builder.build())
           }
@@ -10667,6 +10884,27 @@
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/schedules/"), .singleWildcard, .literal("/operations/"),
                   .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/ui/\(pathVariable0)"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.DELETE) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
             else {
@@ -11588,6 +11826,27 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0)"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.DELETE) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
@@ -11905,6 +12164,26 @@
                 matching: [
                   .literal("reasoningEngines/"), .singleWildcard, .literal("/sessions/"),
                   .singleWildcard, .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0)"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.DELETE) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
             else {
@@ -12454,6 +12733,20 @@
               ],
               fieldName: "name",
               expecting: "projects/*/locations/*/schedules/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
             )
             paths.append(builder.build())
           }
@@ -13064,6 +13357,20 @@
               request.name as Swift.String?,
               matching: [
                 .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                 .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
               ],
               fieldName: "name",
@@ -13279,6 +13586,19 @@
               ],
               fieldName: "name",
               expecting: "reasoningEngines/*/sessions/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "semanticGovernancePolicies/*/operations/*"
             )
             paths.append(builder.build())
           }
@@ -14161,6 +14481,27 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/ui/\(pathVariable0):cancel"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.POST) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/specialistPools/"), .singleWildcard, .literal("/operations/"),
                   .singleWildcard,
                 ],
@@ -14980,6 +15321,27 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0):cancel"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.POST) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
@@ -15192,6 +15554,26 @@
                 matching: [
                   .literal("reasoningEngines/"), .singleWildcard, .literal("/sessions/"),
                   .singleWildcard, .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0):cancel"
+            let query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.POST) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
             else {
@@ -15779,6 +16161,20 @@
               request.name as Swift.String?,
               matching: [
                 .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                 .literal("/specialistPools/"), .singleWildcard, .literal("/operations/"),
                 .singleWildcard,
               ],
@@ -16325,6 +16721,20 @@
               request.name as Swift.String?,
               matching: [
                 .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                 .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
               ],
               fieldName: "name",
@@ -16470,6 +16880,19 @@
               ],
               fieldName: "name",
               expecting: "reasoningEngines/*/sessions/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "semanticGovernancePolicies/*/operations/*"
             )
             paths.append(builder.build())
           }
@@ -17412,6 +17835,29 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/ui/\(pathVariable0):wait"
+            var query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            let encoder = GoogleGax._QueryParameterEncoder()
+            query.append(contentsOf: try encoder.encode(request.timeout, prefix: "timeout"))
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.POST) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/specialistPools/"), .singleWildcard, .literal("/operations/"),
                   .singleWildcard,
                 ],
@@ -18400,6 +18846,29 @@
                 request.name as Swift.String?,
                 matching: [
                   .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                  .literal("/semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0):wait"
+            var query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            let encoder = GoogleGax._QueryParameterEncoder()
+            query.append(contentsOf: try encoder.encode(request.timeout, prefix: "timeout"))
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.POST) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                   .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
@@ -18747,6 +19216,28 @@
                 matching: [
                   .literal("reasoningEngines/"), .singleWildcard, .literal("/sessions/"),
                   .singleWildcard, .literal("/operations/"), .singleWildcard,
+                ],
+                fieldName: "name")
+            else {
+              return nil
+            }
+            let path = "/v1/\(pathVariable0):wait"
+            var query = [
+              URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+            ]
+            let encoder = GoogleGax._QueryParameterEncoder()
+            query.append(contentsOf: try encoder.encode(request.timeout, prefix: "timeout"))
+            return (path, query)
+          }() {
+            return (candidate.0, candidate.1, { $0.setMethod(.POST) })
+          }
+          if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+            guard
+              let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+                request.name as Swift.String?,
+                matching: [
+                  .literal("semanticGovernancePolicies/"), .singleWildcard,
+                  .literal("/operations/"), .singleWildcard,
                 ],
                 fieldName: "name")
             else {
@@ -19314,6 +19805,20 @@
               ],
               fieldName: "name",
               expecting: "projects/*/locations/*/schedules/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
             )
             paths.append(builder.build())
           }
@@ -19924,6 +20429,20 @@
               request.name as Swift.String?,
               matching: [
                 .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "projects/*/locations/*/semanticGovernancePolicies/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
                 .literal("/studies/"), .singleWildcard, .literal("/operations/"), .singleWildcard,
               ],
               fieldName: "name",
@@ -20139,6 +20658,19 @@
               ],
               fieldName: "name",
               expecting: "reasoningEngines/*/sessions/*/operations/*"
+            )
+            paths.append(builder.build())
+          }
+          do {
+            var builder = GoogleGax._PathMismatchBuilder()
+            builder.maybeAdd(
+              request.name as Swift.String?,
+              matching: [
+                .literal("semanticGovernancePolicies/"), .singleWildcard, .literal("/operations/"),
+                .singleWildcard,
+              ],
+              fieldName: "name",
+              expecting: "semanticGovernancePolicies/*/operations/*"
             )
             paths.append(builder.build())
           }

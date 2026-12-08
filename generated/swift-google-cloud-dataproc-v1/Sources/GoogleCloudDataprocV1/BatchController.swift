@@ -141,6 +141,342 @@ public final class BatchControllerClient: Clients.BatchControllerProtocol, Senda
     try await self.inner.deleteBatch(request: request, options: options)
   }
 
+  /// Obtain high level information and list of Spark Applications corresponding
+  /// to a batch
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplications")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplications(request:)``
+  /// - ``searchSparkApplicationsByItems(parent:)``
+  /// - ``searchSparkApplicationsByItems(request:)``
+  /// - ``searchSparkApplicationsByItems(request:options:)``
+  public func searchSparkApplications(
+    request: SearchSparkApplicationsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationsResponse {
+    try await self.inner.searchSparkApplications(request: request, options: options)
+  }
+
+  /// Obtain high level information corresponding to a single Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplication")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplication(name:parent:)``
+  /// - ``accessSparkApplication(request:)``
+  public func accessSparkApplication(
+    request: AccessSparkApplicationRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationResponse {
+    try await self.inner.accessSparkApplication(request: request, options: options)
+  }
+
+  /// Obtain list of spark jobs corresponding to a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationJobs(request:)``
+  /// - ``searchSparkApplicationJobsByItems(name:parent:)``
+  /// - ``searchSparkApplicationJobsByItems(request:)``
+  /// - ``searchSparkApplicationJobsByItems(request:options:)``
+  public func searchSparkApplicationJobs(
+    request: SearchSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationJobsResponse {
+    try await self.inner.searchSparkApplicationJobs(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to a spark job for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationJob")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationJob(name:parent:jobId:)``
+  /// - ``accessSparkApplicationJob(request:)``
+  public func accessSparkApplicationJob(
+    request: AccessSparkApplicationJobRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationJobResponse {
+    try await self.inner.accessSparkApplicationJob(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to stages for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationStages(request:)``
+  /// - ``searchSparkApplicationStagesByItems(name:parent:)``
+  /// - ``searchSparkApplicationStagesByItems(request:)``
+  /// - ``searchSparkApplicationStagesByItems(request:options:)``
+  public func searchSparkApplicationStages(
+    request: SearchSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStagesResponse {
+    try await self.inner.searchSparkApplicationStages(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to a spark stage attempts for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttempts")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationStageAttempts(request:)``
+  /// - ``searchSparkApplicationStageAttemptsByItems(name:parent:stageId:)``
+  /// - ``searchSparkApplicationStageAttemptsByItems(request:)``
+  /// - ``searchSparkApplicationStageAttemptsByItems(request:options:)``
+  public func searchSparkApplicationStageAttempts(
+    request: SearchSparkApplicationStageAttemptsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptsResponse {
+    try await self.inner.searchSparkApplicationStageAttempts(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to a spark stage attempt for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationStageAttempt")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationStageAttempt(name:parent:stageId:stageAttemptId:)``
+  /// - ``accessSparkApplicationStageAttempt(request:)``
+  public func accessSparkApplicationStageAttempt(
+    request: AccessSparkApplicationStageAttemptRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageAttemptResponse {
+    try await self.inner.accessSparkApplicationStageAttempt(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to tasks for a spark stage attempt for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationStageAttemptTasks(request:)``
+  /// - ``searchSparkApplicationStageAttemptTasksByItems(name:parent:stageId:stageAttemptId:)``
+  /// - ``searchSparkApplicationStageAttemptTasksByItems(request:)``
+  /// - ``searchSparkApplicationStageAttemptTasksByItems(request:options:)``
+  public func searchSparkApplicationStageAttemptTasks(
+    request: SearchSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptTasksResponse {
+    try await self.inner.searchSparkApplicationStageAttemptTasks(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to executors for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationExecutors(request:)``
+  /// - ``searchSparkApplicationExecutorsByItems(name:parent:)``
+  /// - ``searchSparkApplicationExecutorsByItems(request:)``
+  /// - ``searchSparkApplicationExecutorsByItems(request:options:)``
+  public func searchSparkApplicationExecutors(
+    request: SearchSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorsResponse {
+    try await self.inner.searchSparkApplicationExecutors(request: request, options: options)
+  }
+
+  /// Obtain executor summary with respect to a spark stage attempt.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutorStageSummary")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationExecutorStageSummary(request:)``
+  /// - ``searchSparkApplicationExecutorStageSummaryByItems(name:parent:stageId:stageAttemptId:)``
+  /// - ``searchSparkApplicationExecutorStageSummaryByItems(request:)``
+  /// - ``searchSparkApplicationExecutorStageSummaryByItems(request:options:)``
+  public func searchSparkApplicationExecutorStageSummary(
+    request: SearchSparkApplicationExecutorStageSummaryRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorStageSummaryResponse {
+    try await self.inner.searchSparkApplicationExecutorStageSummary(
+      request: request, options: options)
+  }
+
+  /// Obtain data corresponding to SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationSqlQueries(request:)``
+  /// - ``searchSparkApplicationSqlQueriesByItems(name:parent:)``
+  /// - ``searchSparkApplicationSqlQueriesByItems(request:)``
+  /// - ``searchSparkApplicationSqlQueriesByItems(request:options:)``
+  public func searchSparkApplicationSqlQueries(
+    request: SearchSparkApplicationSqlQueriesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationSqlQueriesResponse {
+    try await self.inner.searchSparkApplicationSqlQueries(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to a particular SQL Query for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationSqlQuery")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationSqlQuery(name:parent:executionId:)``
+  /// - ``accessSparkApplicationSqlQuery(request:)``
+  public func accessSparkApplicationSqlQuery(
+    request: AccessSparkApplicationSqlQueryRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlQueryResponse {
+    try await self.inner.accessSparkApplicationSqlQuery(request: request, options: options)
+  }
+
+  /// Obtain Spark Plan Graph for a Spark Application SQL execution. Limits
+  /// the number of clusters returned as part of the graph to 10000.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationSqlSparkPlanGraph")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationSqlSparkPlanGraph(name:parent:executionId:)``
+  /// - ``accessSparkApplicationSqlSparkPlanGraph(request:)``
+  public func accessSparkApplicationSqlSparkPlanGraph(
+    request: AccessSparkApplicationSqlSparkPlanGraphRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlSparkPlanGraphResponse {
+    try await self.inner.accessSparkApplicationSqlSparkPlanGraph(request: request, options: options)
+  }
+
+  /// Obtain RDD operation graph for a Spark Application Stage. Limits
+  /// the number of clusters returned as part of the graph to 10000.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationStageRddOperationGraph")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationStageRddOperationGraph(name:parent:stageId:)``
+  /// - ``accessSparkApplicationStageRddOperationGraph(request:)``
+  public func accessSparkApplicationStageRddOperationGraph(
+    request: AccessSparkApplicationStageRddOperationGraphRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageRddOperationGraphResponse {
+    try await self.inner.accessSparkApplicationStageRddOperationGraph(
+      request: request, options: options)
+  }
+
+  /// Obtain environment details for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationEnvironmentInfo")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationEnvironmentInfo(name:parent:)``
+  /// - ``accessSparkApplicationEnvironmentInfo(request:)``
+  public func accessSparkApplicationEnvironmentInfo(
+    request: AccessSparkApplicationEnvironmentInfoRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationEnvironmentInfoResponse {
+    try await self.inner.accessSparkApplicationEnvironmentInfo(request: request, options: options)
+  }
+
+  /// Obtain summary of Jobs for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``summarizeSparkApplicationJobs(name:parent:)``
+  /// - ``summarizeSparkApplicationJobs(request:)``
+  public func summarizeSparkApplicationJobs(
+    request: SummarizeSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationJobsResponse {
+    try await self.inner.summarizeSparkApplicationJobs(request: request, options: options)
+  }
+
+  /// Obtain summary of Stages for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``summarizeSparkApplicationStages(name:parent:)``
+  /// - ``summarizeSparkApplicationStages(request:)``
+  public func summarizeSparkApplicationStages(
+    request: SummarizeSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStagesResponse {
+    try await self.inner.summarizeSparkApplicationStages(request: request, options: options)
+  }
+
+  /// Obtain summary of Tasks for a Spark Application Stage Attempt
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``summarizeSparkApplicationStageAttemptTasks(name:parent:stageId:stageAttemptId:)``
+  /// - ``summarizeSparkApplicationStageAttemptTasks(request:)``
+  public func summarizeSparkApplicationStageAttemptTasks(
+    request: SummarizeSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStageAttemptTasksResponse {
+    try await self.inner.summarizeSparkApplicationStageAttemptTasks(
+      request: request, options: options)
+  }
+
+  /// Obtain summary of Executor Summary for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``summarizeSparkApplicationExecutors(name:parent:)``
+  /// - ``summarizeSparkApplicationExecutors(request:)``
+  public func summarizeSparkApplicationExecutors(
+    request: SummarizeSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationExecutorsResponse {
+    try await self.inner.summarizeSparkApplicationExecutors(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to Native SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationNativeSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``searchSparkApplicationNativeSqlQueries(request:)``
+  /// - ``searchSparkApplicationNativeSqlQueriesByItems(name:parent:)``
+  /// - ``searchSparkApplicationNativeSqlQueriesByItems(request:)``
+  /// - ``searchSparkApplicationNativeSqlQueriesByItems(request:options:)``
+  public func searchSparkApplicationNativeSqlQueries(
+    request: SearchSparkApplicationNativeSqlQueriesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationNativeSqlQueriesResponse {
+    try await self.inner.searchSparkApplicationNativeSqlQueries(request: request, options: options)
+  }
+
+  /// Obtain data corresponding to a particular Native SQL Query for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationNativeSqlQuery")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationNativeSqlQuery(name:parent:executionId:)``
+  /// - ``accessSparkApplicationNativeSqlQuery(request:)``
+  public func accessSparkApplicationNativeSqlQuery(
+    request: AccessSparkApplicationNativeSqlQueryRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeSqlQueryResponse {
+    try await self.inner.accessSparkApplicationNativeSqlQuery(request: request, options: options)
+  }
+
+  /// Obtain build data for Native Job
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationNativeBuildInfo")
+  ///
+  /// ## See Also
+  ///
+  /// - ``accessSparkApplicationNativeBuildInfo(name:parent:)``
+  /// - ``accessSparkApplicationNativeBuildInfo(request:)``
+  public func accessSparkApplicationNativeBuildInfo(
+    request: AccessSparkApplicationNativeBuildInfoRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeBuildInfoResponse {
+    try await self.inner.accessSparkApplicationNativeBuildInfo(request: request, options: options)
+  }
+
   /// Sets the access control policy on the specified resource. Replaces
   /// any existing policy.
   ///
@@ -284,6 +620,117 @@ extension Clients {
     func deleteBatch(
       request: DeleteBatchRequest, options: GoogleGax.RequestOptions
     ) async throws
+
+    /// See `BatchControllerClient.searchSparkApplications`.
+    func searchSparkApplications(
+      request: SearchSparkApplicationsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationsResponse
+
+    /// See `BatchControllerClient.accessSparkApplication`.
+    func accessSparkApplication(
+      request: AccessSparkApplicationRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationJobs`.
+    func searchSparkApplicationJobs(
+      request: SearchSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationJobsResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationJob`.
+    func accessSparkApplicationJob(
+      request: AccessSparkApplicationJobRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationJobResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationStages`.
+    func searchSparkApplicationStages(
+      request: SearchSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStagesResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationStageAttempts`.
+    func searchSparkApplicationStageAttempts(
+      request: SearchSparkApplicationStageAttemptsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptsResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationStageAttempt`.
+    func accessSparkApplicationStageAttempt(
+      request: AccessSparkApplicationStageAttemptRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageAttemptResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationStageAttemptTasks`.
+    func searchSparkApplicationStageAttemptTasks(
+      request: SearchSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptTasksResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationExecutors`.
+    func searchSparkApplicationExecutors(
+      request: SearchSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorsResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationExecutorStageSummary`.
+    func searchSparkApplicationExecutorStageSummary(
+      request: SearchSparkApplicationExecutorStageSummaryRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorStageSummaryResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationSqlQueries`.
+    func searchSparkApplicationSqlQueries(
+      request: SearchSparkApplicationSqlQueriesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationSqlQueriesResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationSqlQuery`.
+    func accessSparkApplicationSqlQuery(
+      request: AccessSparkApplicationSqlQueryRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlQueryResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationSqlSparkPlanGraph`.
+    func accessSparkApplicationSqlSparkPlanGraph(
+      request: AccessSparkApplicationSqlSparkPlanGraphRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlSparkPlanGraphResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationStageRddOperationGraph`.
+    func accessSparkApplicationStageRddOperationGraph(
+      request: AccessSparkApplicationStageRddOperationGraphRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageRddOperationGraphResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationEnvironmentInfo`.
+    func accessSparkApplicationEnvironmentInfo(
+      request: AccessSparkApplicationEnvironmentInfoRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationEnvironmentInfoResponse
+
+    /// See `BatchControllerClient.summarizeSparkApplicationJobs`.
+    func summarizeSparkApplicationJobs(
+      request: SummarizeSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationJobsResponse
+
+    /// See `BatchControllerClient.summarizeSparkApplicationStages`.
+    func summarizeSparkApplicationStages(
+      request: SummarizeSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStagesResponse
+
+    /// See `BatchControllerClient.summarizeSparkApplicationStageAttemptTasks`.
+    func summarizeSparkApplicationStageAttemptTasks(
+      request: SummarizeSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStageAttemptTasksResponse
+
+    /// See `BatchControllerClient.summarizeSparkApplicationExecutors`.
+    func summarizeSparkApplicationExecutors(
+      request: SummarizeSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationExecutorsResponse
+
+    /// See `BatchControllerClient.searchSparkApplicationNativeSqlQueries`.
+    func searchSparkApplicationNativeSqlQueries(
+      request: SearchSparkApplicationNativeSqlQueriesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationNativeSqlQueriesResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationNativeSqlQuery`.
+    func accessSparkApplicationNativeSqlQuery(
+      request: AccessSparkApplicationNativeSqlQueryRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeSqlQueryResponse
+
+    /// See `BatchControllerClient.accessSparkApplicationNativeBuildInfo`.
+    func accessSparkApplicationNativeBuildInfo(
+      request: AccessSparkApplicationNativeBuildInfoRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeBuildInfoResponse
 
     /// See `BatchControllerClient.setIamPolicy`.
     func setIamPolicy(
@@ -515,6 +962,1175 @@ extension Clients.BatchControllerProtocol {
       $0.name = name
     }
     try await self.deleteBatch(request: request)
+  }
+
+  /// Obtain high level information and list of Spark Applications corresponding
+  /// to a batch
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplications")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplications(request:options:)``
+  public func searchSparkApplications(request: SearchSparkApplicationsRequest) async throws
+    -> GoogleCloudDataprocV1.SearchSparkApplicationsResponse
+  {
+    try await self.searchSparkApplications(request: request, options: .init())
+  }
+
+  public func searchSparkApplications(
+    request: SearchSparkApplicationsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain high level information and list of Spark Applications corresponding
+  /// to a batch
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplications")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplications(request:options:)``
+  public func searchSparkApplicationsByItems(
+    request: SearchSparkApplicationsRequest
+  ) -> some AsyncSequence<SparkApplication, any Swift.Error> & Sendable {
+    self.searchSparkApplicationsByItems(request: request, options: .init())
+  }
+
+  /// Obtain high level information and list of Spark Applications corresponding
+  /// to a batch
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplications")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplications(request:options:)``
+  public func searchSparkApplicationsByItems(
+    request: SearchSparkApplicationsRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<SparkApplication, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationsResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplications(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain high level information and list of Spark Applications corresponding
+  /// to a batch
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplications")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplications(request:options:)``
+  public func searchSparkApplicationsByItems(
+    parent: Swift.String,
+  ) -> some AsyncSequence<SparkApplication, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationsRequest().with {
+      $0.parent = parent
+    }
+    return self.searchSparkApplicationsByItems(request: request)
+  }
+
+  /// Obtain high level information corresponding to a single Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplication")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplication(request:options:)``
+  public func accessSparkApplication(request: AccessSparkApplicationRequest) async throws
+    -> GoogleCloudDataprocV1.AccessSparkApplicationResponse
+  {
+    try await self.accessSparkApplication(request: request, options: .init())
+  }
+
+  public func accessSparkApplication(
+    request: AccessSparkApplicationRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain high level information corresponding to a single Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplication")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplication(request:options:)``
+  public func accessSparkApplication(
+    name: Swift.String,
+    parent: Swift.String,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationResponse {
+    let request = AccessSparkApplicationRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return try await self.accessSparkApplication(request: request)
+  }
+
+  /// Obtain list of spark jobs corresponding to a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationJobs(request:options:)``
+  public func searchSparkApplicationJobs(request: SearchSparkApplicationJobsRequest) async throws
+    -> GoogleCloudDataprocV1.SearchSparkApplicationJobsResponse
+  {
+    try await self.searchSparkApplicationJobs(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationJobs(
+    request: SearchSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationJobsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain list of spark jobs corresponding to a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationJobs(request:options:)``
+  public func searchSparkApplicationJobsByItems(
+    request: SearchSparkApplicationJobsRequest
+  ) -> some AsyncSequence<JobData, any Swift.Error> & Sendable {
+    self.searchSparkApplicationJobsByItems(request: request, options: .init())
+  }
+
+  /// Obtain list of spark jobs corresponding to a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationJobs(request:options:)``
+  public func searchSparkApplicationJobsByItems(
+    request: SearchSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<JobData, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationJobsResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationJobs(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain list of spark jobs corresponding to a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationJobs(request:options:)``
+  public func searchSparkApplicationJobsByItems(
+    name: Swift.String,
+    parent: Swift.String,
+  ) -> some AsyncSequence<JobData, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationJobsRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return self.searchSparkApplicationJobsByItems(request: request)
+  }
+
+  /// Obtain data corresponding to a spark job for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationJob")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationJob(request:options:)``
+  public func accessSparkApplicationJob(request: AccessSparkApplicationJobRequest) async throws
+    -> GoogleCloudDataprocV1.AccessSparkApplicationJobResponse
+  {
+    try await self.accessSparkApplicationJob(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationJob(
+    request: AccessSparkApplicationJobRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationJobResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to a spark job for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationJob")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationJob(request:options:)``
+  public func accessSparkApplicationJob(
+    name: Swift.String,
+    parent: Swift.String,
+    jobId: Swift.Int64,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationJobResponse {
+    let request = AccessSparkApplicationJobRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.jobId = jobId
+    }
+    return try await self.accessSparkApplicationJob(request: request)
+  }
+
+  /// Obtain data corresponding to stages for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStages(request:options:)``
+  public func searchSparkApplicationStages(request: SearchSparkApplicationStagesRequest)
+    async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStagesResponse
+  {
+    try await self.searchSparkApplicationStages(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationStages(
+    request: SearchSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStagesResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to stages for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStages(request:options:)``
+  public func searchSparkApplicationStagesByItems(
+    request: SearchSparkApplicationStagesRequest
+  ) -> some AsyncSequence<StageData, any Swift.Error> & Sendable {
+    self.searchSparkApplicationStagesByItems(request: request, options: .init())
+  }
+
+  /// Obtain data corresponding to stages for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStages(request:options:)``
+  public func searchSparkApplicationStagesByItems(
+    request: SearchSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<StageData, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationStagesResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationStages(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain data corresponding to stages for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStages(request:options:)``
+  public func searchSparkApplicationStagesByItems(
+    name: Swift.String,
+    parent: Swift.String,
+  ) -> some AsyncSequence<StageData, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationStagesRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return self.searchSparkApplicationStagesByItems(request: request)
+  }
+
+  /// Obtain data corresponding to a spark stage attempts for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttempts")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttempts(request:options:)``
+  public func searchSparkApplicationStageAttempts(
+    request: SearchSparkApplicationStageAttemptsRequest
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptsResponse {
+    try await self.searchSparkApplicationStageAttempts(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationStageAttempts(
+    request: SearchSparkApplicationStageAttemptsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to a spark stage attempts for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttempts")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttempts(request:options:)``
+  public func searchSparkApplicationStageAttemptsByItems(
+    request: SearchSparkApplicationStageAttemptsRequest
+  ) -> some AsyncSequence<StageData, any Swift.Error> & Sendable {
+    self.searchSparkApplicationStageAttemptsByItems(request: request, options: .init())
+  }
+
+  /// Obtain data corresponding to a spark stage attempts for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttempts")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttempts(request:options:)``
+  public func searchSparkApplicationStageAttemptsByItems(
+    request: SearchSparkApplicationStageAttemptsRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<StageData, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptsResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationStageAttempts(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain data corresponding to a spark stage attempts for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttempts")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttempts(request:options:)``
+  public func searchSparkApplicationStageAttemptsByItems(
+    name: Swift.String,
+    parent: Swift.String,
+    stageId: Swift.Int64,
+  ) -> some AsyncSequence<StageData, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationStageAttemptsRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.stageId = stageId
+    }
+    return self.searchSparkApplicationStageAttemptsByItems(request: request)
+  }
+
+  /// Obtain data corresponding to a spark stage attempt for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationStageAttempt")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationStageAttempt(request:options:)``
+  public func accessSparkApplicationStageAttempt(request: AccessSparkApplicationStageAttemptRequest)
+    async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageAttemptResponse
+  {
+    try await self.accessSparkApplicationStageAttempt(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationStageAttempt(
+    request: AccessSparkApplicationStageAttemptRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageAttemptResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to a spark stage attempt for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationStageAttempt")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationStageAttempt(request:options:)``
+  public func accessSparkApplicationStageAttempt(
+    name: Swift.String,
+    parent: Swift.String,
+    stageId: Swift.Int64,
+    stageAttemptId: Swift.Int32,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageAttemptResponse {
+    let request = AccessSparkApplicationStageAttemptRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.stageId = stageId
+      $0.stageAttemptId = stageAttemptId
+    }
+    return try await self.accessSparkApplicationStageAttempt(request: request)
+  }
+
+  /// Obtain data corresponding to tasks for a spark stage attempt for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttemptTasks(request:options:)``
+  public func searchSparkApplicationStageAttemptTasks(
+    request: SearchSparkApplicationStageAttemptTasksRequest
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptTasksResponse {
+    try await self.searchSparkApplicationStageAttemptTasks(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationStageAttemptTasks(
+    request: SearchSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptTasksResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to tasks for a spark stage attempt for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttemptTasks(request:options:)``
+  public func searchSparkApplicationStageAttemptTasksByItems(
+    request: SearchSparkApplicationStageAttemptTasksRequest
+  ) -> some AsyncSequence<TaskData, any Swift.Error> & Sendable {
+    self.searchSparkApplicationStageAttemptTasksByItems(request: request, options: .init())
+  }
+
+  /// Obtain data corresponding to tasks for a spark stage attempt for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttemptTasks(request:options:)``
+  public func searchSparkApplicationStageAttemptTasksByItems(
+    request: SearchSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<TaskData, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptTasksResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationStageAttemptTasks(
+        request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain data corresponding to tasks for a spark stage attempt for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationStageAttemptTasks(request:options:)``
+  public func searchSparkApplicationStageAttemptTasksByItems(
+    name: Swift.String,
+    parent: Swift.String,
+    stageId: Swift.Int64,
+    stageAttemptId: Swift.Int32,
+  ) -> some AsyncSequence<TaskData, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationStageAttemptTasksRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.stageId = stageId
+      $0.stageAttemptId = stageAttemptId
+    }
+    return self.searchSparkApplicationStageAttemptTasksByItems(request: request)
+  }
+
+  /// Obtain data corresponding to executors for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutors(request:options:)``
+  public func searchSparkApplicationExecutors(request: SearchSparkApplicationExecutorsRequest)
+    async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorsResponse
+  {
+    try await self.searchSparkApplicationExecutors(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationExecutors(
+    request: SearchSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to executors for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutors(request:options:)``
+  public func searchSparkApplicationExecutorsByItems(
+    request: SearchSparkApplicationExecutorsRequest
+  ) -> some AsyncSequence<ExecutorSummary, any Swift.Error> & Sendable {
+    self.searchSparkApplicationExecutorsByItems(request: request, options: .init())
+  }
+
+  /// Obtain data corresponding to executors for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutors(request:options:)``
+  public func searchSparkApplicationExecutorsByItems(
+    request: SearchSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<ExecutorSummary, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorsResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationExecutors(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain data corresponding to executors for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutors(request:options:)``
+  public func searchSparkApplicationExecutorsByItems(
+    name: Swift.String,
+    parent: Swift.String,
+  ) -> some AsyncSequence<ExecutorSummary, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationExecutorsRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return self.searchSparkApplicationExecutorsByItems(request: request)
+  }
+
+  /// Obtain executor summary with respect to a spark stage attempt.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutorStageSummary")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutorStageSummary(request:options:)``
+  public func searchSparkApplicationExecutorStageSummary(
+    request: SearchSparkApplicationExecutorStageSummaryRequest
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorStageSummaryResponse {
+    try await self.searchSparkApplicationExecutorStageSummary(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationExecutorStageSummary(
+    request: SearchSparkApplicationExecutorStageSummaryRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorStageSummaryResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain executor summary with respect to a spark stage attempt.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutorStageSummary")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutorStageSummary(request:options:)``
+  public func searchSparkApplicationExecutorStageSummaryByItems(
+    request: SearchSparkApplicationExecutorStageSummaryRequest
+  ) -> some AsyncSequence<ExecutorStageSummary, any Swift.Error> & Sendable {
+    self.searchSparkApplicationExecutorStageSummaryByItems(request: request, options: .init())
+  }
+
+  /// Obtain executor summary with respect to a spark stage attempt.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutorStageSummary")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutorStageSummary(request:options:)``
+  public func searchSparkApplicationExecutorStageSummaryByItems(
+    request: SearchSparkApplicationExecutorStageSummaryRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<ExecutorStageSummary, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorStageSummaryResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationExecutorStageSummary(
+        request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain executor summary with respect to a spark stage attempt.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationExecutorStageSummary")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationExecutorStageSummary(request:options:)``
+  public func searchSparkApplicationExecutorStageSummaryByItems(
+    name: Swift.String,
+    parent: Swift.String,
+    stageId: Swift.Int64,
+    stageAttemptId: Swift.Int32,
+  ) -> some AsyncSequence<ExecutorStageSummary, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationExecutorStageSummaryRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.stageId = stageId
+      $0.stageAttemptId = stageAttemptId
+    }
+    return self.searchSparkApplicationExecutorStageSummaryByItems(request: request)
+  }
+
+  /// Obtain data corresponding to SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationSqlQueries(request:options:)``
+  public func searchSparkApplicationSqlQueries(request: SearchSparkApplicationSqlQueriesRequest)
+    async throws -> GoogleCloudDataprocV1.SearchSparkApplicationSqlQueriesResponse
+  {
+    try await self.searchSparkApplicationSqlQueries(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationSqlQueries(
+    request: SearchSparkApplicationSqlQueriesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationSqlQueriesResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationSqlQueries(request:options:)``
+  public func searchSparkApplicationSqlQueriesByItems(
+    request: SearchSparkApplicationSqlQueriesRequest
+  ) -> some AsyncSequence<SqlExecutionUiData, any Swift.Error> & Sendable {
+    self.searchSparkApplicationSqlQueriesByItems(request: request, options: .init())
+  }
+
+  /// Obtain data corresponding to SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationSqlQueries(request:options:)``
+  public func searchSparkApplicationSqlQueriesByItems(
+    request: SearchSparkApplicationSqlQueriesRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<SqlExecutionUiData, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationSqlQueriesResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationSqlQueries(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain data corresponding to SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationSqlQueries(request:options:)``
+  public func searchSparkApplicationSqlQueriesByItems(
+    name: Swift.String,
+    parent: Swift.String,
+  ) -> some AsyncSequence<SqlExecutionUiData, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationSqlQueriesRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return self.searchSparkApplicationSqlQueriesByItems(request: request)
+  }
+
+  /// Obtain data corresponding to a particular SQL Query for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationSqlQuery")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationSqlQuery(request:options:)``
+  public func accessSparkApplicationSqlQuery(request: AccessSparkApplicationSqlQueryRequest)
+    async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlQueryResponse
+  {
+    try await self.accessSparkApplicationSqlQuery(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationSqlQuery(
+    request: AccessSparkApplicationSqlQueryRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlQueryResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to a particular SQL Query for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationSqlQuery")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationSqlQuery(request:options:)``
+  public func accessSparkApplicationSqlQuery(
+    name: Swift.String,
+    parent: Swift.String,
+    executionId: Swift.Int64,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlQueryResponse {
+    let request = AccessSparkApplicationSqlQueryRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.executionId = executionId
+    }
+    return try await self.accessSparkApplicationSqlQuery(request: request)
+  }
+
+  /// Obtain Spark Plan Graph for a Spark Application SQL execution. Limits
+  /// the number of clusters returned as part of the graph to 10000.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationSqlSparkPlanGraph")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationSqlSparkPlanGraph(request:options:)``
+  public func accessSparkApplicationSqlSparkPlanGraph(
+    request: AccessSparkApplicationSqlSparkPlanGraphRequest
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlSparkPlanGraphResponse {
+    try await self.accessSparkApplicationSqlSparkPlanGraph(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationSqlSparkPlanGraph(
+    request: AccessSparkApplicationSqlSparkPlanGraphRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlSparkPlanGraphResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain Spark Plan Graph for a Spark Application SQL execution. Limits
+  /// the number of clusters returned as part of the graph to 10000.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationSqlSparkPlanGraph")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationSqlSparkPlanGraph(request:options:)``
+  public func accessSparkApplicationSqlSparkPlanGraph(
+    name: Swift.String,
+    parent: Swift.String,
+    executionId: Swift.Int64,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlSparkPlanGraphResponse {
+    let request = AccessSparkApplicationSqlSparkPlanGraphRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.executionId = executionId
+    }
+    return try await self.accessSparkApplicationSqlSparkPlanGraph(request: request)
+  }
+
+  /// Obtain RDD operation graph for a Spark Application Stage. Limits
+  /// the number of clusters returned as part of the graph to 10000.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationStageRddOperationGraph")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationStageRddOperationGraph(request:options:)``
+  public func accessSparkApplicationStageRddOperationGraph(
+    request: AccessSparkApplicationStageRddOperationGraphRequest
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageRddOperationGraphResponse {
+    try await self.accessSparkApplicationStageRddOperationGraph(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationStageRddOperationGraph(
+    request: AccessSparkApplicationStageRddOperationGraphRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageRddOperationGraphResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain RDD operation graph for a Spark Application Stage. Limits
+  /// the number of clusters returned as part of the graph to 10000.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationStageRddOperationGraph")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationStageRddOperationGraph(request:options:)``
+  public func accessSparkApplicationStageRddOperationGraph(
+    name: Swift.String,
+    parent: Swift.String,
+    stageId: Swift.Int64,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageRddOperationGraphResponse {
+    let request = AccessSparkApplicationStageRddOperationGraphRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.stageId = stageId
+    }
+    return try await self.accessSparkApplicationStageRddOperationGraph(request: request)
+  }
+
+  /// Obtain environment details for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationEnvironmentInfo")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationEnvironmentInfo(request:options:)``
+  public func accessSparkApplicationEnvironmentInfo(
+    request: AccessSparkApplicationEnvironmentInfoRequest
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationEnvironmentInfoResponse {
+    try await self.accessSparkApplicationEnvironmentInfo(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationEnvironmentInfo(
+    request: AccessSparkApplicationEnvironmentInfoRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationEnvironmentInfoResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain environment details for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationEnvironmentInfo")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationEnvironmentInfo(request:options:)``
+  public func accessSparkApplicationEnvironmentInfo(
+    name: Swift.String,
+    parent: Swift.String,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationEnvironmentInfoResponse {
+    let request = AccessSparkApplicationEnvironmentInfoRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return try await self.accessSparkApplicationEnvironmentInfo(request: request)
+  }
+
+  /// Obtain summary of Jobs for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationJobs(request:options:)``
+  public func summarizeSparkApplicationJobs(request: SummarizeSparkApplicationJobsRequest)
+    async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationJobsResponse
+  {
+    try await self.summarizeSparkApplicationJobs(request: request, options: .init())
+  }
+
+  public func summarizeSparkApplicationJobs(
+    request: SummarizeSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationJobsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain summary of Jobs for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationJobs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationJobs(request:options:)``
+  public func summarizeSparkApplicationJobs(
+    name: Swift.String,
+    parent: Swift.String,
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationJobsResponse {
+    let request = SummarizeSparkApplicationJobsRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return try await self.summarizeSparkApplicationJobs(request: request)
+  }
+
+  /// Obtain summary of Stages for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationStages(request:options:)``
+  public func summarizeSparkApplicationStages(request: SummarizeSparkApplicationStagesRequest)
+    async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStagesResponse
+  {
+    try await self.summarizeSparkApplicationStages(request: request, options: .init())
+  }
+
+  public func summarizeSparkApplicationStages(
+    request: SummarizeSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStagesResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain summary of Stages for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationStages")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationStages(request:options:)``
+  public func summarizeSparkApplicationStages(
+    name: Swift.String,
+    parent: Swift.String,
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStagesResponse {
+    let request = SummarizeSparkApplicationStagesRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return try await self.summarizeSparkApplicationStages(request: request)
+  }
+
+  /// Obtain summary of Tasks for a Spark Application Stage Attempt
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationStageAttemptTasks(request:options:)``
+  public func summarizeSparkApplicationStageAttemptTasks(
+    request: SummarizeSparkApplicationStageAttemptTasksRequest
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStageAttemptTasksResponse {
+    try await self.summarizeSparkApplicationStageAttemptTasks(request: request, options: .init())
+  }
+
+  public func summarizeSparkApplicationStageAttemptTasks(
+    request: SummarizeSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStageAttemptTasksResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain summary of Tasks for a Spark Application Stage Attempt
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationStageAttemptTasks")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationStageAttemptTasks(request:options:)``
+  public func summarizeSparkApplicationStageAttemptTasks(
+    name: Swift.String,
+    parent: Swift.String,
+    stageId: Swift.Int64,
+    stageAttemptId: Swift.Int32,
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStageAttemptTasksResponse {
+    let request = SummarizeSparkApplicationStageAttemptTasksRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.stageId = stageId
+      $0.stageAttemptId = stageAttemptId
+    }
+    return try await self.summarizeSparkApplicationStageAttemptTasks(request: request)
+  }
+
+  /// Obtain summary of Executor Summary for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationExecutors(request:options:)``
+  public func summarizeSparkApplicationExecutors(request: SummarizeSparkApplicationExecutorsRequest)
+    async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationExecutorsResponse
+  {
+    try await self.summarizeSparkApplicationExecutors(request: request, options: .init())
+  }
+
+  public func summarizeSparkApplicationExecutors(
+    request: SummarizeSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationExecutorsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain summary of Executor Summary for a Spark Application
+  ///
+  /// @Snippet(path: "BatchController_SummarizeSparkApplicationExecutors")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/summarizeSparkApplicationExecutors(request:options:)``
+  public func summarizeSparkApplicationExecutors(
+    name: Swift.String,
+    parent: Swift.String,
+  ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationExecutorsResponse {
+    let request = SummarizeSparkApplicationExecutorsRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return try await self.summarizeSparkApplicationExecutors(request: request)
+  }
+
+  /// Obtain data corresponding to Native SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationNativeSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationNativeSqlQueries(request:options:)``
+  public func searchSparkApplicationNativeSqlQueries(
+    request: SearchSparkApplicationNativeSqlQueriesRequest
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationNativeSqlQueriesResponse {
+    try await self.searchSparkApplicationNativeSqlQueries(request: request, options: .init())
+  }
+
+  public func searchSparkApplicationNativeSqlQueries(
+    request: SearchSparkApplicationNativeSqlQueriesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationNativeSqlQueriesResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to Native SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationNativeSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationNativeSqlQueries(request:options:)``
+  public func searchSparkApplicationNativeSqlQueriesByItems(
+    request: SearchSparkApplicationNativeSqlQueriesRequest
+  ) -> some AsyncSequence<NativeSqlExecutionUiData, any Swift.Error> & Sendable {
+    self.searchSparkApplicationNativeSqlQueriesByItems(request: request, options: .init())
+  }
+
+  /// Obtain data corresponding to Native SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationNativeSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationNativeSqlQueries(request:options:)``
+  public func searchSparkApplicationNativeSqlQueriesByItems(
+    request: SearchSparkApplicationNativeSqlQueriesRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<NativeSqlExecutionUiData, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudDataprocV1.SearchSparkApplicationNativeSqlQueriesResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.searchSparkApplicationNativeSqlQueries(
+        request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// Obtain data corresponding to Native SQL Queries for a Spark Application.
+  ///
+  /// @Snippet(path: "BatchController_SearchSparkApplicationNativeSqlQueries")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/searchSparkApplicationNativeSqlQueries(request:options:)``
+  public func searchSparkApplicationNativeSqlQueriesByItems(
+    name: Swift.String,
+    parent: Swift.String,
+  ) -> some AsyncSequence<NativeSqlExecutionUiData, any Swift.Error> & Sendable {
+    let request = SearchSparkApplicationNativeSqlQueriesRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return self.searchSparkApplicationNativeSqlQueriesByItems(request: request)
+  }
+
+  /// Obtain data corresponding to a particular Native SQL Query for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationNativeSqlQuery")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationNativeSqlQuery(request:options:)``
+  public func accessSparkApplicationNativeSqlQuery(
+    request: AccessSparkApplicationNativeSqlQueryRequest
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeSqlQueryResponse {
+    try await self.accessSparkApplicationNativeSqlQuery(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationNativeSqlQuery(
+    request: AccessSparkApplicationNativeSqlQueryRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeSqlQueryResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain data corresponding to a particular Native SQL Query for a Spark
+  /// Application.
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationNativeSqlQuery")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationNativeSqlQuery(request:options:)``
+  public func accessSparkApplicationNativeSqlQuery(
+    name: Swift.String,
+    parent: Swift.String,
+    executionId: Swift.Int64,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeSqlQueryResponse {
+    let request = AccessSparkApplicationNativeSqlQueryRequest().with {
+      $0.name = name
+      $0.parent = parent
+      $0.executionId = executionId
+    }
+    return try await self.accessSparkApplicationNativeSqlQuery(request: request)
+  }
+
+  /// Obtain build data for Native Job
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationNativeBuildInfo")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationNativeBuildInfo(request:options:)``
+  public func accessSparkApplicationNativeBuildInfo(
+    request: AccessSparkApplicationNativeBuildInfoRequest
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeBuildInfoResponse {
+    try await self.accessSparkApplicationNativeBuildInfo(request: request, options: .init())
+  }
+
+  public func accessSparkApplicationNativeBuildInfo(
+    request: AccessSparkApplicationNativeBuildInfoRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeBuildInfoResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Obtain build data for Native Job
+  ///
+  /// @Snippet(path: "BatchController_AccessSparkApplicationNativeBuildInfo")
+  ///
+  /// ## See Also
+  ///
+  /// - ``BatchControllerClient/accessSparkApplicationNativeBuildInfo(request:options:)``
+  public func accessSparkApplicationNativeBuildInfo(
+    name: Swift.String,
+    parent: Swift.String,
+  ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeBuildInfoResponse {
+    let request = AccessSparkApplicationNativeBuildInfoRequest().with {
+      $0.name = name
+      $0.parent = parent
+    }
+    return try await self.accessSparkApplicationNativeBuildInfo(request: request)
   }
 
   /// Sets the access control policy on the specified resource. Replaces

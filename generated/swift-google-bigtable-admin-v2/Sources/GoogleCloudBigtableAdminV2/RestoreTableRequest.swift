@@ -33,6 +33,25 @@ public struct RestoreTableRequest: Codable, Equatable, GoogleWKT._AnyPackable,
   /// `projects/<project>/instances/<instance>/tables/<table_id>`.
   public var tableId: Swift.String = Swift.String()
 
+  /// Optional. Properties of the table to be restored. Only the fields specified
+  /// in update_mask will be used to set the restored table's properties.
+  public var table: Table? = nil
+
+  /// Optional. The list of fields to set on the new table.
+  /// A mask specifying which fields (e.g. `deletion_protection`) in the `table`
+  /// field should be set. This mask is relative to the `table` field, not
+  /// to the request message. The wildcard (*) path is currently not supported.
+  /// Currently RestoreTable only supports the following fields for modification:
+  ///
+  /// * `deletion_protection`: Defaults to `false` if not set.
+  /// * `automated_backup_policy`: Defaults to no automated backup policy if not
+  /// set.
+  ///
+  /// Output-only fields in the mask will be ignored. If any other field not
+  /// listed above is included in `update_mask`, it will result in an
+  /// INVALID_ARGUMENT error.
+  public var updateMask: GoogleWKT.WKTFieldMask? = nil
+
   /// Required. The source from which to restore.
   public var source: SourceOneOf? = nil
 
@@ -64,11 +83,15 @@ public struct RestoreTableRequest: Codable, Equatable, GoogleWKT._AnyPackable,
     static let parent = CodingKeys(stringValue: "parent")
     static let tableId = CodingKeys(stringValue: "tableId")
     static let backup = CodingKeys(stringValue: "backup")
+    static let table = CodingKeys(stringValue: "table")
+    static let updateMask = CodingKeys(stringValue: "updateMask")
 
     static let _knownKeys: Set<Swift.String> = [
       "parent",
       "tableId",
       "backup",
+      "table",
+      "updateMask",
     ]
   }
 
@@ -80,6 +103,9 @@ public struct RestoreTableRequest: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .tableId) {
       self.tableId = value
     }
+    self.table = try container.decodeIfPresent(Table.self, forKey: .table)
+    self.updateMask = try container.decodeIfPresent(
+      GoogleWKT.WKTFieldMask.self, forKey: .updateMask)
 
     var source: SourceOneOf? = nil
     let sourceCheckAndSet = {
@@ -105,6 +131,8 @@ public struct RestoreTableRequest: Codable, Equatable, GoogleWKT._AnyPackable,
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(self.parent, forKey: .parent)
     try container.encode(self.tableId, forKey: .tableId)
+    try container.encodeIfPresent(self.table, forKey: .table)
+    try container.encodeIfPresent(self.updateMask, forKey: .updateMask)
 
     if let choice = self.source {
       switch choice {

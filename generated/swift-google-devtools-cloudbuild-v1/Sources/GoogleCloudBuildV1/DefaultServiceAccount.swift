@@ -21,7 +21,7 @@ public struct DefaultServiceAccount: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
   /// Identifier. Format:
-  /// `projects/{project}/locations/{location}/defaultServiceAccount`
+  /// `projects/{project}/locations/{location}/defaultServiceAccount`.
   public var name: Swift.String = Swift.String()
 
   /// Output only. The email address of the service account identity that will be

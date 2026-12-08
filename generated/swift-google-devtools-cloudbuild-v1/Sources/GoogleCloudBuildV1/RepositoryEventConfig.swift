@@ -140,6 +140,10 @@ public struct RepositoryEventConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     case githubEnterprise
     /// The SCM repo is GITLAB Enterprise.
     case gitlabEnterprise
+    /// The SCM repo is BITBUCKET Data Center.
+    case bitbucketDataCenter
+    /// The SCM repo is BITBUCKET Cloud.
+    case bitbucketCloud
     /// Encodes an unknown integer value.
     ///
     /// The most common cause for an unknown value is for the service to send
@@ -172,6 +176,8 @@ public struct RepositoryEventConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       case .github: return 1
       case .githubEnterprise: return 2
       case .gitlabEnterprise: return 3
+      case .bitbucketDataCenter: return 4
+      case .bitbucketCloud: return 5
       case .unknownIntValue(let v): return v
       case .unknownStringValue: return nil
       }
@@ -186,6 +192,8 @@ public struct RepositoryEventConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       case .github: return "GITHUB"
       case .githubEnterprise: return "GITHUB_ENTERPRISE"
       case .gitlabEnterprise: return "GITLAB_ENTERPRISE"
+      case .bitbucketDataCenter: return "BITBUCKET_DATA_CENTER"
+      case .bitbucketCloud: return "BITBUCKET_CLOUD"
       case .unknownIntValue: return nil
       case .unknownStringValue(let v): return v
       }
@@ -200,6 +208,8 @@ public struct RepositoryEventConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       case "GITHUB": self = .github
       case "GITHUB_ENTERPRISE": self = .githubEnterprise
       case "GITLAB_ENTERPRISE": self = .gitlabEnterprise
+      case "BITBUCKET_DATA_CENTER": self = .bitbucketDataCenter
+      case "BITBUCKET_CLOUD": self = .bitbucketCloud
       default: self = .unknownStringValue(stringValue)
       }
     }
@@ -213,6 +223,8 @@ public struct RepositoryEventConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       case 1: self = .github
       case 2: self = .githubEnterprise
       case 3: self = .gitlabEnterprise
+      case 4: self = .bitbucketDataCenter
+      case 5: self = .bitbucketCloud
       default: self = .unknownIntValue(intValue)
       }
     }
@@ -242,6 +254,8 @@ public struct RepositoryEventConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       case .github: return try container.encode("GITHUB")
       case .githubEnterprise: return try container.encode("GITHUB_ENTERPRISE")
       case .gitlabEnterprise: return try container.encode("GITLAB_ENTERPRISE")
+      case .bitbucketDataCenter: return try container.encode("BITBUCKET_DATA_CENTER")
+      case .bitbucketCloud: return try container.encode("BITBUCKET_CLOUD")
       case .unknownIntValue(let v): return try container.encode(v)
       case .unknownStringValue(let v): return try container.encode(v)
       }

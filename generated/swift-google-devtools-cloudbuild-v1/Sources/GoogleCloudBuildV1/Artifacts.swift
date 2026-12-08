@@ -79,6 +79,22 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
   /// If any packages fail to be pushed, the build is marked FAILURE.
   public var npmPackages: [Artifacts.NpmPackage] = []
 
+  /// Optional. A list of OCI images to be uploaded to Artifact Registry upon
+  /// successful completion of all build steps.
+  ///
+  /// OCI images in the specified paths will be uploaded
+  /// to the specified Artifact Registry repository using the builder service
+  /// account's credentials.
+  ///
+  /// If any images fail to be pushed, the build is marked FAILURE.
+  public var oci: [Artifacts.Oci] = []
+
+  /// Optional. A list of generic artifacts to be uploaded to Artifact Registry
+  /// upon successful completion of all build steps.
+  ///
+  /// If any artifacts fail to be pushed, the build is marked FAILURE.
+  public var genericArtifacts: [Artifacts.GenericArtifact] = []
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `Artifacts`.
@@ -110,6 +126,8 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
     static let goModules = CodingKeys(stringValue: "goModules")
     static let pythonPackages = CodingKeys(stringValue: "pythonPackages")
     static let npmPackages = CodingKeys(stringValue: "npmPackages")
+    static let oci = CodingKeys(stringValue: "oci")
+    static let genericArtifacts = CodingKeys(stringValue: "genericArtifacts")
 
     static let _knownKeys: Set<Swift.String> = [
       "images",
@@ -118,6 +136,8 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
       "goModules",
       "pythonPackages",
       "npmPackages",
+      "oci",
+      "genericArtifacts",
     ]
   }
 
@@ -144,6 +164,14 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       self.npmPackages = value
     }
+    if let value = try container.decodeIfPresent([Artifacts.Oci].self, forKey: .oci) {
+      self.oci = value
+    }
+    if let value = try container.decodeIfPresent(
+      [Artifacts.GenericArtifact].self, forKey: .genericArtifacts)
+    {
+      self.genericArtifacts = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -158,6 +186,8 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.goModules, forKey: .goModules)
     try container.encode(self.pythonPackages, forKey: .pythonPackages)
     try container.encode(self.npmPackages, forKey: .npmPackages)
+    try container.encode(self.oci, forKey: .oci)
+    try container.encode(self.genericArtifacts, forKey: .genericArtifacts)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }
@@ -297,6 +327,12 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
     /// Registry.
     public var version: Swift.String = Swift.String()
 
+    /// Optional. Path to a folder containing the files to upload to Artifact
+    /// Registry. This can be either an absolute path, e.g.
+    /// `/workspace/my-app/target/`, or a relative path from /workspace, e.g.
+    /// `my-app/target/`. This field is mutually exclusive with the `path` field.
+    public var deployFolder: Swift.String = Swift.String()
+
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
     /// Initialize a new instance of `MavenArtifact`.
@@ -327,6 +363,7 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
       static let artifactId = CodingKeys(stringValue: "artifactId")
       static let groupId = CodingKeys(stringValue: "groupId")
       static let version = CodingKeys(stringValue: "version")
+      static let deployFolder = CodingKeys(stringValue: "deployFolder")
 
       static let _knownKeys: Set<Swift.String> = [
         "repository",
@@ -334,6 +371,7 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
         "artifactId",
         "groupId",
         "version",
+        "deployFolder",
       ]
     }
 
@@ -354,6 +392,9 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
       if let value = try container.decodeIfPresent(Swift.String.self, forKey: .version) {
         self.version = value
       }
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .deployFolder) {
+        self.deployFolder = value
+      }
       for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
         self._unknownFields.json[key.stringValue] = try container.decode(
           GoogleWKT.WKTValue.self, forKey: key)
@@ -367,6 +408,7 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
       try container.encode(self.artifactId, forKey: .artifactId)
       try container.encode(self.groupId, forKey: .groupId)
       try container.encode(self.version, forKey: .version)
+      try container.encode(self.deployFolder, forKey: .deployFolder)
       for (key, value) in self._unknownFields.json {
         try container.encode(value, forKey: CodingKeys(stringValue: key))
       }
@@ -720,6 +762,200 @@ public struct Artifacts: Codable, Equatable, GoogleWKT._AnyPackable,
     }
 
     /// Packs this `NpmPackage` into a `GoogleWKT.WKTStruct` representation.
+    ///
+    /// - Throws: An error if serialization fails.
+    public func _pack() throws -> GoogleWKT.WKTStruct {
+      return try GoogleWKT._anySerialize(message: self)
+    }
+  }
+
+  /// OCI image to upload to Artifact Registry upon successful completion of all
+  /// build steps.
+  public struct Oci: Codable, Equatable, GoogleWKT._AnyPackable,
+    Sendable
+  {
+    /// Required. Path on the local file system where to find the container to
+    /// upload. e.g. /workspace/my-image.tar
+    public var file: Swift.String = Swift.String()
+
+    /// Required. Registry path to upload the container to.
+    /// e.g. us-east1-docker.pkg.dev/my-project/my-repo/my-image
+    public var registryPath: Swift.String = Swift.String()
+
+    /// Optional. Tags to apply to the uploaded image.
+    /// e.g. latest, 1.0.0
+    public var tags: [Swift.String] = []
+
+    @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+    /// Initialize a new instance of `Oci`.
+    public init() {}
+
+    /// Use `config` to return a new instance of this object, with some fields updated.
+    ///
+    /// Commonly used to initialize the value, for example:
+    ///
+    /// ```
+    /// let value = Oci().with { $0.file = ... }
+    /// ```
+    @inlinable
+    public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+      var copy = self
+      try config(&copy)
+      return copy
+    }
+
+    private struct CodingKeys: CodingKey {
+      var stringValue: Swift.String
+      var intValue: Swift.Int? { nil }
+      init(stringValue: Swift.String) { self.stringValue = stringValue }
+      init?(intValue: Swift.Int) { nil }
+
+      static let file = CodingKeys(stringValue: "file")
+      static let registryPath = CodingKeys(stringValue: "registryPath")
+      static let tags = CodingKeys(stringValue: "tags")
+
+      static let _knownKeys: Set<Swift.String> = [
+        "file",
+        "registryPath",
+        "tags",
+      ]
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .file) {
+        self.file = value
+      }
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .registryPath) {
+        self.registryPath = value
+      }
+      if let value = try container.decodeIfPresent([Swift.String].self, forKey: .tags) {
+        self.tags = value
+      }
+      for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+        self._unknownFields.json[key.stringValue] = try container.decode(
+          GoogleWKT.WKTValue.self, forKey: key)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(self.file, forKey: .file)
+      try container.encode(self.registryPath, forKey: .registryPath)
+      try container.encode(self.tags, forKey: .tags)
+      for (key, value) in self._unknownFields.json {
+        try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// The type URL for `Oci`: `"type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.Oci"`.
+    public static var _anyTypeUrl: Swift.String {
+      return "type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.Oci"
+    }
+
+    /// Initialize an instance of `Oci` by unpacking from a `GoogleWKT.WKTAny`.
+    ///
+    /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+    /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.Oci"`,
+    ///   or if deserialization fails.
+    public init(fromAny any: GoogleWKT.WKTAny) throws {
+      self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+    }
+
+    /// Packs this `Oci` into a `GoogleWKT.WKTStruct` representation.
+    ///
+    /// - Throws: An error if serialization fails.
+    public func _pack() throws -> GoogleWKT.WKTStruct {
+      return try GoogleWKT._anySerialize(message: self)
+    }
+  }
+
+  /// Generic artifact to upload to Artifact Registry upon successful completion
+  /// of all build steps.
+  public struct GenericArtifact: Codable, Equatable, GoogleWKT._AnyPackable,
+    Sendable
+  {
+    /// Required. Registry path to upload the generic artifact to, in the form
+    /// projects/$PROJECT/locations/$LOCATION/repositories/$REPO/packages/$PACKAGE/versions/$VERSION
+    public var registryPath: Swift.String = Swift.String()
+
+    /// Required. Path to the generic artifact in the build's workspace to be
+    /// uploaded to Artifact Registry.
+    public var folder: Swift.String = Swift.String()
+
+    @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+    /// Initialize a new instance of `GenericArtifact`.
+    public init() {}
+
+    /// Use `config` to return a new instance of this object, with some fields updated.
+    ///
+    /// Commonly used to initialize the value, for example:
+    ///
+    /// ```
+    /// let value = GenericArtifact().with { $0.registryPath = ... }
+    /// ```
+    @inlinable
+    public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+      var copy = self
+      try config(&copy)
+      return copy
+    }
+
+    private struct CodingKeys: CodingKey {
+      var stringValue: Swift.String
+      var intValue: Swift.Int? { nil }
+      init(stringValue: Swift.String) { self.stringValue = stringValue }
+      init?(intValue: Swift.Int) { nil }
+
+      static let registryPath = CodingKeys(stringValue: "registryPath")
+      static let folder = CodingKeys(stringValue: "folder")
+
+      static let _knownKeys: Set<Swift.String> = [
+        "registryPath",
+        "folder",
+      ]
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .registryPath) {
+        self.registryPath = value
+      }
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .folder) {
+        self.folder = value
+      }
+      for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+        self._unknownFields.json[key.stringValue] = try container.decode(
+          GoogleWKT.WKTValue.self, forKey: key)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(self.registryPath, forKey: .registryPath)
+      try container.encode(self.folder, forKey: .folder)
+      for (key, value) in self._unknownFields.json {
+        try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// The type URL for `GenericArtifact`: `"type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.GenericArtifact"`.
+    public static var _anyTypeUrl: Swift.String {
+      return "type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.GenericArtifact"
+    }
+
+    /// Initialize an instance of `GenericArtifact` by unpacking from a `GoogleWKT.WKTAny`.
+    ///
+    /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+    /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.devtools.cloudbuild.v1.Artifacts.GenericArtifact"`,
+    ///   or if deserialization fails.
+    public init(fromAny any: GoogleWKT.WKTAny) throws {
+      self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+    }
+
+    /// Packs this `GenericArtifact` into a `GoogleWKT.WKTStruct` representation.
     ///
     /// - Throws: An error if serialization fails.
     public func _pack() throws -> GoogleWKT.WKTStruct {

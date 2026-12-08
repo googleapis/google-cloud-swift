@@ -66,6 +66,10 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
   /// creates a build whenever a webhook is sent to a trigger's webhook URL.
   public var webhookConfig: WebhookConfig? = nil
 
+  /// BitbucketServerTriggerConfig describes the configuration of a trigger that
+  /// creates a build whenever a Bitbucket Server event is received.
+  public var bitbucketServerTriggerConfig: BitbucketServerTriggerConfig? = nil
+
   /// Output only. Time when the trigger was created.
   public var createTime: GoogleWKT.WKTTimestamp? = nil
 
@@ -97,9 +101,6 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
   /// then we do not trigger a build.
   public var includedFiles: [Swift.String] = []
 
-  /// Optional. A Common Expression Language string.
-  public var filter: Swift.String = Swift.String()
-
   /// The repo and ref of the repository from which to build. This field
   /// is used only for those triggers that do not respond to SCM events.
   /// Triggers that respond to such events build source at whatever commit
@@ -112,17 +113,35 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
   /// BuildTrigger.
   public var approvalConfig: ApprovalConfig? = nil
 
+  /// A Common Expression Language string.
+  public var filter: Swift.String = Swift.String()
+
   /// The service account used for all user-controlled operations including
   /// UpdateBuildTrigger, RunBuildTrigger, CreateBuild, and CancelBuild.
   /// If no service account is set and the legacy Cloud Build service account
-  /// (`[PROJECT_NUM]@cloudbuild.gserviceaccount.com`) is the default for the
+  /// ([PROJECT_NUM]@cloudbuild.gserviceaccount.com) is the default for the
   /// project then it will be used instead.
   /// Format: `projects/{PROJECT_ID}/serviceAccounts/{ACCOUNT_ID_OR_EMAIL}`
   public var serviceAccount: Swift.String = Swift.String()
 
+  /// EventType allows the user to explicitly set the type of event
+  /// to which this BuildTrigger should respond. This field will be validated
+  /// against the rest of the configuration if it is set.
+  public var eventType: EventType = EventType()
+
+  /// If set to INCLUDE_BUILD_LOGS_WITH_STATUS, log url will be shown on GitHub
+  /// page when build status is final. Setting this field to
+  /// INCLUDE_BUILD_LOGS_WITH_STATUS for non GitHub triggers results in
+  /// INVALID_ARGUMENT error.
+  public var includeBuildLogs: BuildTrigger.IncludeBuildLogs = BuildTrigger.IncludeBuildLogs()
+
   /// The configuration of a trigger that creates a build whenever an event from
   /// Repo API is received.
   public var repositoryEventConfig: RepositoryEventConfig? = nil
+
+  /// Optional. The configuration of a trigger that creates a build whenever an
+  /// event from the DeveloperConnect API is received.
+  public var developerConnectEventConfig: DeveloperConnectEventConfig? = nil
 
   /// Template describing the Build request to make when the trigger is matched.
   /// At least one of the template fields must be provided.
@@ -162,6 +181,8 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
     static let github = CodingKeys(stringValue: "github")
     static let pubsubConfig = CodingKeys(stringValue: "pubsubConfig")
     static let webhookConfig = CodingKeys(stringValue: "webhookConfig")
+    static let bitbucketServerTriggerConfig = CodingKeys(
+      stringValue: "bitbucketServerTriggerConfig")
     static let autodetect = CodingKeys(stringValue: "autodetect")
     static let build = CodingKeys(stringValue: "build")
     static let filename = CodingKeys(stringValue: "filename")
@@ -171,11 +192,14 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
     static let substitutions = CodingKeys(stringValue: "substitutions")
     static let ignoredFiles = CodingKeys(stringValue: "ignoredFiles")
     static let includedFiles = CodingKeys(stringValue: "includedFiles")
-    static let filter = CodingKeys(stringValue: "filter")
     static let sourceToBuild = CodingKeys(stringValue: "sourceToBuild")
     static let approvalConfig = CodingKeys(stringValue: "approvalConfig")
+    static let filter = CodingKeys(stringValue: "filter")
     static let serviceAccount = CodingKeys(stringValue: "serviceAccount")
+    static let eventType = CodingKeys(stringValue: "eventType")
+    static let includeBuildLogs = CodingKeys(stringValue: "includeBuildLogs")
     static let repositoryEventConfig = CodingKeys(stringValue: "repositoryEventConfig")
+    static let developerConnectEventConfig = CodingKeys(stringValue: "developerConnectEventConfig")
 
     static let _knownKeys: Set<Swift.String> = [
       "resourceName",
@@ -187,6 +211,7 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
       "github",
       "pubsubConfig",
       "webhookConfig",
+      "bitbucketServerTriggerConfig",
       "autodetect",
       "build",
       "filename",
@@ -196,11 +221,14 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
       "substitutions",
       "ignoredFiles",
       "includedFiles",
-      "filter",
       "sourceToBuild",
       "approvalConfig",
+      "filter",
       "serviceAccount",
+      "eventType",
+      "includeBuildLogs",
       "repositoryEventConfig",
+      "developerConnectEventConfig",
     ]
   }
 
@@ -225,6 +253,8 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
     self.github = try container.decodeIfPresent(GitHubEventsConfig.self, forKey: .github)
     self.pubsubConfig = try container.decodeIfPresent(PubsubConfig.self, forKey: .pubsubConfig)
     self.webhookConfig = try container.decodeIfPresent(WebhookConfig.self, forKey: .webhookConfig)
+    self.bitbucketServerTriggerConfig = try container.decodeIfPresent(
+      BitbucketServerTriggerConfig.self, forKey: .bitbucketServerTriggerConfig)
     self.createTime = try container.decodeIfPresent(
       GoogleWKT.WKTTimestamp.self, forKey: .createTime)
     if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .disabled) {
@@ -241,17 +271,27 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent([Swift.String].self, forKey: .includedFiles) {
       self.includedFiles = value
     }
-    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .filter) {
-      self.filter = value
-    }
     self.sourceToBuild = try container.decodeIfPresent(GitRepoSource.self, forKey: .sourceToBuild)
     self.approvalConfig = try container.decodeIfPresent(
       ApprovalConfig.self, forKey: .approvalConfig)
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .filter) {
+      self.filter = value
+    }
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .serviceAccount) {
       self.serviceAccount = value
     }
+    if let value = try container.decodeIfPresent(EventType.self, forKey: .eventType) {
+      self.eventType = value
+    }
+    if let value = try container.decodeIfPresent(
+      BuildTrigger.IncludeBuildLogs.self, forKey: .includeBuildLogs)
+    {
+      self.includeBuildLogs = value
+    }
     self.repositoryEventConfig = try container.decodeIfPresent(
       RepositoryEventConfig.self, forKey: .repositoryEventConfig)
+    self.developerConnectEventConfig = try container.decodeIfPresent(
+      DeveloperConnectEventConfig.self, forKey: .developerConnectEventConfig)
 
     var buildTemplate: BuildTemplateOneOf? = nil
     let buildTemplateCheckAndSet = {
@@ -294,16 +334,26 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.github, forKey: .github)
     try container.encodeIfPresent(self.pubsubConfig, forKey: .pubsubConfig)
     try container.encodeIfPresent(self.webhookConfig, forKey: .webhookConfig)
+    try container.encodeIfPresent(
+      self.bitbucketServerTriggerConfig, forKey: .bitbucketServerTriggerConfig)
     try container.encodeIfPresent(self.createTime, forKey: .createTime)
     try container.encode(self.disabled, forKey: .disabled)
     try container.encode(self.substitutions, forKey: .substitutions)
     try container.encode(self.ignoredFiles, forKey: .ignoredFiles)
     try container.encode(self.includedFiles, forKey: .includedFiles)
-    try container.encode(self.filter, forKey: .filter)
     try container.encodeIfPresent(self.sourceToBuild, forKey: .sourceToBuild)
     try container.encodeIfPresent(self.approvalConfig, forKey: .approvalConfig)
+    try container.encode(self.filter, forKey: .filter)
     try container.encode(self.serviceAccount, forKey: .serviceAccount)
+    if self.eventType != EventType() {
+      try container.encode(self.eventType, forKey: .eventType)
+    }
+    if self.includeBuildLogs != BuildTrigger.IncludeBuildLogs() {
+      try container.encode(self.includeBuildLogs, forKey: .includeBuildLogs)
+    }
     try container.encodeIfPresent(self.repositoryEventConfig, forKey: .repositoryEventConfig)
+    try container.encodeIfPresent(
+      self.developerConnectEventConfig, forKey: .developerConnectEventConfig)
 
     if let choice = self.buildTemplate {
       switch choice {
@@ -319,6 +369,116 @@ public struct BuildTrigger: Codable, Equatable, GoogleWKT._AnyPackable,
     }
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
+    }
+  }
+
+  /// The options of enabling showing build logs on GitHub.
+  ///
+  /// - Note: Adding cases to this enumeration is not considered a breaking change.
+  ///   Always include an `@unknown default:` case when switching over this type.
+  ///   Do not pattern-match against `unknownStringValue` or `unknownIntValue`
+  ///   expecting specific values to remain unparsed; future releases may promote
+  ///   them to named cases.
+  public enum IncludeBuildLogs: Codable, Equatable, Hashable, Sendable {
+    /// Build logs will not be shown on GitHub.
+    case unspecified
+    /// Build logs will be shown on GitHub.
+    case withStatus
+    /// Encodes an unknown integer value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific integer values in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownIntValue(Int)
+    /// Encodes an unknown string value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific string literals in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownStringValue(String)
+
+    public init() {
+      self = .unspecified
+    }
+
+    /// Returns the integer value associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown string value, this returns `nil`.
+    public var intValue: Int? {
+      switch self {
+      case .unspecified: return 0
+      case .withStatus: return 1
+      case .unknownIntValue(let v): return v
+      case .unknownStringValue: return nil
+      }
+    }
+
+    /// Returns the string value (or name) associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown integer value, this returns `nil`.
+    public var stringValue: Swift.String? {
+      switch self {
+      case .unspecified: return "INCLUDE_BUILD_LOGS_UNSPECIFIED"
+      case .withStatus: return "INCLUDE_BUILD_LOGS_WITH_STATUS"
+      case .unknownIntValue: return nil
+      case .unknownStringValue(let v): return v
+      }
+    }
+
+    /// Initialize from a string value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownStringValue`](doc:IncludeBuildLogs/unknownStringValue(_:)).
+    public init(stringValue: Swift.String) {
+      switch stringValue {
+      case "INCLUDE_BUILD_LOGS_UNSPECIFIED": self = .unspecified
+      case "INCLUDE_BUILD_LOGS_WITH_STATUS": self = .withStatus
+      default: self = .unknownStringValue(stringValue)
+      }
+    }
+
+    /// Initialize from an integer value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownIntValue`](doc:IncludeBuildLogs/unknownIntValue(_:)).
+    public init(intValue: Int) {
+      switch intValue {
+      case 0: self = .unspecified
+      case 1: self = .withStatus
+      default: self = .unknownIntValue(intValue)
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.singleValueContainer()
+      if let v = try? container.decode(Int.self) {
+        self.init(intValue: v)
+        return
+      }
+      if let s = try? container.decode(String.self) {
+        if let v = Int(s) {
+          self.init(intValue: v)
+        } else {
+          self.init(stringValue: s)
+        }
+        return
+      }
+      throw DecodingError.dataCorruptedError(
+        in: container, debugDescription: "Expected enum value, must be integer or string.")
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      switch self {
+      case .unspecified: return try container.encode("INCLUDE_BUILD_LOGS_UNSPECIFIED")
+      case .withStatus: return try container.encode("INCLUDE_BUILD_LOGS_WITH_STATUS")
+      case .unknownIntValue(let v): return try container.encode(v)
+      case .unknownStringValue(let v): return try container.encode(v)
+      }
     }
   }
 

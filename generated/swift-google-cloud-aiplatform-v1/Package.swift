@@ -112,6 +112,9 @@ let package = Package(
       name: "ScheduleService",
     ),
     .trait(
+      name: "SemanticGovernancePolicyService",
+    ),
+    .trait(
       name: "SessionService",
     ),
     .trait(

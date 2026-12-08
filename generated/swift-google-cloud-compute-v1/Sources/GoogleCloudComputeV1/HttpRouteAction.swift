@@ -56,7 +56,7 @@
     /// Image optimization policy for this URL Map's route. Available only for
     /// Global EXTERNAL_MANAGED load balancer schemes.
     /// Either Cloud CDN must be enabled on the backend service or backend bucket
-    /// serving the route, or cache policy must be configured on the same route
+    /// serving the route, or cache policy must be configured on the same route.
     public var imageOptimizationPolicy: ImageOptimizationPolicy? = nil
 
     /// Specifies the maximum duration (timeout) for streams on the selected route.
