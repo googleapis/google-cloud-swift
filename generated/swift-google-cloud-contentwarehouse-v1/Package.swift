@@ -25,11 +25,6 @@ let package = Package(
   ],
   dependencies: [
     localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-documentai-v1",
       path: "generated/swift-google-cloud-documentai-v1",
       from: "0.7.0"
@@ -70,7 +65,6 @@ let package = Package(
     .target(
       name: "GoogleCloudContentWarehouseV1",
       dependencies: [
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleCloudDocumentAIV1", package: "swift-google-cloud-documentai-v1"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleIAMV1", package: "swift-google-iam-v1"),

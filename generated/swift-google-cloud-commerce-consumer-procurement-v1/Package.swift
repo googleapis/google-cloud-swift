@@ -27,11 +27,6 @@ let package = Package(
   ],
   dependencies: [
     localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-gax",
       path: "pkgs/swift-google-gax",
       from: "0.7.0"
@@ -57,7 +52,6 @@ let package = Package(
     .target(
       name: "GoogleCloudCommerceConsumerProcurementV1",
       dependencies: [
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleLongRunning", package: "swift-google-longrunning"),
         .product(name: "GoogleRpc", package: "swift-google-rpc"),
