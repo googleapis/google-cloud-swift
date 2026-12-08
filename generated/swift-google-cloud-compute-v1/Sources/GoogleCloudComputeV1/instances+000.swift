@@ -648,7 +648,9 @@
       return try await poller.wait()
     }
 
-    /// Detaches a disk from an instance.
+    /// Detaches a disk from an instance. To prevent issues on subsequent reboots
+    /// of the instance, you must remove or comment out the disk's entry from
+    /// the `/etc/fstab` file, if one exists, after detaching the disk.
     ///
     /// @Snippet(path: "instances_detachDisk")
     ///
@@ -664,7 +666,9 @@
       try await self.inner.detachDisk(request: request, options: options)
     }
 
-    /// Detaches a disk from an instance.
+    /// Detaches a disk from an instance. To prevent issues on subsequent reboots
+    /// of the instance, you must remove or comment out the disk's entry from
+    /// the `/etc/fstab` file, if one exists, after detaching the disk.
     ///
     /// - Note: Unlike standard gRPC long-running operations where polling returns the resulting
     ///   resource, Discovery-based operations return the terminal `GoogleCloudComputeV1.Operation`
@@ -4401,7 +4405,9 @@
       return try await self.deleteNetworkInterfacePollingUntilDone(request: request)
     }
 
-    /// Detaches a disk from an instance.
+    /// Detaches a disk from an instance. To prevent issues on subsequent reboots
+    /// of the instance, you must remove or comment out the disk's entry from
+    /// the `/etc/fstab` file, if one exists, after detaching the disk.
     ///
     /// @Snippet(path: "instances_detachDisk")
     ///
@@ -4420,7 +4426,9 @@
       throw GoogleGax.RequestError.unimplemented
     }
 
-    /// Detaches a disk from an instance.
+    /// Detaches a disk from an instance. To prevent issues on subsequent reboots
+    /// of the instance, you must remove or comment out the disk's entry from
+    /// the `/etc/fstab` file, if one exists, after detaching the disk.
     ///
     /// - Note: Unlike standard gRPC long-running operations where polling returns the resulting
     ///   resource, Discovery-based operations return the terminal `GoogleCloudComputeV1.Operation`
@@ -4444,7 +4452,9 @@
       throw GoogleGax.RequestError.unimplemented
     }
 
-    /// Detaches a disk from an instance.
+    /// Detaches a disk from an instance. To prevent issues on subsequent reboots
+    /// of the instance, you must remove or comment out the disk's entry from
+    /// the `/etc/fstab` file, if one exists, after detaching the disk.
     ///
     /// - Note: Unlike standard gRPC long-running operations where polling returns the resulting
     ///   resource, Discovery-based operations return the terminal `GoogleCloudComputeV1.Operation`

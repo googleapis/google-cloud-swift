@@ -230,6 +230,42 @@ extension Clients {
         })
     }
 
+    public func receiveGitHubDotComWebhook(
+      request: WebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "receiveGitHubDotComWebhook",
+        action: { (r: WebhookRequest, o: GoogleGax.RequestOptions) async throws -> Void in
+          return try await self.inner.receiveGitHubDotComWebhook(request: r, options: o)
+        })
+    }
+
+    public func receiveRegionalWebhook(
+      request: RegionalWebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "receiveRegionalWebhook",
+        action: { (r: RegionalWebhookRequest, o: GoogleGax.RequestOptions) async throws -> Void in
+          return try await self.inner.receiveRegionalWebhook(request: r, options: o)
+        })
+    }
+
+    public func receiveWebhook(
+      request: WebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "receiveWebhook",
+        action: { (r: WebhookRequest, o: GoogleGax.RequestOptions) async throws -> Void in
+          return try await self.inner.receiveWebhook(request: r, options: o)
+        })
+    }
+
     public func receiveTriggerWebhook(
       request: ReceiveTriggerWebhookRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudBuildV1.ReceiveTriggerWebhookResponse {
@@ -242,6 +278,203 @@ extension Clients {
             -> GoogleCloudBuildV1.ReceiveTriggerWebhookResponse
           in
           return try await self.inner.receiveTriggerWebhook(request: r, options: o)
+        })
+    }
+
+    public func createBitbucketServerConfig(
+      request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "createBitbucketServerConfig",
+        action: {
+          (r: CreateBitbucketServerConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.createBitbucketServerConfig(request: r, options: o)
+        })
+    }
+
+    public func updateBitbucketServerConfig(
+      request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "updateBitbucketServerConfig",
+        action: {
+          (r: UpdateBitbucketServerConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.updateBitbucketServerConfig(request: r, options: o)
+        })
+    }
+
+    public func getBitbucketServerConfig(
+      request: GetBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.BitbucketServerConfig {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "getBitbucketServerConfig",
+        action: {
+          (r: GetBitbucketServerConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudBuildV1.BitbucketServerConfig
+          in
+          return try await self.inner.getBitbucketServerConfig(request: r, options: o)
+        })
+    }
+
+    public func listBitbucketServerConfigs(
+      request: ListBitbucketServerConfigsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "listBitbucketServerConfigs",
+        action: {
+          (r: ListBitbucketServerConfigsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse
+          in
+          return try await self.inner.listBitbucketServerConfigs(request: r, options: o)
+        })
+    }
+
+    public func deleteBitbucketServerConfig(
+      request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "deleteBitbucketServerConfig",
+        action: {
+          (r: DeleteBitbucketServerConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.deleteBitbucketServerConfig(request: r, options: o)
+        })
+    }
+
+    public func listBitbucketServerRepositories(
+      request: ListBitbucketServerRepositoriesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "listBitbucketServerRepositories",
+        action: {
+          (r: ListBitbucketServerRepositoriesRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse
+          in
+          return try await self.inner.listBitbucketServerRepositories(request: r, options: o)
+        })
+    }
+
+    public func removeBitbucketServerConnectedRepository(
+      request: RemoveBitbucketServerConnectedRepositoryRequest, options: GoogleGax.RequestOptions
+    ) async throws {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "removeBitbucketServerConnectedRepository",
+        action: {
+          (r: RemoveBitbucketServerConnectedRepositoryRequest, o: GoogleGax.RequestOptions)
+            async throws -> Void in
+          return try await self.inner.removeBitbucketServerConnectedRepository(
+            request: r, options: o)
+        })
+    }
+
+    public func batchCreateBitbucketServerConnectedRepositories(
+      request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "batchCreateBitbucketServerConnectedRepositories",
+        action: {
+          (r: BatchCreateBitbucketServerConnectedRepositoriesRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.batchCreateBitbucketServerConnectedRepositories(
+            request: r, options: o)
+        })
+    }
+
+    public func createGitHubEnterpriseConfig(
+      request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "createGitHubEnterpriseConfig",
+        action: {
+          (r: CreateGitHubEnterpriseConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.createGitHubEnterpriseConfig(request: r, options: o)
+        })
+    }
+
+    public func updateGitHubEnterpriseConfig(
+      request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "updateGitHubEnterpriseConfig",
+        action: {
+          (r: UpdateGitHubEnterpriseConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.updateGitHubEnterpriseConfig(request: r, options: o)
+        })
+    }
+
+    public func getGitHubEnterpriseConfig(
+      request: GetGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.GitHubEnterpriseConfig {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "getGitHubEnterpriseConfig",
+        action: {
+          (r: GetGitHubEnterpriseConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudBuildV1.GitHubEnterpriseConfig
+          in
+          return try await self.inner.getGitHubEnterpriseConfig(request: r, options: o)
+        })
+    }
+
+    public func listGitHubEnterpriseConfigs(
+      request: ListGithubEnterpriseConfigsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "listGitHubEnterpriseConfigs",
+        action: {
+          (r: ListGithubEnterpriseConfigsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse
+          in
+          return try await self.inner.listGitHubEnterpriseConfigs(request: r, options: o)
+        })
+    }
+
+    public func deleteGitHubEnterpriseConfig(
+      request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "deleteGitHubEnterpriseConfig",
+        action: {
+          (r: DeleteGitHubEnterpriseConfigRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleLongRunning.Operation
+          in
+          return try await self.inner.deleteGitHubEnterpriseConfig(request: r, options: o)
         })
     }
 

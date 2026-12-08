@@ -322,8 +322,8 @@
     }
 
     /// Patches the specified image with the data included in the request.
-    /// Only the following fields can be modified: family, description,
-    /// deprecation status.
+    /// Only the following fields can be modified: family, description, and
+    /// architecture.
     ///
     /// @Snippet(path: "images_patch")
     ///
@@ -340,8 +340,8 @@
     }
 
     /// Patches the specified image with the data included in the request.
-    /// Only the following fields can be modified: family, description,
-    /// deprecation status.
+    /// Only the following fields can be modified: family, description, and
+    /// architecture.
     ///
     /// - Note: Unlike standard gRPC long-running operations where polling returns the resulting
     ///   resource, Discovery-based operations return the terminal `GoogleCloudComputeV1.Operation`
@@ -1037,8 +1037,8 @@
     }
 
     /// Patches the specified image with the data included in the request.
-    /// Only the following fields can be modified: family, description,
-    /// deprecation status.
+    /// Only the following fields can be modified: family, description, and
+    /// architecture.
     ///
     /// @Snippet(path: "images_patch")
     ///
@@ -1058,8 +1058,8 @@
     }
 
     /// Patches the specified image with the data included in the request.
-    /// Only the following fields can be modified: family, description,
-    /// deprecation status.
+    /// Only the following fields can be modified: family, description, and
+    /// architecture.
     ///
     /// - Note: Unlike standard gRPC long-running operations where polling returns the resulting
     ///   resource, Discovery-based operations return the terminal `GoogleCloudComputeV1.Operation`
@@ -1084,8 +1084,8 @@
     }
 
     /// Patches the specified image with the data included in the request.
-    /// Only the following fields can be modified: family, description,
-    /// deprecation status.
+    /// Only the following fields can be modified: family, description, and
+    /// architecture.
     ///
     /// - Note: Unlike standard gRPC long-running operations where polling returns the resulting
     ///   resource, Discovery-based operations return the terminal `GoogleCloudComputeV1.Operation`

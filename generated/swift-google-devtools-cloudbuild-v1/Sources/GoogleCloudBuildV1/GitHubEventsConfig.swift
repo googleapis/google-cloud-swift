@@ -34,6 +34,12 @@ public struct GitHubEventsConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   /// https://github.com/googlecloudplatform/cloud-builders is "cloud-builders".
   public var name: Swift.String = Swift.String()
 
+  /// The resource name of the github enterprise config that should be
+  /// applied to this installation.
+  /// For example:
+  /// "projects/{$project_id}/locations/{$location_id}/githubEnterpriseConfigs/{$config_id}"
+  public var enterpriseConfigResourceName: Swift.String = Swift.String()
+
   /// Filter describing the types of events to trigger a build.
   /// Currently supported event types: push, pull_request.
   public var event: EventOneOf? = nil
@@ -68,6 +74,8 @@ public struct GitHubEventsConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     static let name = CodingKeys(stringValue: "name")
     static let pullRequest = CodingKeys(stringValue: "pullRequest")
     static let push = CodingKeys(stringValue: "push")
+    static let enterpriseConfigResourceName = CodingKeys(
+      stringValue: "enterpriseConfigResourceName")
 
     static let _knownKeys: Set<Swift.String> = [
       "installationId",
@@ -75,6 +83,7 @@ public struct GitHubEventsConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       "name",
       "pullRequest",
       "push",
+      "enterpriseConfigResourceName",
     ]
   }
 
@@ -91,6 +100,11 @@ public struct GitHubEventsConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     }
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .name) {
       self.name = value
+    }
+    if let value = try container.decodeIfPresent(
+      Swift.String.self, forKey: .enterpriseConfigResourceName)
+    {
+      self.enterpriseConfigResourceName = value
     }
 
     var event: EventOneOf? = nil
@@ -125,6 +139,7 @@ public struct GitHubEventsConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.installationId, forKey: .installationId)
     try container.encode(self.owner, forKey: .owner)
     try container.encode(self.name, forKey: .name)
+    try container.encode(self.enterpriseConfigResourceName, forKey: .enterpriseConfigResourceName)
 
     if let choice = self.event {
       switch choice {

@@ -104,6 +104,8 @@ public struct Hash: Codable, Equatable, GoogleWKT._AnyPackable,
     case goModuleH1
     /// Use a sha512 hash.
     case sha512
+    /// Use a dirsum_sha256 hash.
+    case dirsumSha256
     /// Encodes an unknown integer value.
     ///
     /// The most common cause for an unknown value is for the service to send
@@ -137,6 +139,7 @@ public struct Hash: Codable, Equatable, GoogleWKT._AnyPackable,
       case .md5: return 2
       case .goModuleH1: return 3
       case .sha512: return 4
+      case .dirsumSha256: return 5
       case .unknownIntValue(let v): return v
       case .unknownStringValue: return nil
       }
@@ -152,6 +155,7 @@ public struct Hash: Codable, Equatable, GoogleWKT._AnyPackable,
       case .md5: return "MD5"
       case .goModuleH1: return "GO_MODULE_H1"
       case .sha512: return "SHA512"
+      case .dirsumSha256: return "DIRSUM_SHA256"
       case .unknownIntValue: return nil
       case .unknownStringValue(let v): return v
       }
@@ -167,6 +171,7 @@ public struct Hash: Codable, Equatable, GoogleWKT._AnyPackable,
       case "MD5": self = .md5
       case "GO_MODULE_H1": self = .goModuleH1
       case "SHA512": self = .sha512
+      case "DIRSUM_SHA256": self = .dirsumSha256
       default: self = .unknownStringValue(stringValue)
       }
     }
@@ -181,6 +186,7 @@ public struct Hash: Codable, Equatable, GoogleWKT._AnyPackable,
       case 2: self = .md5
       case 3: self = .goModuleH1
       case 4: self = .sha512
+      case 5: self = .dirsumSha256
       default: self = .unknownIntValue(intValue)
       }
     }
@@ -211,6 +217,7 @@ public struct Hash: Codable, Equatable, GoogleWKT._AnyPackable,
       case .md5: return try container.encode("MD5")
       case .goModuleH1: return try container.encode("GO_MODULE_H1")
       case .sha512: return try container.encode("SHA512")
+      case .dirsumSha256: return try container.encode("DIRSUM_SHA256")
       case .unknownIntValue(let v): return try container.encode(v)
       case .unknownStringValue(let v): return try container.encode(v)
       }

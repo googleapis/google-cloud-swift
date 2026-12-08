@@ -78,6 +78,7 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
     static let repoType = CodingKeys(stringValue: "repoType")
     static let revision = CodingKeys(stringValue: "revision")
     static let githubEnterpriseConfig = CodingKeys(stringValue: "githubEnterpriseConfig")
+    static let bitbucketServerConfig = CodingKeys(stringValue: "bitbucketServerConfig")
 
     static let _knownKeys: Set<Swift.String> = [
       "path",
@@ -86,6 +87,7 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
       "repoType",
       "revision",
       "githubEnterpriseConfig",
+      "bitbucketServerConfig",
     ]
   }
 
@@ -134,6 +136,11 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       try enterpriseConfigCheckAndSet(.githubEnterpriseConfig(githubEnterpriseConfig))
     }
+    if let bitbucketServerConfig = try container.decodeIfPresent(
+      Swift.String.self, forKey: .bitbucketServerConfig)
+    {
+      try enterpriseConfigCheckAndSet(.bitbucketServerConfig(bitbucketServerConfig))
+    }
     self.enterpriseConfig = enterpriseConfig
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -161,6 +168,8 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
       switch choice {
       case .githubEnterpriseConfig(let value):
         try container.encodeIfPresent(value, forKey: .githubEnterpriseConfig)
+      case .bitbucketServerConfig(let value):
+        try container.encodeIfPresent(value, forKey: .bitbucketServerConfig)
       }
     }
     for (key, value) in self._unknownFields.json {
@@ -189,6 +198,8 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
     case bitbucketServer
     /// A GitLab-hosted repo.
     case gitlab
+    /// A Bitbucket Cloud-hosted repo.
+    case bitbucketCloud
     /// Encodes an unknown integer value.
     ///
     /// The most common cause for an unknown value is for the service to send
@@ -222,6 +233,7 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
       case .github: return 2
       case .bitbucketServer: return 3
       case .gitlab: return 4
+      case .bitbucketCloud: return 5
       case .unknownIntValue(let v): return v
       case .unknownStringValue: return nil
       }
@@ -237,6 +249,7 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
       case .github: return "GITHUB"
       case .bitbucketServer: return "BITBUCKET_SERVER"
       case .gitlab: return "GITLAB"
+      case .bitbucketCloud: return "BITBUCKET_CLOUD"
       case .unknownIntValue: return nil
       case .unknownStringValue(let v): return v
       }
@@ -252,6 +265,7 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
       case "GITHUB": self = .github
       case "BITBUCKET_SERVER": self = .bitbucketServer
       case "GITLAB": self = .gitlab
+      case "BITBUCKET_CLOUD": self = .bitbucketCloud
       default: self = .unknownStringValue(stringValue)
       }
     }
@@ -266,6 +280,7 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
       case 2: self = .github
       case 3: self = .bitbucketServer
       case 4: self = .gitlab
+      case 5: self = .bitbucketCloud
       default: self = .unknownIntValue(intValue)
       }
     }
@@ -296,6 +311,7 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
       case .github: return try container.encode("GITHUB")
       case .bitbucketServer: return try container.encode("BITBUCKET_SERVER")
       case .gitlab: return try container.encode("GITLAB")
+      case .bitbucketCloud: return try container.encode("BITBUCKET_CLOUD")
       case .unknownIntValue(let v): return try container.encode(v)
       case .unknownStringValue(let v): return try container.encode(v)
       }
@@ -319,6 +335,10 @@ public struct GitFileSource: Codable, Equatable, GoogleWKT._AnyPackable,
     /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
     /// `projects/{project}/githubEnterpriseConfigs/{id}`.
     case githubEnterpriseConfig(Swift.String)
+    /// The full resource name of the bitbucket server config.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{id}`.
+    case bitbucketServerConfig(Swift.String)
   }
 
   /// The type URL for `GitFileSource`: `"type.googleapis.com/google.devtools.cloudbuild.v1.GitFileSource"`.

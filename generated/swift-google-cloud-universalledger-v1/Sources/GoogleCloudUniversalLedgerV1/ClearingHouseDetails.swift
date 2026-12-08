@@ -30,6 +30,10 @@ public struct ClearingHouseDetails: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Output only. The settlement mode of this clearinghouse.
   public var settlementMode: SettlementMode = SettlementMode()
 
+  /// Output only. The ID of the active currency operator for this
+  /// clearinghouse's currency.
+  public var currencyOperatorId: Swift.String = Swift.String()
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `ClearingHouseDetails`.
@@ -58,11 +62,13 @@ public struct ClearingHouseDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     static let accountStatus = CodingKeys(stringValue: "accountStatus")
     static let balances = CodingKeys(stringValue: "balances")
     static let settlementMode = CodingKeys(stringValue: "settlementMode")
+    static let currencyOperatorId = CodingKeys(stringValue: "currencyOperatorId")
 
     static let _knownKeys: Set<Swift.String> = [
       "accountStatus",
       "balances",
       "settlementMode",
+      "currencyOperatorId",
     ]
   }
 
@@ -76,6 +82,9 @@ public struct ClearingHouseDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     }
     if let value = try container.decodeIfPresent(SettlementMode.self, forKey: .settlementMode) {
       self.settlementMode = value
+    }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .currencyOperatorId) {
+      self.currencyOperatorId = value
     }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -92,6 +101,7 @@ public struct ClearingHouseDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     if self.settlementMode != SettlementMode() {
       try container.encode(self.settlementMode, forKey: .settlementMode)
     }
+    try container.encode(self.currencyOperatorId, forKey: .currencyOperatorId)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

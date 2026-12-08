@@ -150,7 +150,7 @@
     /// resource types.
     ///
     ///  The type must be one of the following:ACCELERATOR_OPTIMIZED, ACCELERATOR_OPTIMIZED_A3,ACCELERATOR_OPTIMIZED_A3_MEGA,COMPUTE_OPTIMIZED, COMPUTE_OPTIMIZED_C2D,
-    ///  COMPUTE_OPTIMIZED_C3, COMPUTE_OPTIMIZED_C3D,COMPUTE_OPTIMIZED_H3, GENERAL_PURPOSE,GENERAL_PURPOSE_C4, GENERAL_PURPOSE_E2,GENERAL_PURPOSE_N2, GENERAL_PURPOSE_N2D,GENERAL_PURPOSE_N4, GENERAL_PURPOSE_T2D,GRAPHICS_OPTIMIZED, GRAPHICS_OPTIMIZED_G4,GRAPHICS_OPTIMIZED_G4_VGPU,MEMORY_OPTIMIZED, MEMORY_OPTIMIZED_M3,MEMORY_OPTIMIZED_X4, STORAGE_OPTIMIZED_Z3,STORAGE_OPTIMIZED_Z4DS, STORAGE_OPTIMIZED_Z4DH,STORAGE_OPTIMIZED_Z4D4T,STORAGE_OPTIMIZED_Z4M. For
+    ///  COMPUTE_OPTIMIZED_C3, COMPUTE_OPTIMIZED_C3D,COMPUTE_OPTIMIZED_H3, GENERAL_PURPOSE,GENERAL_PURPOSE_C4, GENERAL_PURPOSE_E2,GENERAL_PURPOSE_E4A, GENERAL_PURPOSE_N2,GENERAL_PURPOSE_N2D, GENERAL_PURPOSE_N4,GENERAL_PURPOSE_T2D, GRAPHICS_OPTIMIZED,GRAPHICS_OPTIMIZED_G4,GRAPHICS_OPTIMIZED_G4_VGPU,MEMORY_OPTIMIZED, MEMORY_OPTIMIZED_M3,MEMORY_OPTIMIZED_X4, STORAGE_OPTIMIZED_Z3,STORAGE_OPTIMIZED_Z4DS, STORAGE_OPTIMIZED_Z4DH,STORAGE_OPTIMIZED_Z4D4T,STORAGE_OPTIMIZED_Z4M. For
     /// example, type MEMORY_OPTIMIZED specifies a commitment that
     /// applies only to eligible resources of memory optimized M1 and M2 machine
     /// series. Type GENERAL_PURPOSE specifies a commitment that
@@ -540,6 +540,8 @@
       case generalPurposeC4A
       case generalPurposeC4D
       case generalPurposeE2
+      /// CUD bucket for General Purpose E4A machines.
+      case generalPurposeE4A
       case generalPurposeN2
       case generalPurposeN2D
       case generalPurposeN4
@@ -633,6 +635,7 @@
         case .generalPurposeC4A: return "GENERAL_PURPOSE_C4A"
         case .generalPurposeC4D: return "GENERAL_PURPOSE_C4D"
         case .generalPurposeE2: return "GENERAL_PURPOSE_E2"
+        case .generalPurposeE4A: return "GENERAL_PURPOSE_E4A"
         case .generalPurposeN2: return "GENERAL_PURPOSE_N2"
         case .generalPurposeN2D: return "GENERAL_PURPOSE_N2D"
         case .generalPurposeN4: return "GENERAL_PURPOSE_N4"
@@ -698,6 +701,7 @@
         case "GENERAL_PURPOSE_C4A": self = .generalPurposeC4A
         case "GENERAL_PURPOSE_C4D": self = .generalPurposeC4D
         case "GENERAL_PURPOSE_E2": self = .generalPurposeE2
+        case "GENERAL_PURPOSE_E4A": self = .generalPurposeE4A
         case "GENERAL_PURPOSE_N2": self = .generalPurposeN2
         case "GENERAL_PURPOSE_N2D": self = .generalPurposeN2D
         case "GENERAL_PURPOSE_N4": self = .generalPurposeN4
@@ -769,6 +773,7 @@
         case .generalPurposeC4A: return try container.encode("GENERAL_PURPOSE_C4A")
         case .generalPurposeC4D: return try container.encode("GENERAL_PURPOSE_C4D")
         case .generalPurposeE2: return try container.encode("GENERAL_PURPOSE_E2")
+        case .generalPurposeE4A: return try container.encode("GENERAL_PURPOSE_E4A")
         case .generalPurposeN2: return try container.encode("GENERAL_PURPOSE_N2")
         case .generalPurposeN2D: return try container.encode("GENERAL_PURPOSE_N2D")
         case .generalPurposeN4: return try container.encode("GENERAL_PURPOSE_N4")

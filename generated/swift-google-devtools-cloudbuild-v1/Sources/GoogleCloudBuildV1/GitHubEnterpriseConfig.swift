@@ -21,7 +21,7 @@
 public struct GitHubEnterpriseConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// The full resource name for the GitHubEnterpriseConfig
+  /// Identifier. The full resource name for the GitHubEnterpriseConfig
   /// For example:
   /// "projects/{$project_id}/locations/{$location_id}/githubEnterpriseConfigs/{$config_id}"
   public var name: Swift.String = Swift.String()

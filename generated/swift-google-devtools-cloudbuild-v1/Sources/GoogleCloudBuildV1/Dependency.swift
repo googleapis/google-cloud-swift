@@ -51,10 +51,12 @@ public struct Dependency: Codable, Equatable, GoogleWKT._AnyPackable,
 
     static let empty = CodingKeys(stringValue: "empty")
     static let gitSource = CodingKeys(stringValue: "gitSource")
+    static let genericArtifact = CodingKeys(stringValue: "genericArtifact")
 
     static let _knownKeys: Set<Swift.String> = [
       "empty",
       "gitSource",
+      "genericArtifact",
     ]
   }
 
@@ -79,6 +81,11 @@ public struct Dependency: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       try depCheckAndSet(.gitSource(gitSource))
     }
+    if let genericArtifact = try container.decodeIfPresent(
+      Dependency.GenericArtifactDependency.self, forKey: .genericArtifact)
+    {
+      try depCheckAndSet(.genericArtifact(genericArtifact))
+    }
     self.dep = dep
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -95,10 +102,104 @@ public struct Dependency: Codable, Equatable, GoogleWKT._AnyPackable,
         try container.encodeIfPresent(value, forKey: .empty)
       case .gitSource(let value):
         try container.encodeIfPresent(value, forKey: .gitSource)
+      case .genericArtifact(let value):
+        try container.encodeIfPresent(value, forKey: .genericArtifact)
       }
     }
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
+    }
+  }
+
+  /// Represents a generic artifact as a build dependency.
+  public struct GenericArtifactDependency: Codable, Equatable, GoogleWKT._AnyPackable,
+    Sendable
+  {
+    /// Required. The location to download the artifact files from. Ex:
+    /// projects/p1/locations/us/repositories/r1/packages/p1/versions/v1
+    public var resource: Swift.String = Swift.String()
+
+    /// Optional. Where the artifact files should be placed on the worker.
+    /// Required when specified in `Build.dependencies`.
+    public var destPath: Swift.String = Swift.String()
+
+    @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+    /// Initialize a new instance of `GenericArtifactDependency`.
+    public init() {}
+
+    /// Use `config` to return a new instance of this object, with some fields updated.
+    ///
+    /// Commonly used to initialize the value, for example:
+    ///
+    /// ```
+    /// let value = GenericArtifactDependency().with { $0.resource = ... }
+    /// ```
+    @inlinable
+    public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+      var copy = self
+      try config(&copy)
+      return copy
+    }
+
+    private struct CodingKeys: CodingKey {
+      var stringValue: Swift.String
+      var intValue: Swift.Int? { nil }
+      init(stringValue: Swift.String) { self.stringValue = stringValue }
+      init?(intValue: Swift.Int) { nil }
+
+      static let resource = CodingKeys(stringValue: "resource")
+      static let destPath = CodingKeys(stringValue: "destPath")
+
+      static let _knownKeys: Set<Swift.String> = [
+        "resource",
+        "destPath",
+      ]
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .resource) {
+        self.resource = value
+      }
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .destPath) {
+        self.destPath = value
+      }
+      for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+        self._unknownFields.json[key.stringValue] = try container.decode(
+          GoogleWKT.WKTValue.self, forKey: key)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(self.resource, forKey: .resource)
+      try container.encode(self.destPath, forKey: .destPath)
+      for (key, value) in self._unknownFields.json {
+        try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// The type URL for `GenericArtifactDependency`: `"type.googleapis.com/google.devtools.cloudbuild.v1.Dependency.GenericArtifactDependency"`.
+    public static var _anyTypeUrl: Swift.String {
+      return
+        "type.googleapis.com/google.devtools.cloudbuild.v1.Dependency.GenericArtifactDependency"
+    }
+
+    /// Initialize an instance of `GenericArtifactDependency` by unpacking from a `GoogleWKT.WKTAny`.
+    ///
+    /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+    /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.devtools.cloudbuild.v1.Dependency.GenericArtifactDependency"`,
+    ///   or if deserialization fails.
+    public init(fromAny any: GoogleWKT.WKTAny) throws {
+      self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+    }
+
+    /// Packs this `GenericArtifactDependency` into a `GoogleWKT.WKTStruct` representation.
+    ///
+    /// - Throws: An error if serialization fails.
+    public func _pack() throws -> GoogleWKT.WKTStruct {
+      return try GoogleWKT._anySerialize(message: self)
     }
   }
 
@@ -353,6 +454,8 @@ public struct Dependency: Codable, Equatable, GoogleWKT._AnyPackable,
     case empty(Swift.Bool)
     /// Represents a git repository as a build dependency.
     indirect case gitSource(Dependency.GitSourceDependency)
+    /// Represents a generic artifact as a build dependency.
+    indirect case genericArtifact(Dependency.GenericArtifactDependency)
   }
 
   /// The type URL for `Dependency`: `"type.googleapis.com/google.devtools.cloudbuild.v1.Dependency"`.

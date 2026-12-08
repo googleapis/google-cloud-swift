@@ -14,7 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#if AgentAnomalyDetectionService || DatasetService || DeploymentResourcePoolService || EndpointService || FeatureOnlineStoreAdminService || FeatureRegistryService || FeaturestoreService || GenAiTuningService || IndexEndpointService || IndexService || JobService || MetadataService || MigrationService || ModelGardenService || ModelService || NotebookService || PersistentResourceService || PipelineService || ReasoningEngineExecutionService || ReasoningEngineService || ScheduleService || SessionService || SpecialistPoolService || TensorboardService || VertexRagDataService || VertexRagService || VizierService
+#if AgentAnomalyDetectionService || DatasetService || DeploymentResourcePoolService || EndpointService || FeatureOnlineStoreAdminService || FeatureRegistryService || FeaturestoreService || GenAiTuningService || IndexEndpointService || IndexService || JobService || MetadataService || MigrationService || ModelGardenService || ModelService || NotebookService || PersistentResourceService || PipelineService || ReasoningEngineExecutionService || ReasoningEngineService || ScheduleService || SemanticGovernancePolicyService || SessionService || SpecialistPoolService || TensorboardService || VertexRagDataService || VertexRagService || VizierService
   public import GoogleRpc
   @_spi(GoogleCloudInternal) public import GoogleWKT
 

@@ -55,6 +55,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   /// ID. Pass the build ID to `GetBuild` to determine the build status (such as
   /// `SUCCESS` or `FAILURE`).
   ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
+  ///
   /// @Snippet(path: "CloudBuild_CreateBuild")
   ///
   /// ## See Also
@@ -75,6 +80,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   /// This method returns a long-running `Operation`, which includes the build
   /// ID. Pass the build ID to `GetBuild` to determine the build status (such as
   /// `SUCCESS` or `FAILURE`).
+  ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
   ///
   /// @Snippet(path: "CloudBuild_CreateBuild")
   ///
@@ -114,6 +124,12 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   /// The `Build` that is returned includes its status (such as `SUCCESS`,
   /// `FAILURE`, or `WORKING`), and timing information.
   ///
+  /// Note: This method only gets builds in the "global" region when using
+  /// the legacy resource path projects/{project_id}/builds/{id}. For all
+  /// regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}`.
+  ///
   /// @Snippet(path: "CloudBuild_GetBuild")
   ///
   /// ## See Also
@@ -132,6 +148,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   /// Previously requested builds may still be in-progress, or may have finished
   /// successfully or unsuccessfully.
   ///
+  /// Note: This method only lists builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
+  ///
   /// @Snippet(path: "CloudBuild_ListBuilds")
   ///
   /// ## See Also
@@ -148,6 +169,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
 
   /// Cancels a build in progress.
   ///
+  /// Note: This method only cancels builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:cancel. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:cancel`.
+  ///
   /// @Snippet(path: "CloudBuild_CancelBuild")
   ///
   /// ## See Also
@@ -162,6 +188,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   }
 
   /// Creates a new build based on the specified build.
+  ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:retry. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:retry`.
   ///
   /// This method creates a new build using the original build request, which may
   /// or may not result in an identical build.
@@ -205,6 +236,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   }
 
   /// Creates a new build based on the specified build.
+  ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:retry. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:retry`.
   ///
   /// This method creates a new build using the original build request, which may
   /// or may not result in an identical build.
@@ -272,6 +308,12 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   ///
   /// If rejected, the returned LRO will be immediately done.
   ///
+  /// Note: This method only approves or rejects builds in the "global" region
+  /// when using the legacy resource path
+  /// projects/{project_id}/builds/{id}:approve. For all regions, use the
+  /// regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:approve`.
+  ///
   /// @Snippet(path: "CloudBuild_ApproveBuild")
   ///
   /// ## See Also
@@ -292,6 +334,12 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   /// the LRO returned from a CreateBuild call.
   ///
   /// If rejected, the returned LRO will be immediately done.
+  ///
+  /// Note: This method only approves or rejects builds in the "global" region
+  /// when using the legacy resource path
+  /// projects/{project_id}/builds/{id}:approve. For all regions, use the
+  /// regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:approve`.
   ///
   /// @Snippet(path: "CloudBuild_ApproveBuild")
   ///
@@ -327,6 +375,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
 
   /// Creates a new `BuildTrigger`.
   ///
+  /// Note: This method only creates triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
+  ///
   /// @Snippet(path: "CloudBuild_CreateBuildTrigger")
   ///
   /// ## See Also
@@ -342,6 +395,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
 
   /// Returns information about a `BuildTrigger`.
   ///
+  /// Note: This method only gets triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers/{trigger_id}. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
+  ///
   /// @Snippet(path: "CloudBuild_GetBuildTrigger")
   ///
   /// ## See Also
@@ -356,6 +414,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   }
 
   /// Lists existing `BuildTrigger`s.
+  ///
+  /// Note: This method only lists triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
   ///
   /// @Snippet(path: "CloudBuild_ListBuildTriggers")
   ///
@@ -373,6 +436,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
 
   /// Deletes a `BuildTrigger` by its project ID and trigger ID.
   ///
+  /// Note: This method only deletes triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+  /// all regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
+  ///
   /// @Snippet(path: "CloudBuild_DeleteBuildTrigger")
   ///
   /// ## See Also
@@ -387,6 +455,11 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
   }
 
   /// Updates a `BuildTrigger` by its project ID and trigger ID.
+  ///
+  /// Note: This method only updates triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+  /// all regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
   ///
   /// @Snippet(path: "CloudBuild_UpdateBuildTrigger")
   ///
@@ -462,6 +535,47 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
     return try await poller.wait()
   }
 
+  /// ReceiveGitHubDotComWebhook is called when the API receives a github.com
+  /// webhook.
+  ///
+  /// @Snippet(path: "CloudBuild_ReceiveGitHubDotComWebhook")
+  ///
+  /// ## See Also
+  ///
+  /// - ``receiveGitHubDotComWebhook(request:)``
+  public func receiveGitHubDotComWebhook(
+    request: WebhookRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    try await self.inner.receiveGitHubDotComWebhook(request: request, options: options)
+  }
+
+  /// ReceiveRegionalWebhook is called when the API receives a regional GitHub
+  /// webhook.
+  ///
+  /// @Snippet(path: "CloudBuild_ReceiveRegionalWebhook")
+  ///
+  /// ## See Also
+  ///
+  /// - ``receiveRegionalWebhook(request:)``
+  public func receiveRegionalWebhook(
+    request: RegionalWebhookRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    try await self.inner.receiveRegionalWebhook(request: request, options: options)
+  }
+
+  /// ReceiveWebhook is called when the API receives a GitHub webhook.
+  ///
+  /// @Snippet(path: "CloudBuild_ReceiveWebhook")
+  ///
+  /// ## See Also
+  ///
+  /// - ``receiveWebhook(request:)``
+  public func receiveWebhook(
+    request: WebhookRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    try await self.inner.receiveWebhook(request: request, options: options)
+  }
+
   /// ReceiveTriggerWebhook [Experimental] is called when the API receives a
   /// webhook request targeted at a specific trigger.
   ///
@@ -474,6 +588,479 @@ public final class CloudBuildClient: Clients.CloudBuildProtocol, Sendable {
     request: ReceiveTriggerWebhookRequest, options: GoogleGax.RequestOptions
   ) async throws -> GoogleCloudBuildV1.ReceiveTriggerWebhookResponse {
     try await self.inner.receiveTriggerWebhook(request: request, options: options)
+  }
+
+  /// Creates a new `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``createBitbucketServerConfig(request:)``
+  /// - ``createBitbucketServerConfigPollingUntilDone(parent:bitbucketServerConfig:bitbucketServerConfigId:)``
+  /// - ``createBitbucketServerConfigPollingUntilDone(request:)``
+  /// - ``createBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func createBitbucketServerConfig(
+    request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.createBitbucketServerConfig(request: request, options: options)
+  }
+
+  /// Creates a new `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``createBitbucketServerConfig(request:)``
+  /// - ``createBitbucketServerConfig(request:options:)``
+  /// - ``createBitbucketServerConfigPollingUntilDone(parent:bitbucketServerConfig:bitbucketServerConfigId:)``
+  /// - ``createBitbucketServerConfigPollingUntilDone(request:)``
+  public func createBitbucketServerConfigPollingUntilDone(
+    request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> BitbucketServerConfig {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<BitbucketServerConfig>.State in
+      return try op._extractStatus(BitbucketServerConfig.self)
+    }
+    let rawOp = try await self.createBitbucketServerConfig(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws -> GoogleGax._PollableOperationImpl<BitbucketServerConfig>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Updates an existing `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateBitbucketServerConfig(request:)``
+  /// - ``updateBitbucketServerConfigPollingUntilDone(bitbucketServerConfig:updateMask:)``
+  /// - ``updateBitbucketServerConfigPollingUntilDone(request:)``
+  /// - ``updateBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func updateBitbucketServerConfig(
+    request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.updateBitbucketServerConfig(request: request, options: options)
+  }
+
+  /// Updates an existing `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateBitbucketServerConfig(request:)``
+  /// - ``updateBitbucketServerConfig(request:options:)``
+  /// - ``updateBitbucketServerConfigPollingUntilDone(bitbucketServerConfig:updateMask:)``
+  /// - ``updateBitbucketServerConfigPollingUntilDone(request:)``
+  public func updateBitbucketServerConfigPollingUntilDone(
+    request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> BitbucketServerConfig {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<BitbucketServerConfig>.State in
+      return try op._extractStatus(BitbucketServerConfig.self)
+    }
+    let rawOp = try await self.updateBitbucketServerConfig(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws -> GoogleGax._PollableOperationImpl<BitbucketServerConfig>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Retrieve a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_GetBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``getBitbucketServerConfig(name:)``
+  /// - ``getBitbucketServerConfig(request:)``
+  public func getBitbucketServerConfig(
+    request: GetBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.BitbucketServerConfig {
+    try await self.inner.getBitbucketServerConfig(request: request, options: options)
+  }
+
+  /// List all `BitbucketServerConfigs` for a given project.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``listBitbucketServerConfigs(request:)``
+  /// - ``listBitbucketServerConfigsByItems(parent:)``
+  /// - ``listBitbucketServerConfigsByItems(request:)``
+  /// - ``listBitbucketServerConfigsByItems(request:options:)``
+  public func listBitbucketServerConfigs(
+    request: ListBitbucketServerConfigsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse {
+    try await self.inner.listBitbucketServerConfigs(request: request, options: options)
+  }
+
+  /// Delete a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``deleteBitbucketServerConfig(request:)``
+  /// - ``deleteBitbucketServerConfigPollingUntilDone(name:)``
+  /// - ``deleteBitbucketServerConfigPollingUntilDone(request:)``
+  /// - ``deleteBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func deleteBitbucketServerConfig(
+    request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.deleteBitbucketServerConfig(request: request, options: options)
+  }
+
+  /// Delete a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``deleteBitbucketServerConfig(request:)``
+  /// - ``deleteBitbucketServerConfig(request:options:)``
+  /// - ``deleteBitbucketServerConfigPollingUntilDone(name:)``
+  /// - ``deleteBitbucketServerConfigPollingUntilDone(request:)``
+  public func deleteBitbucketServerConfigPollingUntilDone(
+    request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<Swift.Void>.State in
+      return try op._extractStatusEmpty()
+    }
+    let rawOp = try await self.deleteBitbucketServerConfig(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = { @Sendable () async throws -> GoogleGax._PollableOperationImpl<Swift.Void>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    try await poller.wait()
+  }
+
+  /// List all repositories for a given `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``listBitbucketServerRepositories(request:)``
+  /// - ``listBitbucketServerRepositoriesByItems(parent:)``
+  /// - ``listBitbucketServerRepositoriesByItems(request:)``
+  /// - ``listBitbucketServerRepositoriesByItems(request:options:)``
+  public func listBitbucketServerRepositories(
+    request: ListBitbucketServerRepositoriesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse {
+    try await self.inner.listBitbucketServerRepositories(request: request, options: options)
+  }
+
+  /// Remove a Bitbucket Server repository from a given
+  /// BitbucketServerConfig's connected repositories.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_RemoveBitbucketServerConnectedRepository")
+  ///
+  /// ## See Also
+  ///
+  /// - ``removeBitbucketServerConnectedRepository(request:)``
+  public func removeBitbucketServerConnectedRepository(
+    request: RemoveBitbucketServerConnectedRepositoryRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    try await self.inner.removeBitbucketServerConnectedRepository(
+      request: request, options: options)
+  }
+
+  /// Batch connecting Bitbucket Server repositories to Cloud Build.
+  ///
+  /// @Snippet(path: "CloudBuild_BatchCreateBitbucketServerConnectedRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``batchCreateBitbucketServerConnectedRepositories(request:)``
+  /// - ``batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(parent:)``
+  /// - ``batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(request:)``
+  /// - ``batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(request:options:)``
+  public func batchCreateBitbucketServerConnectedRepositories(
+    request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+    options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.batchCreateBitbucketServerConnectedRepositories(
+      request: request, options: options)
+  }
+
+  /// Batch connecting Bitbucket Server repositories to Cloud Build.
+  ///
+  /// @Snippet(path: "CloudBuild_BatchCreateBitbucketServerConnectedRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``batchCreateBitbucketServerConnectedRepositories(request:)``
+  /// - ``batchCreateBitbucketServerConnectedRepositories(request:options:)``
+  /// - ``batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(parent:)``
+  /// - ``batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(request:)``
+  public func batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(
+    request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+    options: GoogleGax.RequestOptions
+  ) async throws -> BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<BatchCreateBitbucketServerConnectedRepositoriesResponse>
+        .State in
+      return try op._extractStatus(BatchCreateBitbucketServerConnectedRepositoriesResponse.self)
+    }
+    let rawOp = try await self.batchCreateBitbucketServerConnectedRepositories(
+      request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws
+        -> GoogleGax._PollableOperationImpl<BatchCreateBitbucketServerConnectedRepositoriesResponse>
+        .State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Create an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``createGitHubEnterpriseConfig(request:)``
+  /// - ``createGitHubEnterpriseConfigPollingUntilDone(parent:config:)``
+  /// - ``createGitHubEnterpriseConfigPollingUntilDone(parent:config:gheConfigId:)``
+  /// - ``createGitHubEnterpriseConfigPollingUntilDone(request:)``
+  /// - ``createGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  public func createGitHubEnterpriseConfig(
+    request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.createGitHubEnterpriseConfig(request: request, options: options)
+  }
+
+  /// Create an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``createGitHubEnterpriseConfig(request:)``
+  /// - ``createGitHubEnterpriseConfig(request:options:)``
+  /// - ``createGitHubEnterpriseConfigPollingUntilDone(parent:config:)``
+  /// - ``createGitHubEnterpriseConfigPollingUntilDone(parent:config:gheConfigId:)``
+  /// - ``createGitHubEnterpriseConfigPollingUntilDone(request:)``
+  public func createGitHubEnterpriseConfigPollingUntilDone(
+    request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GitHubEnterpriseConfig {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<GitHubEnterpriseConfig>.State in
+      return try op._extractStatus(GitHubEnterpriseConfig.self)
+    }
+    let rawOp = try await self.createGitHubEnterpriseConfig(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws -> GoogleGax._PollableOperationImpl<GitHubEnterpriseConfig>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Update an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateGitHubEnterpriseConfig(request:)``
+  /// - ``updateGitHubEnterpriseConfigPollingUntilDone(githubEnterpriseConfig:updateMask:)``
+  /// - ``updateGitHubEnterpriseConfigPollingUntilDone(request:)``
+  /// - ``updateGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  public func updateGitHubEnterpriseConfig(
+    request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.updateGitHubEnterpriseConfig(request: request, options: options)
+  }
+
+  /// Update an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``updateGitHubEnterpriseConfig(request:)``
+  /// - ``updateGitHubEnterpriseConfig(request:options:)``
+  /// - ``updateGitHubEnterpriseConfigPollingUntilDone(githubEnterpriseConfig:updateMask:)``
+  /// - ``updateGitHubEnterpriseConfigPollingUntilDone(request:)``
+  public func updateGitHubEnterpriseConfigPollingUntilDone(
+    request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GitHubEnterpriseConfig {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<GitHubEnterpriseConfig>.State in
+      return try op._extractStatus(GitHubEnterpriseConfig.self)
+    }
+    let rawOp = try await self.updateGitHubEnterpriseConfig(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = {
+      @Sendable () async throws -> GoogleGax._PollableOperationImpl<GitHubEnterpriseConfig>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    return try await poller.wait()
+  }
+
+  /// Retrieve a GitHubEnterpriseConfig.
+  ///
+  /// @Snippet(path: "CloudBuild_GetGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``getGitHubEnterpriseConfig(name:)``
+  /// - ``getGitHubEnterpriseConfig(request:)``
+  public func getGitHubEnterpriseConfig(
+    request: GetGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.GitHubEnterpriseConfig {
+    try await self.inner.getGitHubEnterpriseConfig(request: request, options: options)
+  }
+
+  /// List all GitHubEnterpriseConfigs for a given project.
+  ///
+  /// @Snippet(path: "CloudBuild_ListGitHubEnterpriseConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``listGitHubEnterpriseConfigs(parent:)``
+  /// - ``listGitHubEnterpriseConfigs(request:)``
+  public func listGitHubEnterpriseConfigs(
+    request: ListGithubEnterpriseConfigsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse {
+    try await self.inner.listGitHubEnterpriseConfigs(request: request, options: options)
+  }
+
+  /// Delete an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``deleteGitHubEnterpriseConfig(request:)``
+  /// - ``deleteGitHubEnterpriseConfigPollingUntilDone(name:)``
+  /// - ``deleteGitHubEnterpriseConfigPollingUntilDone(request:)``
+  /// - ``deleteGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  public func deleteGitHubEnterpriseConfig(
+    request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.inner.deleteGitHubEnterpriseConfig(request: request, options: options)
+  }
+
+  /// Delete an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``deleteGitHubEnterpriseConfig(request:)``
+  /// - ``deleteGitHubEnterpriseConfig(request:options:)``
+  /// - ``deleteGitHubEnterpriseConfigPollingUntilDone(name:)``
+  /// - ``deleteGitHubEnterpriseConfigPollingUntilDone(request:)``
+  public func deleteGitHubEnterpriseConfigPollingUntilDone(
+    request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    let extractStatus = {
+      @Sendable (op: GoogleLongRunning.Operation) throws
+        -> GoogleGax._PollableOperationImpl<Swift.Void>.State in
+      return try op._extractStatusEmpty()
+    }
+    let rawOp = try await self.deleteGitHubEnterpriseConfig(request: request, options: options)
+    let initialState = try extractStatus(rawOp)
+    let poll = { @Sendable () async throws -> GoogleGax._PollableOperationImpl<Swift.Void>.State in
+      let op = try await self.getOperation(
+        request: .init().with { $0.name = rawOp.name }, options: options)
+      return try extractStatus(op)
+    }
+    let poller = GoogleGax._PollableOperationImpl(
+      initialState: initialState,
+      polling: options.pollingErrorPolicy ?? self.pollingErrorPolicy,
+      backoff: options.pollingBackoffPolicy ?? self.pollingBackoffPolicy,
+      poll: poll,
+    )
+    try await poller.wait()
   }
 
   /// Creates a `WorkerPool`.
@@ -785,10 +1372,127 @@ extension Clients {
       request: RunBuildTriggerRequest, options: GoogleGax.RequestOptions
     ) async throws -> Build
 
+    /// See `CloudBuildClient.receiveGitHubDotComWebhook`.
+    func receiveGitHubDotComWebhook(
+      request: WebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
+    /// See `CloudBuildClient.receiveRegionalWebhook`.
+    func receiveRegionalWebhook(
+      request: RegionalWebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
+    /// See `CloudBuildClient.receiveWebhook`.
+    func receiveWebhook(
+      request: WebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
     /// See `CloudBuildClient.receiveTriggerWebhook`.
     func receiveTriggerWebhook(
       request: ReceiveTriggerWebhookRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudBuildV1.ReceiveTriggerWebhookResponse
+
+    /// See `CloudBuildClient.createBitbucketServerConfig`.
+    func createBitbucketServerConfig(
+      request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `CloudBuildClient.createBitbucketServerConfig`.
+    func createBitbucketServerConfigPollingUntilDone(
+      request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> BitbucketServerConfig
+
+    /// See `CloudBuildClient.updateBitbucketServerConfig`.
+    func updateBitbucketServerConfig(
+      request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `CloudBuildClient.updateBitbucketServerConfig`.
+    func updateBitbucketServerConfigPollingUntilDone(
+      request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> BitbucketServerConfig
+
+    /// See `CloudBuildClient.getBitbucketServerConfig`.
+    func getBitbucketServerConfig(
+      request: GetBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.BitbucketServerConfig
+
+    /// See `CloudBuildClient.listBitbucketServerConfigs`.
+    func listBitbucketServerConfigs(
+      request: ListBitbucketServerConfigsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse
+
+    /// See `CloudBuildClient.deleteBitbucketServerConfig`.
+    func deleteBitbucketServerConfig(
+      request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `CloudBuildClient.deleteBitbucketServerConfig`.
+    func deleteBitbucketServerConfigPollingUntilDone(
+      request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
+    /// See `CloudBuildClient.listBitbucketServerRepositories`.
+    func listBitbucketServerRepositories(
+      request: ListBitbucketServerRepositoriesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse
+
+    /// See `CloudBuildClient.removeBitbucketServerConnectedRepository`.
+    func removeBitbucketServerConnectedRepository(
+      request: RemoveBitbucketServerConnectedRepositoryRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
+    /// See `CloudBuildClient.batchCreateBitbucketServerConnectedRepositories`.
+    func batchCreateBitbucketServerConnectedRepositories(
+      request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `CloudBuildClient.batchCreateBitbucketServerConnectedRepositories`.
+    func batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(
+      request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> BatchCreateBitbucketServerConnectedRepositoriesResponse
+
+    /// See `CloudBuildClient.createGitHubEnterpriseConfig`.
+    func createGitHubEnterpriseConfig(
+      request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `CloudBuildClient.createGitHubEnterpriseConfig`.
+    func createGitHubEnterpriseConfigPollingUntilDone(
+      request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GitHubEnterpriseConfig
+
+    /// See `CloudBuildClient.updateGitHubEnterpriseConfig`.
+    func updateGitHubEnterpriseConfig(
+      request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `CloudBuildClient.updateGitHubEnterpriseConfig`.
+    func updateGitHubEnterpriseConfigPollingUntilDone(
+      request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GitHubEnterpriseConfig
+
+    /// See `CloudBuildClient.getGitHubEnterpriseConfig`.
+    func getGitHubEnterpriseConfig(
+      request: GetGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.GitHubEnterpriseConfig
+
+    /// See `CloudBuildClient.listGitHubEnterpriseConfigs`.
+    func listGitHubEnterpriseConfigs(
+      request: ListGithubEnterpriseConfigsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse
+
+    /// See `CloudBuildClient.deleteGitHubEnterpriseConfig`.
+    func deleteGitHubEnterpriseConfig(
+      request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    /// See `CloudBuildClient.deleteGitHubEnterpriseConfig`.
+    func deleteGitHubEnterpriseConfigPollingUntilDone(
+      request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws
 
     /// See `CloudBuildClient.createWorkerPool`.
     func createWorkerPool(
@@ -850,6 +1554,11 @@ extension Clients.CloudBuildProtocol {
   /// ID. Pass the build ID to `GetBuild` to determine the build status (such as
   /// `SUCCESS` or `FAILURE`).
   ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
+  ///
   /// @Snippet(path: "CloudBuild_CreateBuild")
   ///
   /// ## See Also
@@ -871,6 +1580,11 @@ extension Clients.CloudBuildProtocol {
   /// ID. Pass the build ID to `GetBuild` to determine the build status (such as
   /// `SUCCESS` or `FAILURE`).
   ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
+  ///
   /// @Snippet(path: "CloudBuild_CreateBuild")
   ///
   /// ## See Also
@@ -891,6 +1605,11 @@ extension Clients.CloudBuildProtocol {
   /// This method returns a long-running `Operation`, which includes the build
   /// ID. Pass the build ID to `GetBuild` to determine the build status (such as
   /// `SUCCESS` or `FAILURE`).
+  ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
   ///
   /// @Snippet(path: "CloudBuild_CreateBuild")
   ///
@@ -914,6 +1633,11 @@ extension Clients.CloudBuildProtocol {
   /// ID. Pass the build ID to `GetBuild` to determine the build status (such as
   /// `SUCCESS` or `FAILURE`).
   ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
+  ///
   /// @Snippet(path: "CloudBuild_CreateBuild")
   ///
   /// ## See Also
@@ -932,6 +1656,12 @@ extension Clients.CloudBuildProtocol {
   ///
   /// The `Build` that is returned includes its status (such as `SUCCESS`,
   /// `FAILURE`, or `WORKING`), and timing information.
+  ///
+  /// Note: This method only gets builds in the "global" region when using
+  /// the legacy resource path projects/{project_id}/builds/{id}. For all
+  /// regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}`.
   ///
   /// @Snippet(path: "CloudBuild_GetBuild")
   ///
@@ -952,6 +1682,12 @@ extension Clients.CloudBuildProtocol {
   ///
   /// The `Build` that is returned includes its status (such as `SUCCESS`,
   /// `FAILURE`, or `WORKING`), and timing information.
+  ///
+  /// Note: This method only gets builds in the "global" region when using
+  /// the legacy resource path projects/{project_id}/builds/{id}. For all
+  /// regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}`.
   ///
   /// @Snippet(path: "CloudBuild_GetBuild")
   ///
@@ -974,6 +1710,12 @@ extension Clients.CloudBuildProtocol {
   /// The `Build` that is returned includes its status (such as `SUCCESS`,
   /// `FAILURE`, or `WORKING`), and timing information.
   ///
+  /// Note: This method only gets builds in the "global" region when using
+  /// the legacy resource path projects/{project_id}/builds/{id}. For all
+  /// regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}`.
+  ///
   /// @Snippet(path: "CloudBuild_GetBuild")
   ///
   /// ## See Also
@@ -992,6 +1734,11 @@ extension Clients.CloudBuildProtocol {
   ///
   /// Previously requested builds may still be in-progress, or may have finished
   /// successfully or unsuccessfully.
+  ///
+  /// Note: This method only lists builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
   ///
   /// @Snippet(path: "CloudBuild_ListBuilds")
   ///
@@ -1015,6 +1762,11 @@ extension Clients.CloudBuildProtocol {
   /// Previously requested builds may still be in-progress, or may have finished
   /// successfully or unsuccessfully.
   ///
+  /// Note: This method only lists builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
+  ///
   /// @Snippet(path: "CloudBuild_ListBuilds")
   ///
   /// ## See Also
@@ -1030,6 +1782,11 @@ extension Clients.CloudBuildProtocol {
   ///
   /// Previously requested builds may still be in-progress, or may have finished
   /// successfully or unsuccessfully.
+  ///
+  /// Note: This method only lists builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
   ///
   /// @Snippet(path: "CloudBuild_ListBuilds")
   ///
@@ -1054,6 +1811,11 @@ extension Clients.CloudBuildProtocol {
   /// Previously requested builds may still be in-progress, or may have finished
   /// successfully or unsuccessfully.
   ///
+  /// Note: This method only lists builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds`.
+  ///
   /// @Snippet(path: "CloudBuild_ListBuilds")
   ///
   /// ## See Also
@@ -1072,6 +1834,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Cancels a build in progress.
   ///
+  /// Note: This method only cancels builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:cancel. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:cancel`.
+  ///
   /// @Snippet(path: "CloudBuild_CancelBuild")
   ///
   /// ## See Also
@@ -1088,6 +1855,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Cancels a build in progress.
+  ///
+  /// Note: This method only cancels builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:cancel. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:cancel`.
   ///
   /// @Snippet(path: "CloudBuild_CancelBuild")
   ///
@@ -1107,6 +1879,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Cancels a build in progress.
   ///
+  /// Note: This method only cancels builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:cancel. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:cancel`.
+  ///
   /// @Snippet(path: "CloudBuild_CancelBuild")
   ///
   /// ## See Also
@@ -1122,6 +1899,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Creates a new build based on the specified build.
+  ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:retry. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:retry`.
   ///
   /// This method creates a new build using the original build request, which may
   /// or may not result in an identical build.
@@ -1166,6 +1948,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Creates a new build based on the specified build.
   ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:retry. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:retry`.
+  ///
   /// This method creates a new build using the original build request, which may
   /// or may not result in an identical build.
   ///
@@ -1208,6 +1995,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Creates a new build based on the specified build.
+  ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:retry. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:retry`.
   ///
   /// This method creates a new build using the original build request, which may
   /// or may not result in an identical build.
@@ -1253,6 +2045,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Creates a new build based on the specified build.
   ///
+  /// Note: This method only creates builds in the "global" region when using the
+  /// legacy resource path projects/{project_id}/builds/{id}:retry. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:retry`.
+  ///
   /// This method creates a new build using the original build request, which may
   /// or may not result in an identical build.
   ///
@@ -1300,6 +2097,12 @@ extension Clients.CloudBuildProtocol {
   ///
   /// If rejected, the returned LRO will be immediately done.
   ///
+  /// Note: This method only approves or rejects builds in the "global" region
+  /// when using the legacy resource path
+  /// projects/{project_id}/builds/{id}:approve. For all regions, use the
+  /// regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:approve`.
+  ///
   /// @Snippet(path: "CloudBuild_ApproveBuild")
   ///
   /// ## See Also
@@ -1323,6 +2126,12 @@ extension Clients.CloudBuildProtocol {
   ///
   /// If rejected, the returned LRO will be immediately done.
   ///
+  /// Note: This method only approves or rejects builds in the "global" region
+  /// when using the legacy resource path
+  /// projects/{project_id}/builds/{id}:approve. For all regions, use the
+  /// regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:approve`.
+  ///
   /// @Snippet(path: "CloudBuild_ApproveBuild")
   ///
   /// ## See Also
@@ -1345,6 +2154,12 @@ extension Clients.CloudBuildProtocol {
   ///
   /// If rejected, the returned LRO will be immediately done.
   ///
+  /// Note: This method only approves or rejects builds in the "global" region
+  /// when using the legacy resource path
+  /// projects/{project_id}/builds/{id}:approve. For all regions, use the
+  /// regional resource path:
+  /// `projects/{project_id}/locations/{location}/builds/{id}:approve`.
+  ///
   /// @Snippet(path: "CloudBuild_ApproveBuild")
   ///
   /// ## See Also
@@ -1362,6 +2177,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Creates a new `BuildTrigger`.
+  ///
+  /// Note: This method only creates triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
   ///
   /// @Snippet(path: "CloudBuild_CreateBuildTrigger")
   ///
@@ -1382,6 +2202,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Creates a new `BuildTrigger`.
   ///
+  /// Note: This method only creates triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
+  ///
   /// @Snippet(path: "CloudBuild_CreateBuildTrigger")
   ///
   /// ## See Also
@@ -1400,6 +2225,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Creates a new `BuildTrigger`.
   ///
+  /// Note: This method only creates triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
+  ///
   /// @Snippet(path: "CloudBuild_CreateBuildTrigger")
   ///
   /// ## See Also
@@ -1415,6 +2245,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Returns information about a `BuildTrigger`.
+  ///
+  /// Note: This method only gets triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers/{trigger_id}. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
   ///
   /// @Snippet(path: "CloudBuild_GetBuildTrigger")
   ///
@@ -1435,6 +2270,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Returns information about a `BuildTrigger`.
   ///
+  /// Note: This method only gets triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers/{trigger_id}. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
+  ///
   /// @Snippet(path: "CloudBuild_GetBuildTrigger")
   ///
   /// ## See Also
@@ -1453,6 +2293,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Returns information about a `BuildTrigger`.
   ///
+  /// Note: This method only gets triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers/{trigger_id}. For all
+  /// regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
+  ///
   /// @Snippet(path: "CloudBuild_GetBuildTrigger")
   ///
   /// ## See Also
@@ -1468,6 +2313,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Lists existing `BuildTrigger`s.
+  ///
+  /// Note: This method only lists triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
   ///
   /// @Snippet(path: "CloudBuild_ListBuildTriggers")
   ///
@@ -1488,6 +2338,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Lists existing `BuildTrigger`s.
   ///
+  /// Note: This method only lists triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
+  ///
   /// @Snippet(path: "CloudBuild_ListBuildTriggers")
   ///
   /// ## See Also
@@ -1500,6 +2355,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Lists existing `BuildTrigger`s.
+  ///
+  /// Note: This method only lists triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
   ///
   /// @Snippet(path: "CloudBuild_ListBuildTriggers")
   ///
@@ -1522,6 +2382,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Lists existing `BuildTrigger`s.
   ///
+  /// Note: This method only lists triggers in the "global" region when using the
+  /// legacy resource path projects/{project_id}/triggers. For all regions,
+  /// use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers`.
+  ///
   /// @Snippet(path: "CloudBuild_ListBuildTriggers")
   ///
   /// ## See Also
@@ -1537,6 +2402,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Deletes a `BuildTrigger` by its project ID and trigger ID.
+  ///
+  /// Note: This method only deletes triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+  /// all regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
   ///
   /// @Snippet(path: "CloudBuild_DeleteBuildTrigger")
   ///
@@ -1554,6 +2424,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Deletes a `BuildTrigger` by its project ID and trigger ID.
+  ///
+  /// Note: This method only deletes triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+  /// all regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
   ///
   /// @Snippet(path: "CloudBuild_DeleteBuildTrigger")
   ///
@@ -1573,6 +2448,11 @@ extension Clients.CloudBuildProtocol {
 
   /// Deletes a `BuildTrigger` by its project ID and trigger ID.
   ///
+  /// Note: This method only deletes triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+  /// all regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
+  ///
   /// @Snippet(path: "CloudBuild_DeleteBuildTrigger")
   ///
   /// ## See Also
@@ -1588,6 +2468,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Updates a `BuildTrigger` by its project ID and trigger ID.
+  ///
+  /// Note: This method only updates triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+  /// all regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
   ///
   /// @Snippet(path: "CloudBuild_UpdateBuildTrigger")
   ///
@@ -1607,6 +2492,11 @@ extension Clients.CloudBuildProtocol {
   }
 
   /// Updates a `BuildTrigger` by its project ID and trigger ID.
+  ///
+  /// Note: This method only updates triggers in the "global" region when using
+  /// the legacy resource path projects/{project_id}/triggers/{trigger_id}. For
+  /// all regions, use the regional resource path:
+  /// `projects/{project_id}/locations/{location}/triggers/{trigger_id}`.
   ///
   /// @Snippet(path: "CloudBuild_UpdateBuildTrigger")
   ///
@@ -1701,6 +2591,59 @@ extension Clients.CloudBuildProtocol {
     return try await self.runBuildTriggerPollingUntilDone(request: request)
   }
 
+  /// ReceiveGitHubDotComWebhook is called when the API receives a github.com
+  /// webhook.
+  ///
+  /// @Snippet(path: "CloudBuild_ReceiveGitHubDotComWebhook")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/receiveGitHubDotComWebhook(request:options:)``
+  public func receiveGitHubDotComWebhook(request: WebhookRequest) async throws {
+    try await self.receiveGitHubDotComWebhook(request: request, options: .init())
+  }
+
+  public func receiveGitHubDotComWebhook(
+    request: WebhookRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// ReceiveRegionalWebhook is called when the API receives a regional GitHub
+  /// webhook.
+  ///
+  /// @Snippet(path: "CloudBuild_ReceiveRegionalWebhook")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/receiveRegionalWebhook(request:options:)``
+  public func receiveRegionalWebhook(request: RegionalWebhookRequest) async throws {
+    try await self.receiveRegionalWebhook(request: request, options: .init())
+  }
+
+  public func receiveRegionalWebhook(
+    request: RegionalWebhookRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// ReceiveWebhook is called when the API receives a GitHub webhook.
+  ///
+  /// @Snippet(path: "CloudBuild_ReceiveWebhook")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/receiveWebhook(request:options:)``
+  public func receiveWebhook(request: WebhookRequest) async throws {
+    try await self.receiveWebhook(request: request, options: .init())
+  }
+
+  public func receiveWebhook(
+    request: WebhookRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
   /// ReceiveTriggerWebhook [Experimental] is called when the API receives a
   /// webhook request targeted at a specific trigger.
   ///
@@ -1719,6 +2662,741 @@ extension Clients.CloudBuildProtocol {
     request: ReceiveTriggerWebhookRequest, options: GoogleGax.RequestOptions
   ) async throws -> GoogleCloudBuildV1.ReceiveTriggerWebhookResponse {
     throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Creates a new `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/createBitbucketServerConfig(request:options:)``
+  public func createBitbucketServerConfig(request: CreateBitbucketServerConfigRequest) async throws
+    -> GoogleLongRunning.Operation
+  {
+    try await self.createBitbucketServerConfig(request: request, options: .init())
+  }
+
+  public func createBitbucketServerConfig(
+    request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Creates a new `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/createBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func createBitbucketServerConfigPollingUntilDone(
+    request: CreateBitbucketServerConfigRequest
+  ) async throws -> BitbucketServerConfig {
+    return try await self.createBitbucketServerConfigPollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func createBitbucketServerConfigPollingUntilDone(
+    request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> BitbucketServerConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Creates a new `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/createBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func createBitbucketServerConfigPollingUntilDone(
+    parent: Swift.String,
+    bitbucketServerConfig: BitbucketServerConfig?,
+    bitbucketServerConfigId: Swift.String,
+  ) async throws -> BitbucketServerConfig {
+    let request = CreateBitbucketServerConfigRequest().with {
+      $0.parent = parent
+      $0.bitbucketServerConfig = bitbucketServerConfig
+      $0.bitbucketServerConfigId = bitbucketServerConfigId
+    }
+    return try await self.createBitbucketServerConfigPollingUntilDone(request: request)
+  }
+
+  /// Updates an existing `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/updateBitbucketServerConfig(request:options:)``
+  public func updateBitbucketServerConfig(request: UpdateBitbucketServerConfigRequest) async throws
+    -> GoogleLongRunning.Operation
+  {
+    try await self.updateBitbucketServerConfig(request: request, options: .init())
+  }
+
+  public func updateBitbucketServerConfig(
+    request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Updates an existing `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/updateBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func updateBitbucketServerConfigPollingUntilDone(
+    request: UpdateBitbucketServerConfigRequest
+  ) async throws -> BitbucketServerConfig {
+    return try await self.updateBitbucketServerConfigPollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func updateBitbucketServerConfigPollingUntilDone(
+    request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> BitbucketServerConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Updates an existing `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/updateBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func updateBitbucketServerConfigPollingUntilDone(
+    bitbucketServerConfig: BitbucketServerConfig?,
+    updateMask: GoogleWKT.WKTFieldMask?,
+  ) async throws -> BitbucketServerConfig {
+    let request = UpdateBitbucketServerConfigRequest().with {
+      $0.bitbucketServerConfig = bitbucketServerConfig
+      $0.updateMask = updateMask
+    }
+    return try await self.updateBitbucketServerConfigPollingUntilDone(request: request)
+  }
+
+  /// Retrieve a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_GetBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/getBitbucketServerConfig(request:options:)``
+  public func getBitbucketServerConfig(request: GetBitbucketServerConfigRequest) async throws
+    -> GoogleCloudBuildV1.BitbucketServerConfig
+  {
+    try await self.getBitbucketServerConfig(request: request, options: .init())
+  }
+
+  public func getBitbucketServerConfig(
+    request: GetBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.BitbucketServerConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Retrieve a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_GetBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/getBitbucketServerConfig(request:options:)``
+  public func getBitbucketServerConfig(
+    name: Swift.String,
+  ) async throws -> GoogleCloudBuildV1.BitbucketServerConfig {
+    let request = GetBitbucketServerConfigRequest().with {
+      $0.name = name
+    }
+    return try await self.getBitbucketServerConfig(request: request)
+  }
+
+  /// List all `BitbucketServerConfigs` for a given project.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerConfigs(request:options:)``
+  public func listBitbucketServerConfigs(request: ListBitbucketServerConfigsRequest) async throws
+    -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse
+  {
+    try await self.listBitbucketServerConfigs(request: request, options: .init())
+  }
+
+  public func listBitbucketServerConfigs(
+    request: ListBitbucketServerConfigsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// List all `BitbucketServerConfigs` for a given project.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerConfigs(request:options:)``
+  public func listBitbucketServerConfigsByItems(
+    request: ListBitbucketServerConfigsRequest
+  ) -> some AsyncSequence<BitbucketServerConfig, any Swift.Error> & Sendable {
+    self.listBitbucketServerConfigsByItems(request: request, options: .init())
+  }
+
+  /// List all `BitbucketServerConfigs` for a given project.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerConfigs(request:options:)``
+  public func listBitbucketServerConfigsByItems(
+    request: ListBitbucketServerConfigsRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<BitbucketServerConfig, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.listBitbucketServerConfigs(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// List all `BitbucketServerConfigs` for a given project.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerConfigs(request:options:)``
+  public func listBitbucketServerConfigsByItems(
+    parent: Swift.String,
+  ) -> some AsyncSequence<BitbucketServerConfig, any Swift.Error> & Sendable {
+    let request = ListBitbucketServerConfigsRequest().with {
+      $0.parent = parent
+    }
+    return self.listBitbucketServerConfigsByItems(request: request)
+  }
+
+  /// Delete a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/deleteBitbucketServerConfig(request:options:)``
+  public func deleteBitbucketServerConfig(request: DeleteBitbucketServerConfigRequest) async throws
+    -> GoogleLongRunning.Operation
+  {
+    try await self.deleteBitbucketServerConfig(request: request, options: .init())
+  }
+
+  public func deleteBitbucketServerConfig(
+    request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Delete a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/deleteBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func deleteBitbucketServerConfigPollingUntilDone(
+    request: DeleteBitbucketServerConfigRequest
+  ) async throws {
+    try await self.deleteBitbucketServerConfigPollingUntilDone(request: request, options: .init())
+  }
+
+  public func deleteBitbucketServerConfigPollingUntilDone(
+    request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Delete a `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteBitbucketServerConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/deleteBitbucketServerConfigPollingUntilDone(request:options:)``
+  public func deleteBitbucketServerConfigPollingUntilDone(
+    name: Swift.String,
+  ) async throws {
+    let request = DeleteBitbucketServerConfigRequest().with {
+      $0.name = name
+    }
+    try await self.deleteBitbucketServerConfigPollingUntilDone(request: request)
+  }
+
+  /// List all repositories for a given `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerRepositories(request:options:)``
+  public func listBitbucketServerRepositories(request: ListBitbucketServerRepositoriesRequest)
+    async throws -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse
+  {
+    try await self.listBitbucketServerRepositories(request: request, options: .init())
+  }
+
+  public func listBitbucketServerRepositories(
+    request: ListBitbucketServerRepositoriesRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// List all repositories for a given `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerRepositories(request:options:)``
+  public func listBitbucketServerRepositoriesByItems(
+    request: ListBitbucketServerRepositoriesRequest
+  ) -> some AsyncSequence<BitbucketServerRepository, any Swift.Error> & Sendable {
+    self.listBitbucketServerRepositoriesByItems(request: request, options: .init())
+  }
+
+  /// List all repositories for a given `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerRepositories(request:options:)``
+  public func listBitbucketServerRepositoriesByItems(
+    request: ListBitbucketServerRepositoriesRequest, options: GoogleGax.RequestOptions
+  ) -> some AsyncSequence<BitbucketServerRepository, any Swift.Error> & Sendable {
+    let listRpc = {
+      @Sendable (token: Swift.String) async throws
+        -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse in
+      var request = request
+      request.pageToken = token
+      return try await self.listBitbucketServerRepositories(request: request, options: options)
+    }
+    return GoogleGax.PaginatedResponseSequence(
+      listRpc: listRpc, initialPageToken: request.pageToken)
+  }
+
+  /// List all repositories for a given `BitbucketServerConfig`.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_ListBitbucketServerRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listBitbucketServerRepositories(request:options:)``
+  public func listBitbucketServerRepositoriesByItems(
+    parent: Swift.String,
+  ) -> some AsyncSequence<BitbucketServerRepository, any Swift.Error> & Sendable {
+    let request = ListBitbucketServerRepositoriesRequest().with {
+      $0.parent = parent
+    }
+    return self.listBitbucketServerRepositoriesByItems(request: request)
+  }
+
+  /// Remove a Bitbucket Server repository from a given
+  /// BitbucketServerConfig's connected repositories.
+  ///
+  /// This API is experimental.
+  ///
+  /// @Snippet(path: "CloudBuild_RemoveBitbucketServerConnectedRepository")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/removeBitbucketServerConnectedRepository(request:options:)``
+  public func removeBitbucketServerConnectedRepository(
+    request: RemoveBitbucketServerConnectedRepositoryRequest
+  ) async throws {
+    try await self.removeBitbucketServerConnectedRepository(request: request, options: .init())
+  }
+
+  public func removeBitbucketServerConnectedRepository(
+    request: RemoveBitbucketServerConnectedRepositoryRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Batch connecting Bitbucket Server repositories to Cloud Build.
+  ///
+  /// @Snippet(path: "CloudBuild_BatchCreateBitbucketServerConnectedRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/batchCreateBitbucketServerConnectedRepositories(request:options:)``
+  public func batchCreateBitbucketServerConnectedRepositories(
+    request: BatchCreateBitbucketServerConnectedRepositoriesRequest
+  ) async throws -> GoogleLongRunning.Operation {
+    try await self.batchCreateBitbucketServerConnectedRepositories(
+      request: request, options: .init())
+  }
+
+  public func batchCreateBitbucketServerConnectedRepositories(
+    request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+    options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Batch connecting Bitbucket Server repositories to Cloud Build.
+  ///
+  /// @Snippet(path: "CloudBuild_BatchCreateBitbucketServerConnectedRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(request:options:)``
+  public func batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(
+    request: BatchCreateBitbucketServerConnectedRepositoriesRequest
+  ) async throws -> BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    return try await self.batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(
+    request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+    options: GoogleGax.RequestOptions
+  ) async throws -> BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Batch connecting Bitbucket Server repositories to Cloud Build.
+  ///
+  /// @Snippet(path: "CloudBuild_BatchCreateBitbucketServerConnectedRepositories")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(request:options:)``
+  public func batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(
+    parent: Swift.String,
+  ) async throws -> BatchCreateBitbucketServerConnectedRepositoriesResponse {
+    let request = BatchCreateBitbucketServerConnectedRepositoriesRequest().with {
+      $0.parent = parent
+    }
+    return try await self.batchCreateBitbucketServerConnectedRepositoriesPollingUntilDone(
+      request: request)
+  }
+
+  /// Create an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/createGitHubEnterpriseConfig(request:options:)``
+  public func createGitHubEnterpriseConfig(request: CreateGitHubEnterpriseConfigRequest)
+    async throws -> GoogleLongRunning.Operation
+  {
+    try await self.createGitHubEnterpriseConfig(request: request, options: .init())
+  }
+
+  public func createGitHubEnterpriseConfig(
+    request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Create an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/createGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  public func createGitHubEnterpriseConfigPollingUntilDone(
+    request: CreateGitHubEnterpriseConfigRequest
+  ) async throws -> GitHubEnterpriseConfig {
+    return try await self.createGitHubEnterpriseConfigPollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func createGitHubEnterpriseConfigPollingUntilDone(
+    request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GitHubEnterpriseConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Create an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/createGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored)
+  #endif
+  public func createGitHubEnterpriseConfigPollingUntilDone(
+    parent: Swift.String,
+    config: GitHubEnterpriseConfig?,
+  ) async throws -> GitHubEnterpriseConfig {
+    let request = CreateGitHubEnterpriseConfigRequest().with {
+      $0.parent = parent
+      $0.config = config
+    }
+    return try await self.createGitHubEnterpriseConfigPollingUntilDone(request: request)
+  }
+
+  /// Create an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_CreateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/createGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored)
+  #endif
+  public func createGitHubEnterpriseConfigPollingUntilDone(
+    parent: Swift.String,
+    config: GitHubEnterpriseConfig?,
+    gheConfigId: Swift.String,
+  ) async throws -> GitHubEnterpriseConfig {
+    let request = CreateGitHubEnterpriseConfigRequest().with {
+      $0.parent = parent
+      $0.config = config
+      $0.gheConfigId = gheConfigId
+    }
+    return try await self.createGitHubEnterpriseConfigPollingUntilDone(request: request)
+  }
+
+  /// Update an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/updateGitHubEnterpriseConfig(request:options:)``
+  public func updateGitHubEnterpriseConfig(request: UpdateGitHubEnterpriseConfigRequest)
+    async throws -> GoogleLongRunning.Operation
+  {
+    try await self.updateGitHubEnterpriseConfig(request: request, options: .init())
+  }
+
+  public func updateGitHubEnterpriseConfig(
+    request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Update an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/updateGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  public func updateGitHubEnterpriseConfigPollingUntilDone(
+    request: UpdateGitHubEnterpriseConfigRequest
+  ) async throws -> GitHubEnterpriseConfig {
+    return try await self.updateGitHubEnterpriseConfigPollingUntilDone(
+      request: request, options: .init())
+  }
+
+  public func updateGitHubEnterpriseConfigPollingUntilDone(
+    request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GitHubEnterpriseConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Update an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_UpdateGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/updateGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  public func updateGitHubEnterpriseConfigPollingUntilDone(
+    githubEnterpriseConfig: GitHubEnterpriseConfig?,
+    updateMask: GoogleWKT.WKTFieldMask?,
+  ) async throws -> GitHubEnterpriseConfig {
+    let request = UpdateGitHubEnterpriseConfigRequest().with {
+      $0.githubEnterpriseConfig = githubEnterpriseConfig
+      $0.updateMask = updateMask
+    }
+    return try await self.updateGitHubEnterpriseConfigPollingUntilDone(request: request)
+  }
+
+  /// Retrieve a GitHubEnterpriseConfig.
+  ///
+  /// @Snippet(path: "CloudBuild_GetGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/getGitHubEnterpriseConfig(request:options:)``
+  public func getGitHubEnterpriseConfig(request: GetGitHubEnterpriseConfigRequest) async throws
+    -> GoogleCloudBuildV1.GitHubEnterpriseConfig
+  {
+    try await self.getGitHubEnterpriseConfig(request: request, options: .init())
+  }
+
+  public func getGitHubEnterpriseConfig(
+    request: GetGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.GitHubEnterpriseConfig {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Retrieve a GitHubEnterpriseConfig.
+  ///
+  /// @Snippet(path: "CloudBuild_GetGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/getGitHubEnterpriseConfig(request:options:)``
+  #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored)
+  #endif
+  public func getGitHubEnterpriseConfig(
+    name: Swift.String,
+  ) async throws -> GoogleCloudBuildV1.GitHubEnterpriseConfig {
+    let request = GetGitHubEnterpriseConfigRequest().with {
+      $0.name = name
+    }
+    return try await self.getGitHubEnterpriseConfig(request: request)
+  }
+
+  /// List all GitHubEnterpriseConfigs for a given project.
+  ///
+  /// @Snippet(path: "CloudBuild_ListGitHubEnterpriseConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listGitHubEnterpriseConfigs(request:options:)``
+  public func listGitHubEnterpriseConfigs(request: ListGithubEnterpriseConfigsRequest) async throws
+    -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse
+  {
+    try await self.listGitHubEnterpriseConfigs(request: request, options: .init())
+  }
+
+  public func listGitHubEnterpriseConfigs(
+    request: ListGithubEnterpriseConfigsRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// List all GitHubEnterpriseConfigs for a given project.
+  ///
+  /// @Snippet(path: "CloudBuild_ListGitHubEnterpriseConfigs")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/listGitHubEnterpriseConfigs(request:options:)``
+  #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored)
+  #endif
+  public func listGitHubEnterpriseConfigs(
+    parent: Swift.String,
+  ) async throws -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse {
+    let request = ListGithubEnterpriseConfigsRequest().with {
+      $0.parent = parent
+    }
+    return try await self.listGitHubEnterpriseConfigs(request: request)
+  }
+
+  /// Delete an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/deleteGitHubEnterpriseConfig(request:options:)``
+  public func deleteGitHubEnterpriseConfig(request: DeleteGitHubEnterpriseConfigRequest)
+    async throws -> GoogleLongRunning.Operation
+  {
+    try await self.deleteGitHubEnterpriseConfig(request: request, options: .init())
+  }
+
+  public func deleteGitHubEnterpriseConfig(
+    request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleLongRunning.Operation {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Delete an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/deleteGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  public func deleteGitHubEnterpriseConfigPollingUntilDone(
+    request: DeleteGitHubEnterpriseConfigRequest
+  ) async throws {
+    try await self.deleteGitHubEnterpriseConfigPollingUntilDone(request: request, options: .init())
+  }
+
+  public func deleteGitHubEnterpriseConfigPollingUntilDone(
+    request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+  ) async throws {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Delete an association between a GCP project and a GitHub Enterprise server.
+  ///
+  /// @Snippet(path: "CloudBuild_DeleteGitHubEnterpriseConfig")
+  ///
+  /// ## See Also
+  ///
+  /// - ``CloudBuildClient/deleteGitHubEnterpriseConfigPollingUntilDone(request:options:)``
+  #if hasAttribute(diagnose)
+    @diagnose(DeprecatedDeclaration, as: ignored)
+  #endif
+  public func deleteGitHubEnterpriseConfigPollingUntilDone(
+    name: Swift.String,
+  ) async throws {
+    let request = DeleteGitHubEnterpriseConfigRequest().with {
+      $0.name = name
+    }
+    try await self.deleteGitHubEnterpriseConfigPollingUntilDone(request: request)
   }
 
   /// Creates a `WorkerPool`.

@@ -67,6 +67,7 @@ public struct GitRepoSource: Codable, Equatable, GoogleWKT._AnyPackable,
     static let ref = CodingKeys(stringValue: "ref")
     static let repoType = CodingKeys(stringValue: "repoType")
     static let githubEnterpriseConfig = CodingKeys(stringValue: "githubEnterpriseConfig")
+    static let bitbucketServerConfig = CodingKeys(stringValue: "bitbucketServerConfig")
 
     static let _knownKeys: Set<Swift.String> = [
       "uri",
@@ -74,6 +75,7 @@ public struct GitRepoSource: Codable, Equatable, GoogleWKT._AnyPackable,
       "ref",
       "repoType",
       "githubEnterpriseConfig",
+      "bitbucketServerConfig",
     ]
   }
 
@@ -119,6 +121,11 @@ public struct GitRepoSource: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       try enterpriseConfigCheckAndSet(.githubEnterpriseConfig(githubEnterpriseConfig))
     }
+    if let bitbucketServerConfig = try container.decodeIfPresent(
+      Swift.String.self, forKey: .bitbucketServerConfig)
+    {
+      try enterpriseConfigCheckAndSet(.bitbucketServerConfig(bitbucketServerConfig))
+    }
     self.enterpriseConfig = enterpriseConfig
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -145,6 +152,8 @@ public struct GitRepoSource: Codable, Equatable, GoogleWKT._AnyPackable,
       switch choice {
       case .githubEnterpriseConfig(let value):
         try container.encodeIfPresent(value, forKey: .githubEnterpriseConfig)
+      case .bitbucketServerConfig(let value):
+        try container.encodeIfPresent(value, forKey: .bitbucketServerConfig)
       }
     }
     for (key, value) in self._unknownFields.json {
@@ -168,6 +177,10 @@ public struct GitRepoSource: Codable, Equatable, GoogleWKT._AnyPackable,
     /// `projects/{project}/locations/{location}/githubEnterpriseConfigs/{id}`.
     /// `projects/{project}/githubEnterpriseConfigs/{id}`.
     case githubEnterpriseConfig(Swift.String)
+    /// The full resource name of the bitbucket server config.
+    /// Format:
+    /// `projects/{project}/locations/{location}/bitbucketServerConfigs/{id}`.
+    case bitbucketServerConfig(Swift.String)
   }
 
   /// The type URL for `GitRepoSource`: `"type.googleapis.com/google.devtools.cloudbuild.v1.GitRepoSource"`.

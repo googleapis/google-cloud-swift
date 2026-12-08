@@ -45,6 +45,10 @@ public struct Results: Codable, Equatable, GoogleWKT._AnyPackable,
   /// read-only and can't be substituted.
   public var buildStepOutputs: [Foundation.Data] = []
 
+  /// Results for build steps.
+  /// step_id -> <key, value>
+  public var buildStepResults: [Swift.String: BuildStepResults] = [:]
+
   /// Time to push all non-container artifacts to Cloud Storage.
   public var artifactTiming: TimeSpan? = nil
 
@@ -60,6 +64,13 @@ public struct Results: Codable, Equatable, GoogleWKT._AnyPackable,
 
   /// Npm packages uploaded to Artifact Registry at the end of the build.
   public var npmPackages: [UploadedNpmPackage] = []
+
+  /// Output only. Generic artifacts uploaded to Artifact Registry at the end of
+  /// the build.
+  public var genericArtifacts: [UploadedGenericArtifact] = []
+
+  /// Output only. Aggregated metrics for the build.
+  public var resourceUsage: BuildResourceUsage? = nil
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -91,11 +102,14 @@ public struct Results: Codable, Equatable, GoogleWKT._AnyPackable,
     static let artifactManifest = CodingKeys(stringValue: "artifactManifest")
     static let numArtifacts = CodingKeys(stringValue: "numArtifacts")
     static let buildStepOutputs = CodingKeys(stringValue: "buildStepOutputs")
+    static let buildStepResults = CodingKeys(stringValue: "buildStepResults")
     static let artifactTiming = CodingKeys(stringValue: "artifactTiming")
     static let pythonPackages = CodingKeys(stringValue: "pythonPackages")
     static let mavenArtifacts = CodingKeys(stringValue: "mavenArtifacts")
     static let goModules = CodingKeys(stringValue: "goModules")
     static let npmPackages = CodingKeys(stringValue: "npmPackages")
+    static let genericArtifacts = CodingKeys(stringValue: "genericArtifacts")
+    static let resourceUsage = CodingKeys(stringValue: "resourceUsage")
 
     static let _knownKeys: Set<Swift.String> = [
       "images",
@@ -103,11 +117,14 @@ public struct Results: Codable, Equatable, GoogleWKT._AnyPackable,
       "artifactManifest",
       "numArtifacts",
       "buildStepOutputs",
+      "buildStepResults",
       "artifactTiming",
       "pythonPackages",
       "mavenArtifacts",
       "goModules",
       "npmPackages",
+      "genericArtifacts",
+      "resourceUsage",
     ]
   }
 
@@ -129,6 +146,11 @@ public struct Results: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       self.buildStepOutputs = value
     }
+    if let value = try container.decodeIfPresent(
+      [Swift.String: BuildStepResults].self, forKey: .buildStepResults)
+    {
+      self.buildStepResults = value
+    }
     self.artifactTiming = try container.decodeIfPresent(TimeSpan.self, forKey: .artifactTiming)
     if let value = try container.decodeIfPresent(
       [UploadedPythonPackage].self, forKey: .pythonPackages)
@@ -146,6 +168,13 @@ public struct Results: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent([UploadedNpmPackage].self, forKey: .npmPackages) {
       self.npmPackages = value
     }
+    if let value = try container.decodeIfPresent(
+      [UploadedGenericArtifact].self, forKey: .genericArtifacts)
+    {
+      self.genericArtifacts = value
+    }
+    self.resourceUsage = try container.decodeIfPresent(
+      BuildResourceUsage.self, forKey: .resourceUsage)
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -159,11 +188,14 @@ public struct Results: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.artifactManifest, forKey: .artifactManifest)
     try container.encode(self.numArtifacts, forKey: .numArtifacts)
     try container.encode(self.buildStepOutputs, forKey: .buildStepOutputs)
+    try container.encode(self.buildStepResults, forKey: .buildStepResults)
     try container.encodeIfPresent(self.artifactTiming, forKey: .artifactTiming)
     try container.encode(self.pythonPackages, forKey: .pythonPackages)
     try container.encode(self.mavenArtifacts, forKey: .mavenArtifacts)
     try container.encode(self.goModules, forKey: .goModules)
     try container.encode(self.npmPackages, forKey: .npmPackages)
+    try container.encode(self.genericArtifacts, forKey: .genericArtifacts)
+    try container.encodeIfPresent(self.resourceUsage, forKey: .resourceUsage)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

@@ -124,7 +124,7 @@
 
     /// Optional. The URL of the network attachment that this address comes from in the
     /// following format:
-    /// projects/{project}/regions/{region_name}/networkAttachments/{network_attachment_name}.
+    /// `projects/{project}/regions/{region_name}/networkAttachments/{network_attachment_name}`.
     public var networkAttachment: Swift.String? = nil
 
     /// This signifies the networking tier used for configuring this address and
@@ -181,8 +181,8 @@
     public var selfLink: Swift.String? = nil
 
     /// Optional. Producer Service's Service class ID for the region of this address. Can
-    /// only be used with network_attachment. It is not possible to use on its own;
-    /// however, network_attachment can be used without service_class_id.
+    /// only be used with `network_attachment`. It is not possible to use on its
+    /// own; however, `network_attachment` can be used without `service_class_id`.
     public var serviceClassId: Swift.String? = nil
 
     /// Output only. [Output Only] The status of the address, which can be one ofRESERVING, RESERVED, or IN_USE.
