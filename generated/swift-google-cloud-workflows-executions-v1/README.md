@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `ExecutionsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudWorkflowsExecutionsV1
 
 func sample(parent: String, ) async throws {

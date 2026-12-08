@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `ConfigClient`:
 
 ```swift
-import Foundation
 import GoogleCloudConfigV1
 import GoogleCloudLocation
 import GoogleIAMV1

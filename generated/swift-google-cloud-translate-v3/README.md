@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `TranslationServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudTranslateV3
 import GoogleCloudLocation
 import GoogleLongRunning

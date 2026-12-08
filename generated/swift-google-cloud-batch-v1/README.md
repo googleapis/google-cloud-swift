@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `BatchServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBatchV1
 import GoogleCloudLocation
 import GoogleLongRunning

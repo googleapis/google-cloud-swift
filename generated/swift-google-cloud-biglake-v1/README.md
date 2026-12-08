@@ -28,7 +28,6 @@ to learn about this library.
 The following example demonstrates using `IcebergCatalogServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBiglakeV1
 import GoogleApi
 import GoogleWKT

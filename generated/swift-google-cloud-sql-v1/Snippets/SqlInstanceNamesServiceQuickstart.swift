@@ -17,7 +17,6 @@
 
 #if SqlInstanceNamesService
   // snippet.show
-  import Foundation
   import GoogleCloudSqlV1
 
   func sample() async throws {

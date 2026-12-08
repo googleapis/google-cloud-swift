@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `ConfidentialComputingClient`:
 
 ```swift
-import Foundation
 import GoogleCloudConfidentialComputingV1
 import GoogleCloudLocation
 

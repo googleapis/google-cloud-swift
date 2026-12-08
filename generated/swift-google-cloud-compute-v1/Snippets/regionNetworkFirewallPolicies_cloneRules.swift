@@ -17,7 +17,6 @@
 
 #if RegionNetworkFirewallPolicies
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionNetworkFirewallPoliciesClient) async throws {

@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `PublicCertificateAuthorityServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecurityPublicCAV1
 
 func sample(projectId: String, locationId: String, ) async throws {

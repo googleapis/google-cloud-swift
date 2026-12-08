@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `WebSecurityScannerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudWebSecurityScannerV1
 
 func sample(parent: String, ) async throws {

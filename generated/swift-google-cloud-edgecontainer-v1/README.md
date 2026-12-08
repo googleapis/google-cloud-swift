@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `EdgeContainerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudEdgeContainerV1
 import GoogleCloudLocation
 import GoogleLongRunning

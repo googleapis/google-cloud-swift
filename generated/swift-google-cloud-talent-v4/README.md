@@ -24,7 +24,6 @@ to learn about this library.
 The following example demonstrates using `JobServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudTalentV4
 import GoogleLongRunning
 import GoogleWKT

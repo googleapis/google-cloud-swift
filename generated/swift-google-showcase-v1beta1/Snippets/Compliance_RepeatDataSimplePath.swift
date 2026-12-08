@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleShowcaseV1Beta1
 import GoogleCloudLocation
 import GoogleIAMV1

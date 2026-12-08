@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudSupportV2
 
 func sample(client: CaseAttachmentServiceClient, organizationId: String, caseId: String)

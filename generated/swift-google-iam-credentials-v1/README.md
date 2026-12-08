@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `IAMCredentialsClient`:
 
 ```swift
-import Foundation
 import GoogleIAMCredentialsV1
 import GoogleWKT
 

@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `DataprocMetastoreClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMetastoreV1
 import GoogleCloudLocation
 import GoogleIAMV1

@@ -17,7 +17,6 @@
 
 #if Images
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: ImagesClient) async throws {

@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `NetAppClient`:
 
 ```swift
-import Foundation
 import GoogleCloudNetAppV1
 import GoogleCloudLocation
 import GoogleLongRunning

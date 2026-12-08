@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `GkeHubClient`:
 
 ```swift
-import Foundation
 import GoogleCloudGKEHubV1
 import GoogleLongRunning
 import GoogleWKT

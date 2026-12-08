@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `SecurityCenterManagementClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecurityCenterManagementV1
 import GoogleCloudLocation
 import GoogleWKT

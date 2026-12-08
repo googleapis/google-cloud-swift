@@ -17,7 +17,6 @@
 
 #if RegionSnapshots
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionSnapshotsClient) async throws {

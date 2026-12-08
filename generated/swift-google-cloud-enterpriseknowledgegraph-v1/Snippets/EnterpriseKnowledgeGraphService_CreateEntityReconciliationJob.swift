@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudEnterpriseKnowledgeGraphV1
 
 func sample(client: EnterpriseKnowledgeGraphServiceClient, projectId: String, locationId: String)

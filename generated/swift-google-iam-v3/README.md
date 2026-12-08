@@ -26,7 +26,6 @@ to learn about this library.
 The following example demonstrates using `AccessPoliciesClient`:
 
 ```swift
-import Foundation
 import GoogleIAMV3
 import GoogleLongRunning
 

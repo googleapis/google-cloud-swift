@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `EnvironmentsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudOrchestrationAirflowServiceV1
 import GoogleLongRunning
 import GoogleWKT

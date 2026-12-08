@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `OsLoginServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudOSLoginV1
 import GoogleCloudOSLoginCommon
 import GoogleWKT

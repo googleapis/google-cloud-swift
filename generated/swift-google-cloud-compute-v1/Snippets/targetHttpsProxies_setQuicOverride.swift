@@ -17,7 +17,6 @@
 
 #if TargetHttpsProxies
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: TargetHttpsProxiesClient) async throws {

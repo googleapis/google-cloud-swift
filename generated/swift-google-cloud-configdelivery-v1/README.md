@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `ConfigDeliveryClient`:
 
 ```swift
-import Foundation
 import GoogleCloudConfigDeliveryV1
 import GoogleCloudLocation
 import GoogleLongRunning

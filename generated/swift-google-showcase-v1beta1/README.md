@@ -25,7 +25,6 @@ to learn about this library.
 The following example demonstrates using `IdentityClient`:
 
 ```swift
-import Foundation
 import GoogleShowcaseV1Beta1
 import GoogleCloudLocation
 import GoogleIAMV1

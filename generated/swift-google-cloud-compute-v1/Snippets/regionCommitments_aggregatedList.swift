@@ -17,7 +17,6 @@
 
 #if RegionCommitments
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionCommitmentsClient) async throws {

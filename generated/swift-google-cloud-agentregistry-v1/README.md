@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `AgentRegistryClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAgentRegistryV1
 import GoogleCloudLocation
 import GoogleLongRunning

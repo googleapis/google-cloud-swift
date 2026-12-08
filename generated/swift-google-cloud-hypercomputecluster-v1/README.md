@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `HypercomputeClusterClient`:
 
 ```swift
-import Foundation
 import GoogleCloudHypercomputeClusterV1
 import GoogleCloudLocation
 import GoogleLongRunning

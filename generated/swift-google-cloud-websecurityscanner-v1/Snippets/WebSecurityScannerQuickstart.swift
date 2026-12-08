@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudWebSecurityScannerV1
 
 func sample(parent: String, ) async throws {

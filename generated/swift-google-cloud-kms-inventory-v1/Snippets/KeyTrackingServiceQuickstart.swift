@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudKMSInventoryV1
 
 func sample(projectId: String, locationId: String, keyRingId: String, cryptoKeyId: String, )

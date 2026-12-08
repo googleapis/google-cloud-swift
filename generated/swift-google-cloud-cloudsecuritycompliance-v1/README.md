@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `AuditClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecurityComplianceV1
 import GoogleCloudLocation
 import GoogleLongRunning

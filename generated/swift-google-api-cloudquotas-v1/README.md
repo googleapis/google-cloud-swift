@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `CloudQuotasClient`:
 
 ```swift
-import Foundation
 import GoogleApiCloudQuotasV1
 import GoogleWKT
 

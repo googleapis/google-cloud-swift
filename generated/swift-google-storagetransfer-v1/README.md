@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `StorageTransferServiceClient`:
 
 ```swift
-import Foundation
 import GoogleStorageTransferV1
 import GoogleLongRunning
 import GoogleWKT

@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `ConnectionServiceClient`:
 
 ```swift
-import Foundation
 import GoogleBigQueryConnectionV1
 import GoogleIAMV1
 import GoogleWKT

@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `LanguageServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudLanguageV2
 
 func sample() async throws {

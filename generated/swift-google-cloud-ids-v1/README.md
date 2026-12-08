@@ -23,7 +23,6 @@ to learn about this library.
 The following example demonstrates using `IDSClient`:
 
 ```swift
-import Foundation
 import GoogleCloudIDSV1
 import GoogleLongRunning
 

@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `LicenseManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudLicenseManagerV1
 import GoogleCloudLocation
 import GoogleLongRunning

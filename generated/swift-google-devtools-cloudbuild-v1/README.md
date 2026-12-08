@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `CloudBuildClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBuildV1
 import GoogleLongRunning
 import GoogleWKT

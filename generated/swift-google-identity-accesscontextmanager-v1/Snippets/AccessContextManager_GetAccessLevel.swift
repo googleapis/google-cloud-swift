@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleIdentityAccessContextManagerV1
 import GoogleIAMV1
 import GoogleLongRunning

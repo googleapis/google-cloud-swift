@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `LocationsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudLocation
 
 func sample() async throws {

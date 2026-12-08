@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudContentWarehouseV1
 import GoogleLongRunning
 

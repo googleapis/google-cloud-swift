@@ -17,7 +17,6 @@
 
 #if FutureReservations
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: FutureReservationsClient) async throws {

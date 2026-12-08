@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `FunctionServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudFunctionsV2
 import GoogleCloudLocation
 import GoogleIAMV1

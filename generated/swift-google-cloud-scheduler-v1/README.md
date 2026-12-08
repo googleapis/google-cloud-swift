@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `CloudSchedulerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSchedulerV1
 import GoogleCloudLocation
 import GoogleWKT

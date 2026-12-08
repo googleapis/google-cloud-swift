@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `MemorystoreClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMemoryStoreV1
 import GoogleCloudLocation
 import GoogleLongRunning

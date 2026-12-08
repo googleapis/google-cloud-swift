@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `PolicyTroubleshooterClient`:
 
 ```swift
-import Foundation
 import GoogleCloudPolicyTroubleshooterIAMV3
 
 func sample() async throws {

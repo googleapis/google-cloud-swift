@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `DlpServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDLPV2
 import GoogleWKT
 

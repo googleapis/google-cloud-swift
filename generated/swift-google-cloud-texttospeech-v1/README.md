@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `TextToSpeechClient`:
 
 ```swift
-import Foundation
 import GoogleCloudTextToSpeechV1
 import GoogleLongRunning
 

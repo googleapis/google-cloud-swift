@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `ConnectorsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudConnectorsV1
 import GoogleCloudLocation
 import GoogleIAMV1

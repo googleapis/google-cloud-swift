@@ -23,7 +23,6 @@ to learn about this library.
 The following example demonstrates using `CaseAttachmentServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSupportV2
 
 func sample(organizationId: String, caseId: String, ) async throws {

@@ -17,7 +17,6 @@
 
 #if NetworkEndpointGroups
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: NetworkEndpointGroupsClient) async throws {

@@ -17,7 +17,6 @@
 
 #if BlueGreenDeploymentsService
   // snippet.show
-  import Foundation
   import GoogleCloudSqlV1
 
   func sample(client: BlueGreenDeploymentsServiceClient) async throws {

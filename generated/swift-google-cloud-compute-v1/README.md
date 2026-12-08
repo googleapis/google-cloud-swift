@@ -151,7 +151,6 @@ to learn about this library.
 The following example demonstrates using `InstancesClient`:
 
 ```swift
-import Foundation
 import GoogleCloudComputeV1
 
 func sample() async throws {

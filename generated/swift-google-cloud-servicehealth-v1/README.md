@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `ServiceHealthClient`:
 
 ```swift
-import Foundation
 import GoogleCloudServiceHealthV1
 import GoogleCloudLocation
 

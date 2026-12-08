@@ -17,7 +17,6 @@
 
 #if GroundedGenerationService
   // snippet.show
-  import Foundation
   import GoogleCloudDiscoveryEngineV1
   import GoogleLongRunning
 

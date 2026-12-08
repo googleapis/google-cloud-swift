@@ -17,7 +17,6 @@
 
 #if Routers
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RoutersClient) async throws {

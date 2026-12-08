@@ -26,7 +26,6 @@ to learn about this library.
 The following example demonstrates using `AutoscalingPolicyServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDataprocV1
 import GoogleIAMV1
 import GoogleLongRunning

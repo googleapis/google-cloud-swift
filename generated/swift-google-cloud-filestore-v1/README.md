@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `CloudFilestoreManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudFilestoreV1
 import GoogleCloudLocation
 import GoogleLongRunning

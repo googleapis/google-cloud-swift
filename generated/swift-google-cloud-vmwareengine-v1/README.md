@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `VmwareEngineClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVMwareEngineV1
 import GoogleCloudLocation
 import GoogleIAMV1

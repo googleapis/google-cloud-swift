@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `PolicyTagManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDataCatalogV1
 import GoogleIAMV1
 import GoogleLongRunning

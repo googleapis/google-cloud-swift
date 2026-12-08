@@ -17,7 +17,6 @@
 
 #if RegionTargetTcpProxies
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionTargetTcpProxiesClient) async throws {

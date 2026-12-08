@@ -18,7 +18,6 @@ to learn about this library.
 The following example demonstrates using `BackupDRClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBackupDRV1
 import GoogleCloudLocation
 import GoogleIAMV1

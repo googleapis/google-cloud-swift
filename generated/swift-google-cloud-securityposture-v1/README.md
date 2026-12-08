@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `SecurityPostureClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecuritypostureV1
 import GoogleCloudLocation
 import GoogleLongRunning

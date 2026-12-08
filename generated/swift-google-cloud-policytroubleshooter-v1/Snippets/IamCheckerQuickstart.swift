@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudPolicyTroubleshooterV1
 
 func sample() async throws {

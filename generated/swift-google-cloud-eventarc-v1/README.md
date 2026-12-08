@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `EventarcClient`:
 
 ```swift
-import Foundation
 import GoogleCloudEventarcV1
 import GoogleCloudLocation
 import GoogleIAMV1

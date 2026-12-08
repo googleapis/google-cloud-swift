@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleBigQueryDataPoliciesV1
 import GoogleIAMV1
 import GoogleWKT

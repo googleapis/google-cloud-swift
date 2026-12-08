@@ -23,7 +23,6 @@ to learn about this library.
 The following example demonstrates using `CrossNetworkAutomationServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudNetworkConnectivityV1
 import GoogleCloudLocation
 import GoogleIAMV1

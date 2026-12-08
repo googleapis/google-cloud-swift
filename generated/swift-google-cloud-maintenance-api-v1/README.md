@@ -23,7 +23,6 @@ to learn about this library.
 The following example demonstrates using `MaintenanceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMaintenanceApiV1
 import GoogleCloudLocation
 

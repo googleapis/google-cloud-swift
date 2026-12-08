@@ -24,7 +24,6 @@ to learn about this library.
 The following example demonstrates using `AutokeyClient`:
 
 ```swift
-import Foundation
 import GoogleCloudKMSV1
 import GoogleCloudLocation
 import GoogleIAMV1

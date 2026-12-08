@@ -27,7 +27,6 @@ to learn about this library.
 The following example demonstrates using `DataplexServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDataplexV1
 import GoogleCloudLocation
 import GoogleIAMV1

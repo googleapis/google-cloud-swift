@@ -17,7 +17,6 @@
 
 #if GlobalOperations
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: GlobalOperationsClient) async throws {

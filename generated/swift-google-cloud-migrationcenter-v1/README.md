@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `MigrationCenterClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMigrationCenterV1
 import GoogleCloudLocation
 import GoogleLongRunning

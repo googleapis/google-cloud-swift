@@ -17,7 +17,6 @@
 
 #if SessionEntityTypes
   // snippet.show
-  import Foundation
   import GoogleCloudDialogflowV2
   import GoogleCloudLocation
   import GoogleLongRunning

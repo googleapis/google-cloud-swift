@@ -17,7 +17,6 @@
 
 #if InstanceGroups
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: InstanceGroupsClient) async throws {

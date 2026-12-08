@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudSaasPlatformSaasServiceMgmtV1
 import GoogleCloudLocation
 import GoogleWKT

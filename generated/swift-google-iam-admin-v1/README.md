@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `IAMClient`:
 
 ```swift
-import Foundation
 import GoogleIAMAdminV1
 import GoogleIAMV1
 

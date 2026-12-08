@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `TelcoAutomationClient`:
 
 ```swift
-import Foundation
 import GoogleCloudTelcoAutomationV1
 import GoogleCloudLocation
 import GoogleLongRunning

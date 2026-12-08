@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `EnterpriseKnowledgeGraphServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudEnterpriseKnowledgeGraphV1
 
 func sample(projectId: String, locationId: String, ) async throws {

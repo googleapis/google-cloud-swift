@@ -26,7 +26,6 @@ to learn about this library.
 The following example demonstrates using `ServiceMonitoringServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMonitoringV3
 import GoogleWKT
 

@@ -39,7 +39,6 @@ to learn about this library.
 The following example demonstrates using `AgentsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDialogflowCXV3
 import GoogleCloudLocation
 import GoogleLongRunning

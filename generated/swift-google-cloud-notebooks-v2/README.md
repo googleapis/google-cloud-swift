@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `NotebookServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudNotebooksV2
 import GoogleCloudLocation
 import GoogleIAMV1

@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudApigeeConnectV1
 
 func sample(client: ConnectionServiceClient) async throws {

@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `DomainsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDomainsV1
 import GoogleLongRunning
 import GoogleType

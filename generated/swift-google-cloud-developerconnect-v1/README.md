@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `DeveloperConnectClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDeveloperConnectV1
 import GoogleCloudLocation
 import GoogleLongRunning

@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `EssentialContactsServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudEssentialContactsV1
 import GoogleWKT
 

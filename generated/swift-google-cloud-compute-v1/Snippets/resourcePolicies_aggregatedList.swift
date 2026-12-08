@@ -17,7 +17,6 @@
 
 #if ResourcePolicies
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: ResourcePoliciesClient) async throws {

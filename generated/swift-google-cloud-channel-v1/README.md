@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `CloudChannelServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudChannelV1
 import GoogleLongRunning
 import GoogleWKT

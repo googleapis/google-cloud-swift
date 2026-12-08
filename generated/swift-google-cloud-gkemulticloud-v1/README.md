@@ -29,7 +29,6 @@ to learn about this library.
 The following example demonstrates using `AttachedClustersClient`:
 
 ```swift
-import Foundation
 import GoogleCloudGKEMultiCloudV1
 import GoogleLongRunning
 import GoogleWKT

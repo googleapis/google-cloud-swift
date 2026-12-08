@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `AssetServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAssetV1
 import GoogleLongRunning
 import GoogleWKT

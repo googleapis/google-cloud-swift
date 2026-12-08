@@ -17,7 +17,6 @@
 
 #if Projects
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   #if hasAttribute(diagnose)
