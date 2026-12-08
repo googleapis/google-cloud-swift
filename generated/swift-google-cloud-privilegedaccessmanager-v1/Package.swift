@@ -27,11 +27,6 @@ let package = Package(
   ],
   dependencies: [
     localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-location",
       path: "generated/swift-google-cloud-location",
       from: "0.7.0"
@@ -62,7 +57,6 @@ let package = Package(
     .target(
       name: "GoogleCloudPrivilegedAccessManagerV1",
       dependencies: [
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleCloudLocation", package: "swift-google-cloud-location"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleLongRunning", package: "swift-google-longrunning"),

@@ -25,11 +25,6 @@ let package = Package(
   ],
   dependencies: [
     localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-common",
       path: "generated/swift-google-cloud-common",
       from: "0.7.0"
@@ -65,7 +60,6 @@ let package = Package(
     .target(
       name: "GoogleCloudFilestoreV1",
       dependencies: [
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleCloudCommon", package: "swift-google-cloud-common"),
         .product(name: "GoogleCloudLocation", package: "swift-google-cloud-location"),
         .product(name: "GoogleGax", package: "swift-google-gax"),

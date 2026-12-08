@@ -30,11 +30,6 @@ let package = Package(
       from: "0.7.0"
     ),
     localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-logging-type",
       path: "generated/swift-google-logging-type",
       from: "0.7.0"
@@ -61,7 +56,6 @@ let package = Package(
       name: "GoogleApiServiceControlV1",
       dependencies: [
         .product(name: "GoogleApi", package: "swift-google-api"),
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleCloudLoggingType", package: "swift-google-logging-type"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleRpc", package: "swift-google-rpc"),

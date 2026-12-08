@@ -74,9 +74,6 @@ default:
       - name: GoogleAppsScriptTypeSlides
         url: https://github.com/googleapis/swift-google-apps-script-type-slides
         api_package: google.apps.script.type.slides
-      - name: GoogleAuth
-        url: https://github.com/googleapis/swift-google-auth
-        required_by_services: true
       - name: GoogleBackstory
         url: https://github.com/googleapis/swift-google-backstory
         api_package: google.backstory
