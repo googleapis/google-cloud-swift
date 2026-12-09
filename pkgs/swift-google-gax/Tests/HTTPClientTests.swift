@@ -1852,6 +1852,77 @@ import NIOHTTP1
     }
   }
 
+  private func makeBasePathProxyClient() throws -> _HTTPClient {
+    let credentials = try Credentials(configuration: .anonymous)
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+      $0.endpoint = "https://proxy.example.com:8443/prefix/"
+    }
+    return try _HTTPClient(
+      from: options,
+      withDefaultEndpoint: "https://example.googleapis.com",
+      environment: [:]
+    )
+  }
+
+  @Test(arguments: [
+    // Leading slash with query parameters.
+    (
+      path: "/v1/projects/p/items",
+      query: [URLQueryItem(name: "$alt", value: "json")],
+      wantURL: "https://proxy.example.com:8443/prefix/v1/projects/p/items?$alt=json"
+    ),
+    // Relative path without leading slash.
+    (
+      path: "v1/items",
+      query: [],
+      wantURL: "https://proxy.example.com:8443/prefix/v1/items"
+    ),
+  ])
+  func customEndpointBasePathPrefixWithPath(
+    path: String,
+    query: [URLQueryItem],
+    wantURL: String
+  ) async throws {
+    let client = try makeBasePathProxyClient()
+    let request = try await client.newRequest(path: path, query: query)
+    #expect(request.components.url?.absoluteString == wantURL)
+    #expect(request.headers["Host"] == ["proxy.example.com:8443"])
+  }
+
+  @Test func customEndpointBasePathPrefixWithPercentEncodedPath() async throws {
+    let client = try makeBasePathProxyClient()
+    let request = try await client.newRequest(
+      percentEncodedPath: "/v1/folder%2Ffile",
+      query: []
+    )
+    #expect(
+      request.components.url?.absoluteString
+        == "https://proxy.example.com:8443/prefix/v1/folder%2Ffile"
+    )
+  }
+
+  @Test func customEndpointBasePathPrefixAcceptsMatchingSessionURI() async throws {
+    let client = try makeBasePathProxyClient()
+    let request = try await client.newRequest(
+      uri: "https://proxy.example.com:8443/prefix/upload?upload_id=1"
+    )
+    #expect(
+      request.components.url?.absoluteString
+        == "https://proxy.example.com:8443/prefix/upload?upload_id=1"
+    )
+    #expect(request.headers["Host"] == ["proxy.example.com:8443"])
+  }
+
+  @Test func customEndpointBasePathPrefixRejectsEscapedSessionURI() async throws {
+    let client = try makeBasePathProxyClient()
+    await #expect(throws: RequestError.self) {
+      _ = try await client.newRequest(
+        uri: "https://proxy.example.com:8443/other/upload?upload_id=1"
+      )
+    }
+  }
+
   /// A test response type.
   struct ResponseType: Codable, Equatable, Sendable {
     public let name: String

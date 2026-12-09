@@ -22,8 +22,9 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// Precomputed session-URI routing mode for ``resolveRequestURI(_:)``.
   enum RoutingMode: Sendable, Equatable {
     /// Only session URIs matching `baseURL`'s exact origin (`scheme`, `host`, effective `port`)
-    /// are permitted (covers fixed defaults, emulators, custom proxies, pinned regional/locational
-    /// endpoints, and overrides targeting a different universe).
+    /// and within any configured non-root base path prefix (without dot-segment traversal) are
+    /// permitted (covers fixed defaults, emulators, custom proxies, pinned regional/locational
+    /// endpoints, base-path-prefixed overrides, and overrides targeting a different universe).
     case exactOriginOnly
 
     /// `baseURL` is the global `<service>.<universeDomain>` endpoint on the scheme's default port.
@@ -38,7 +39,7 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     case sharedGateway(String)
   }
 
-  /// The validated physical connection target (`scheme`, `host`, `port`, and origin `baseURL`).
+  /// The validated physical connection target (`scheme`, `host`, `port`, and `baseURL`).
   let target: FixedEndpoint
 
   /// The resolved universe domain for this client.
@@ -52,8 +53,8 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// Precomputed session-URI routing policy derived once during endpoint resolution.
   let routingMode: RoutingMode
 
-  /// Validated base `URLComponents` (`http` or `https` scheme, non-empty `host`, empty `path`,
-  /// and `nil` `queryItems`).
+  /// Validated base `URLComponents` (`http` or `https` scheme, non-empty `host`, normalized base
+  /// `percentEncodedPath` with trailing slashes stripped, and `nil` `queryItems`).
   var baseURL: URLComponents { target.baseURL }
 
   /// The validated target hostname or unbracketed IP address from `baseURL` (for example, `"::1"`
@@ -69,28 +70,54 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// The target TCP port from `baseURL`, defaulting to `443` for `https` and `80` for `http`.
   public var port: Int { target.port }
 
+  /// Builds request `URLComponents` by joining an unencoded request `path` onto `baseURL`,
+  /// preserving any configured base path prefix and normalizing `/` boundaries.
+  func requestURL(path: String) -> URLComponents {
+    guard !path.isEmpty else {
+      return self.baseURL
+    }
+    var pathComponents = URLComponents()
+    pathComponents.path = path.hasPrefix("/") ? path : "/\(path)"
+    return self.requestURL(percentEncodedPath: pathComponents.percentEncodedPath)
+  }
+
+  /// Builds request `URLComponents` by joining an already percent-encoded request path onto
+  /// `baseURL`, preserving any configured base path prefix and normalizing `/` boundaries.
+  func requestURL(percentEncodedPath: String) -> URLComponents {
+    var components = self.baseURL
+    guard !percentEncodedPath.isEmpty else {
+      return components
+    }
+    let normalized =
+      percentEncodedPath.hasPrefix("/") ? percentEncodedPath : "/\(percentEncodedPath)"
+    components.percentEncodedPath += normalized
+    return components
+  }
+
   /// Validates an absolute session `uri` against this endpoint's `baseURL`, `routingMode`, and
   /// `universeDomain`, returning the outbound request `URLComponents` and HTTP `Host` header.
   ///
   /// Routing rules:
   /// - **Exact origin match** (`scheme`, `host`, and effective `port` match `baseURL`): connects to
   ///   `baseURL` and sends `authority` (covers default, regional, emulator, and custom proxy
-  ///   endpoints).
+  ///   endpoints). When `baseURL` includes a non-root base path prefix, the session URI must stay
+  ///   under that prefix without `.` or `..` dot-segment traversal.
   /// - **Same-universe service or regional host from a non-regional universe `baseURL`**:
   ///   - When `routingMode` is `.globalService`, updates the connection host (`components.host`) to
   ///     follow regional/locational hosts in the same universe.
   ///   - When `routingMode` is `.sharedGateway` (VPC-SC or PSC), keeps `baseURL` as the connection
   ///     target while setting `hostHeader` to the session URI's target service host.
-  /// - **Regional and fixed isolation (`.exactOriginOnly`)**: rejects any session URI whose origin
-  ///   differs from `baseURL`.
+  /// - **Regional, base-path-prefixed, and fixed isolation (`.exactOriginOnly`)**: rejects any
+  ///   session URI whose origin differs from `baseURL` or escapes a configured base path prefix.
   ///
   /// - Parameter uri: The absolute session URI to validate (for example, from an HTTP `Location`
   ///   header).
   /// - Returns: The outbound request `URLComponents` and its HTTP `Host` header value.
   /// - Throws: `RequestError.badURL(uri)` if `uri` is malformed or relative, contains userinfo or a
   ///   fragment, uses a different scheme (such as an `https` to `http` downgrade) or disallowed
-  ///   port, or targets an untrusted host, different service, different region (when pinned), or
-  ///   different universe domain.
+  ///   port, escapes a configured base path prefix (including dot-segment traversal), or targets an
+  ///   untrusted host, different service, different region (when pinned), or different universe
+  ///   domain.
   func resolveRequestURI(
     _ uri: String
   ) throws -> (components: URLComponents, hostHeader: String) {
@@ -118,6 +145,18 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
 
     if uriHost == self.host.lowercased() && uriPort == self.port {
       // Same origin as `baseURL`: keep `baseURL`'s connection target and default `Host` header.
+      // When a non-root base path prefix is configured, ensure the session URI stays within it
+      // without `.` or `..` dot-segment traversal (including percent-encoded slashes or dots).
+      let basePath = self.baseURL.percentEncodedPath
+      if !basePath.isEmpty {
+        let uriPath = parsed.percentEncodedPath
+        guard
+          uriPath == basePath || uriPath.hasPrefix("\(basePath)/"),
+          FixedEndpoint.hasSafePathSegments(uriPath)
+        else {
+          throw RequestError.badURL(uri)
+        }
+      }
       resolvedHostHeader = self.authority
     } else {
       switch self.routingMode {
@@ -248,22 +287,22 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
     universeDomain: _UniverseDomain
   ) -> _ResolvedEndpoint {
     let serviceHost = "\(service).\(universeDomain.rawValue)"
-    let (authority, routingMode): (String, RoutingMode)
-    switch classifyHost(override.uriHost, service: service, in: universeDomain.rawValue) {
-    case .global:
-      if override.port == override.defaultPort {
-        (authority, routingMode) = (serviceHost, .globalService(service))
-      } else {
-        (authority, routingMode) = ("\(serviceHost):\(override.port)", .exactOriginOnly)
+    let (authority, routingMode): (String, RoutingMode) =
+      switch classifyHost(override.uriHost, service: service, in: universeDomain.rawValue) {
+      case .global:
+        if override.port == override.defaultPort {
+          (serviceHost, override.hasBasePath ? .exactOriginOnly : .globalService(service))
+        } else {
+          ("\(serviceHost):\(override.port)", .exactOriginOnly)
+        }
+      case .sharedGateway:
+        // Shared VPC-SC / PSC / `www` gateway in `universeDomain`: route to `<service>.<universeDomain>`.
+        (serviceHost, override.hasBasePath ? .exactOriginOnly : .sharedGateway(service))
+      case .regional, .locational, nil:
+        // Regional/locational or unrecognized host (e.g., emulator, custom proxy, `content-*` media
+        // REP, or cross-universe host): preserve override host and non-default port verbatim.
+        (override.authority, .exactOriginOnly)
       }
-    case .sharedGateway:
-      // Shared VPC-SC / PSC / `www` gateway in `universeDomain`: route to `<service>.<universeDomain>`.
-      (authority, routingMode) = (serviceHost, .sharedGateway(service))
-    case .regional, .locational, nil:
-      // Regional/locational or unrecognized host (e.g., emulator, custom proxy, `content-*` media
-      // REP, or cross-universe host): preserve override host and non-default port verbatim.
-      (authority, routingMode) = (override.authority, .exactOriginOnly)
-    }
     return _ResolvedEndpoint(
       target: override,
       universeDomain: universeDomain,

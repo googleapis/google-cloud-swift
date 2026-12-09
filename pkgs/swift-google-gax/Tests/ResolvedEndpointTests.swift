@@ -450,6 +450,25 @@ import Testing
       wantURL: "https://restricted.my-universe.com/upload?upload_id=1",
       wantHost: "us-central1-example.my-universe.com"
     ),
+    // Custom proxy with non-root base path prefix.
+    SessionURISuccessCase(
+      testDescription: "base path prefix accepts nested session URI",
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      uri: "https://proxy.example.com:8443/prefix/upload/v1/o?upload_id=1",
+      wantHost: "proxy.example.com:8443"
+    ),
+    SessionURISuccessCase(
+      testDescription: "base path prefix preserves percent-encoded slash in session URI",
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      uri: "https://proxy.example.com:8443/prefix/folder%2Ffile?upload_id=1",
+      wantHost: "proxy.example.com:8443"
+    ),
+    SessionURISuccessCase(
+      testDescription: "base path prefix accepts exact base path session URI",
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      uri: "https://proxy.example.com:8443/prefix",
+      wantHost: "proxy.example.com:8443"
+    ),
   ])
   func resolveRequestURISuccess(_ tc: SessionURISuccessCase) throws {
     let resolved = try _ServiceEndpoint.service("example").resolve(
@@ -693,12 +712,12 @@ import Testing
       wantBaseURL: "https://[::1]"
     ),
     IPv6EndpointCase(
-      testDescription: "strips ignored path and query",
-      endpoint: "https://[2001:db8::1]:8443/ignored?x=1",
+      testDescription: "preserves base path prefix and strips query",
+      endpoint: "https://[2001:db8::1]:8443/prefix?x=1",
       wantHost: "2001:db8::1",
       wantPort: 8443,
       wantAuthority: "[2001:db8::1]:8443",
-      wantBaseURL: "https://[2001:db8::1]:8443"
+      wantBaseURL: "https://[2001:db8::1]:8443/prefix"
     ),
     IPv6EndpointCase(
       testDescription: "preserves uppercase hex address",
@@ -894,6 +913,20 @@ import Testing
       wantAuthority: "example.googleapis.com",
       wantRoutingMode: .exactOriginOnly
     ),
+    OverrideRoutingCase(
+      testDescription: "global override with base path pins to exact origin",
+      endpoint: "https://example.googleapis.com/prefix",
+      universeDomain: "googleapis.com",
+      wantAuthority: "example.googleapis.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
+    OverrideRoutingCase(
+      testDescription: "shared gateway with base path pins to exact origin",
+      endpoint: "https://private.googleapis.com/prefix",
+      universeDomain: "googleapis.com",
+      wantAuthority: "example.googleapis.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
   ])
   func serviceOverrideRoutingMode(_ tc: OverrideRoutingCase) throws {
     let resolved = try _ServiceEndpoint.service("example").resolve(
@@ -908,6 +941,7 @@ import Testing
   @Test(arguments: [
     // Standard HTTPS GDU default (implicit or explicit :443).
     ("https://example.googleapis.com", false, "example"),
+    ("https://example.googleapis.com/", false, "example"),
     ("https://example.googleapis.com:443", false, "example"),
     // Bare host and uppercase hostname.
     ("example.googleapis.com", true, "example"),
@@ -923,10 +957,11 @@ import Testing
   }
 
   @Test(arguments: [
-    // Non-GDU host, plaintext HTTP, and non-default port.
+    // Non-GDU host, plaintext HTTP, non-default port, and non-root base path.
     "https://localhost:7469",
     "http://example.googleapis.com",
     "https://example.googleapis.com:8443",
+    "https://example.googleapis.com/custom",
     // Multi-label or invalid service prefix under googleapis.com.
     "https://a.b.googleapis.com",
     "https://-bad.googleapis.com",
@@ -1246,6 +1281,147 @@ import Testing
   func fixedDefaultAuthorityPortFormatting(endpoint: String, wantAuthority: String) throws {
     let resolved = try _ServiceEndpoint.fixed(endpoint).resolve()
     #expect(resolved.authority == wantAuthority)
+  }
+
+  @Test(arguments: [
+    // Empty and root-only paths normalize to no path.
+    ("https://proxy.example.com:8443", "https://proxy.example.com:8443"),
+    ("https://proxy.example.com:8443/", "https://proxy.example.com:8443"),
+    ("https://proxy.example.com:8443///", "https://proxy.example.com:8443"),
+    // Non-root base paths strip trailing slashes and query strings.
+    ("https://proxy.example.com:8443/prefix", "https://proxy.example.com:8443/prefix"),
+    ("https://proxy.example.com:8443/prefix/", "https://proxy.example.com:8443/prefix"),
+    ("https://proxy.example.com:8443/a/b//", "https://proxy.example.com:8443/a/b"),
+    (
+      "https://proxy.example.com:8443/my%20prefix/?x=1",
+      "https://proxy.example.com:8443/my%20prefix"
+    ),
+  ])
+  func preservesNormalizedBasePathPrefix(input: String, wantBaseURL: String) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(endpoint: input)
+    #expect(resolved.baseURL.url?.absoluteString == wantBaseURL)
+    #expect(resolved.authority == "proxy.example.com:8443")
+    #expect(resolved.routingMode == .exactOriginOnly)
+  }
+
+  @Test(arguments: [
+    // Joining paths onto a base path (leading slash, relative, empty, root, reserved chars).
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/" as String?,
+      path: "/v1/items",
+      want: "https://proxy.example.com:8443/prefix/v1/items"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      path: "v1/items",
+      want: "https://proxy.example.com:8443/prefix/v1/items"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      path: "",
+      want: "https://proxy.example.com:8443/prefix"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      path: "/",
+      want: "https://proxy.example.com:8443/prefix/"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      path: "/path?$name=value",
+      want: "https://proxy.example.com:8443/prefix/path%3F$name=value"
+    ),
+    // Pre-encoded base path prefix is not double-encoded when joining an unencoded request path.
+    (
+      endpoint: "https://proxy.example.com:8443/my%20prefix",
+      path: "/path?$name=value",
+      want: "https://proxy.example.com:8443/my%20prefix/path%3F$name=value"
+    ),
+    // Endpoints without a base path prefix also normalize missing leading `/`.
+    (
+      endpoint: nil,
+      path: "v1/items",
+      want: "https://example.googleapis.com/v1/items"
+    ),
+  ])
+  func requestURLWithPath(endpoint: String?, path: String, want: String) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(endpoint: endpoint)
+    #expect(resolved.requestURL(path: path).url?.absoluteString == want)
+  }
+
+  @Test(arguments: [
+    // Percent-encoded segments across base path joins (leading slash, relative, encoded base).
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/" as String?,
+      percentEncodedPath: "/path/to/folder%2Ffile.json",
+      want: "https://proxy.example.com:8443/prefix/path/to/folder%2Ffile.json"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      percentEncodedPath: "v1/folder%2Ffile.json",
+      want: "https://proxy.example.com:8443/prefix/v1/folder%2Ffile.json"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/my%20prefix",
+      percentEncodedPath: "/a%2Fb",
+      want: "https://proxy.example.com:8443/my%20prefix/a%2Fb"
+    ),
+    // Default endpoint without base path normalizes missing leading `/`.
+    (
+      endpoint: nil,
+      percentEncodedPath: "v1/folder%2Ffile.json",
+      want: "https://example.googleapis.com/v1/folder%2Ffile.json"
+    ),
+  ])
+  func requestURLWithPercentEncodedPath(
+    endpoint: String?,
+    percentEncodedPath: String,
+    want: String
+  ) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(endpoint: endpoint)
+    #expect(resolved.requestURL(percentEncodedPath: percentEncodedPath).url?.absoluteString == want)
+  }
+
+  @Test(arguments: [
+    // Raw and percent-encoded dot-segments and invalid UTF-8 percent-escapes in base paths.
+    "https://proxy.example.com:8443/prefix/..",
+    "https://proxy.example.com:8443/prefix/..//",
+    "https://proxy.example.com:8443/prefix/.",
+    "https://proxy.example.com:8443/prefix/%2e%2e",
+    "https://proxy.example.com:8443/prefix/..%2fother",
+    "https://proxy.example.com:8443/prefix/%FF",
+  ])
+  func rejectsUnsafeBasePathSegments(badEndpoint: String) {
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.service("example").resolve(endpoint: badEndpoint)
+    }
+    #expect(throws: ClientError.self) {
+      _ = try FixedEndpoint(badEndpoint)
+    }
+  }
+
+  @Test(arguments: [
+    // Sibling path, prefix-collision path, and root path outside base prefix.
+    "https://proxy.example.com:8443/other/upload?upload_id=1",
+    "https://proxy.example.com:8443/prefix2/upload?upload_id=1",
+    "https://proxy.example.com:8443/upload?upload_id=1",
+    // Raw and percent-encoded `..` / `.` traversal segments and invalid UTF-8 escapes.
+    "https://proxy.example.com:8443/prefix/../other?upload_id=1",
+    "https://proxy.example.com:8443/prefix/%2e%2e/other?upload_id=1",
+    "https://proxy.example.com:8443/prefix/.%2E/other?upload_id=1",
+    "https://proxy.example.com:8443/prefix/..%2fother?upload_id=1",
+    "https://proxy.example.com:8443/prefix/%2e%2e%2fother?upload_id=1",
+    "https://proxy.example.com:8443/prefix/./upload?upload_id=1",
+    "https://proxy.example.com:8443/prefix/%2e/upload?upload_id=1",
+    "https://proxy.example.com:8443/prefix/%FF/upload?upload_id=1",
+  ])
+  func basePathPrefixRejectsEscapedSessionURI(uri: String) throws {
+    let proxy = try _ServiceEndpoint.service("example").resolve(
+      endpoint: "https://proxy.example.com:8443/prefix/"
+    )
+    #expect(throws: RequestError.self) {
+      _ = try proxy.resolveRequestURI(uri)
+    }
   }
 
   @Test(arguments: [
