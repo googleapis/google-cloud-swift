@@ -59,6 +59,16 @@ struct UserCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
   let provider: UserAccountTokenProvider
   let quotaProjectID: String?
 
+  /// Validates that user account credentials are only configured for the default universe domain
+  /// (`googleapis.com`).
+  static func validateUniverseDomain(_ universeDomain: _UniverseDomain) throws {
+    guard universeDomain.isDefault else {
+      throw CredentialsError.notSupported(
+        "User accounts are only supported in the default (\(_UniverseDomain.defaultRawValue)) universe: \(universeDomain)"
+      )
+    }
+  }
+
   /// Initializes `UserCredentials` from parsed user account credential data.
   ///
   /// - Parameters:
@@ -70,14 +80,6 @@ struct UserCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
   ///   - retryConfiguration: The retry configuration for token refresh requests.
   /// - Throws: `CredentialsError.notSupported` if a non-default universe domain is configured, or
   ///   `CredentialsError.parseError` if the token URI is invalid.
-  static func validateUniverseDomain(_ universeDomain: _UniverseDomain) throws {
-    guard universeDomain.isDefault else {
-      throw CredentialsError.notSupported(
-        "User accounts are only supported in the default (\(_UniverseDomain.defaultRawValue)) universe: \(universeDomain)"
-      )
-    }
-  }
-
   init(
     user: UserAccountData,
     quotaProjectID: String? = nil,
@@ -86,27 +88,23 @@ struct UserCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
     httpClient: AuthHTTPClient = AuthHTTPClient(),
     retryConfiguration: RetryConfiguration = .defaultConfiguration
   ) throws {
-    if let configuredUniverse = nonEmpty(universeDomain) {
-      try Self.validateUniverseDomain(_UniverseDomain(configuredUniverse))
+    if let configuredUniverse = _UniverseDomain(nonEmpty: universeDomain) {
+      try Self.validateUniverseDomain(configuredUniverse)
     }
-    if let userUniverse = nonEmpty(user.universeDomain) {
-      try Self.validateUniverseDomain(_UniverseDomain(userUniverse))
+    if let userUniverse = _UniverseDomain(nonEmpty: user.universeDomain) {
+      try Self.validateUniverseDomain(userUniverse)
     }
     self.quotaProjectID = nonEmpty(quotaProjectID) ?? nonEmpty(user.quotaProjectId)
 
-    // Resolve and validate `token_uri` against the Google Default Universe (`googleapis.com`).
-    let resolvedEndpoint = try _UniverseDomain.default.resolveServiceEndpoint(
-      override: nonEmpty(user.tokenUri),
-      service: "oauth2",
-      defaultPath: "/token",
+    let tokenURL = try AuthServiceEndpoint.fixed(
+      nonEmpty(user.tokenUri) ?? "https://oauth2.googleapis.com/token",
       settingName: "token_uri"
-    )
+    ).resolve(universeDomain: .default)
 
     let provider = UserAccountTokenProvider(
       user: user,
       scopes: scopes,
-      tokenURL: resolvedEndpoint.url,
-      tokenHostHeader: resolvedEndpoint.hostHeader,
+      tokenURL: tokenURL,
       retryConfiguration: retryConfiguration,
       httpClient: httpClient
     )

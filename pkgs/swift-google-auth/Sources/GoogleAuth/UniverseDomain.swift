@@ -21,9 +21,9 @@ import Foundation
 /// (`googleapis.com`) or a sovereign, air-gapped, or partner deployment.
 ///
 /// Empty strings (`""`) and `nil` configuration values fall back to ``default`` via
-/// ``resolveAuth(_:)`` (for credentials) or ``resolveClient(configured:environment:)`` (for client
-/// transports). Non-empty values are preserved verbatim for exact case-sensitive comparison per
-/// AIP-4110 and validated when constructing endpoint URLs.
+/// ``resolveAuth(configured:fallback:)`` (for credentials) or ``resolveClient(configured:environment:)`` (for client
+/// transports). Non-empty values are preserved verbatim for exact case-sensitive comparison and
+/// validated when materializing endpoint templates.
 @_spi(GoogleCloudInternal)
 public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
   CustomDebugStringConvertible
@@ -50,252 +50,36 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
     self.rawValue = rawValue
   }
 
-  /// Resolves a credential's universe domain from the first non-empty candidate, falling back to
-  /// ``default`` (`"googleapis.com"`).
+  /// Creates a universe domain from a non-empty optional string, returning `nil` for `nil` or `""`.
+  init?(nonEmpty rawValue: String?) {
+    guard let rawValue, !rawValue.isEmpty else {
+      return nil
+    }
+    self.rawValue = rawValue
+  }
+
+  /// Resolves a credential's universe domain in precedence order:
+  /// 1. `configured` (when non-empty)
+  /// 2. `fallback` (when non-empty, such as a credential file's `"universe_domain"`)
+  /// 3. ``default`` (`"googleapis.com"`)
   ///
   /// Intentionally does not consult `GOOGLE_CLOUD_UNIVERSE_DOMAIN`; that environment variable
   /// configures client transports only (see ``resolveClient(configured:environment:)``).
-  static func resolveAuth(_ candidates: String?...) -> _UniverseDomain {
-    for candidate in candidates {
-      if let value = nonEmpty(candidate) {
-        return _UniverseDomain(value)
-      }
-    }
-    return .default
-  }
-
-  /// Resolves a client's effective universe domain from an explicit configuration option or
-  /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` in `ProcessInfo.processInfo.environment`.
-  public static func resolveClient(configured: String?) -> _UniverseDomain {
-    resolveClient(configured: configured, environment: ProcessInfo.processInfo.environment)
+  static func resolveAuth(configured: String?, fallback: String? = nil) -> _UniverseDomain {
+    Self(nonEmpty: configured) ?? Self(nonEmpty: fallback) ?? .default
   }
 
   /// Resolves a client's effective universe domain in precedence order:
   /// 1. `configured` (when non-empty)
-  /// 2. `environment["GOOGLE_CLOUD_UNIVERSE_DOMAIN"]` (when non-empty)
+  /// 2. `environment["GOOGLE_CLOUD_UNIVERSE_DOMAIN"]` (when non-empty; defaults to
+  ///    `ProcessInfo.processInfo.environment` when `environment` is `nil`)
   /// 3. ``default`` (`"googleapis.com"`)
   public static func resolveClient(
     configured: String?,
-    environment: [String: String]
+    environment: [String: String]? = nil
   ) -> _UniverseDomain {
-    resolveAuth(configured, environment[environmentVariable])
-  }
-
-  /// Constructs an `https://<service>.<universeDomain><path>` URL.
-  ///
-  /// - Throws: ``CredentialsError/parseError(_:)`` if a valid service URL cannot be constructed.
-  func serviceURL(service: String, path: String) throws -> URL {
-    var components = URLComponents()
-    components.scheme = "https"
-    components.host = "\(service).\(rawValue)"
-    components.path = path.hasPrefix("/") ? path : "/\(path)"
-    guard !rawValue.isEmpty, let url = components.url else {
-      throw CredentialsError.parseError(
-        "Invalid \(service) endpoint URL for universe_domain: '\(rawValue)'"
-      )
-    }
-    return url
-  }
-
-  /// Resolves an optional `https` service endpoint URL override against this universe domain, or
-  /// constructs `https://<service>.<universeDomain><defaultPath>` when `override` is `nil`,
-  /// returning any required `Host` header override for shared multi-service / PSC gateways.
-  func resolveServiceEndpoint(
-    override: String?,
-    service: String,
-    defaultPath: String,
-    settingName: String,
-    requireNonRootPath: Bool = false,
-    allowQuery: Bool = true,
-    allowCustomHosts: Bool = true
-  ) throws -> (url: URL, hostHeader: String?) {
-    if let override {
-      return try validateServiceEndpoint(
-        override,
-        service: service,
-        settingName: settingName,
-        requireNonRootPath: requireNonRootPath,
-        allowQuery: allowQuery,
-        allowCustomHosts: allowCustomHosts
-      )
-    }
-    return (url: try serviceURL(service: service, path: defaultPath), hostHeader: nil)
-  }
-
-  /// Parses and validates an explicit `https` service endpoint URL against this universe domain,
-  /// returning both the canonical URL and any `Host` header override required for shared gateways.
-  func validateServiceEndpoint(
-    _ rawURL: String,
-    service: String,
-    settingName: String,
-    requireNonRootPath: Bool = false,
-    allowQuery: Bool = true,
-    allowCustomHosts: Bool = true
-  ) throws -> (url: URL, hostHeader: String?) {
-    guard
-      !rawURL.isEmpty,
-      let parsed = URLComponents(string: rawURL),
-      parsed.scheme?.lowercased() == "https",
-      parsed.user == nil,
-      parsed.password == nil,
-      allowQuery || parsed.query == nil,
-      parsed.fragment == nil,
-      let host = parsed.host,
-      !host.isEmpty,
-      !requireNonRootPath || (!parsed.path.isEmpty && parsed.path != "/"),
-      let canonicalURL = parsed.url
-    else {
-      throw CredentialsError.parseError("Invalid \(settingName): '\(rawURL)'")
-    }
-    let hostHeader = try validateServiceEndpointHost(
-      host,
-      service: service,
-      settingName: settingName,
-      allowCustomHosts: allowCustomHosts
-    )
-    return (url: canonicalURL, hostHeader: hostHeader)
-  }
-
-  /// Validates that `host` does not target a conflicting Google Cloud universe domain for `service`,
-  /// returning `<service>.<universeDomain>` when `host` is a shared gateway requiring a `Host` override.
-  @discardableResult
-  func validateServiceEndpointHost(
-    _ host: String,
-    service: String,
-    settingName: String,
-    allowCustomHosts: Bool = true
-  ) throws -> String? {
-    let bareHost =
-      (host.hasPrefix("[") && host.hasSuffix("]") && host.count >= 2)
-      ? String(host.dropFirst().dropLast()) : host
-    let bareHostLower = bareHost.lowercased()
-    if bareHostLower == "localhost" || bareHost == "127.0.0.1" || bareHost == "::1" {
-      return nil
-    }
-    guard !bareHost.isEmpty else {
-      throw CredentialsError.parseError(
-        "The \(settingName) host (\(host)) does not match universe_domain (\(rawValue))."
-      )
-    }
-
-    let hostLower = host.lowercased()
-    let serviceLower = service.lowercased()
-    let universeSuffix = ".\(rawValue)"
-
-    if host.hasSuffix(universeSuffix) || hostLower.hasSuffix(universeSuffix) {
-      let prefixLower = String(hostLower.dropLast(universeSuffix.count))
-      guard
-        !prefixLower.isEmpty,
-        Self.isValidServiceOrGatewayPrefix(
-          prefixLower,
-          serviceLower: serviceLower,
-          isDefaultUniverse: isDefault,
-          allowServiceHyphenPrefix: allowCustomHosts
-        )
-      else {
-        throw CredentialsError.parseError(
-          "The \(settingName) host (\(host)) does not match universe_domain (\(rawValue))."
-        )
-      }
-      if Self.isSharedGatewayPrefix(prefixLower) {
-        return "\(serviceLower).\(rawValue)"
-      }
-      return nil
-    }
-
-    guard allowCustomHosts else {
-      throw CredentialsError.parseError(
-        "The \(settingName) host (\(host)) does not match universe_domain (\(rawValue))."
-      )
-    }
-
-    if !isDefault
-      && (hostLower == Self.defaultRawValue
-        || hostLower.hasSuffix(".\(Self.defaultRawValue)"))
-    {
-      throw CredentialsError.parseError(
-        "The \(settingName) host (\(host)) does not match universe_domain (\(rawValue))."
-      )
-    }
-
-    if hostLower.contains(".p.") || hostLower.contains(".rep.") {
-      throw CredentialsError.parseError(
-        "The \(settingName) host (\(host)) does not match universe_domain (\(rawValue))."
-      )
-    }
-
-    if let firstDot = hostLower.firstIndex(of: ".") {
-      let firstLabel = hostLower[..<firstDot]
-      if firstLabel == serviceLower
-        || firstLabel.hasSuffix("-\(serviceLower)")
-        || firstLabel == "private"
-        || firstLabel == "restricted"
-        || firstLabel == "www"
-      {
-        throw CredentialsError.parseError(
-          "The \(settingName) host (\(host)) does not match universe_domain (\(rawValue))."
-        )
-      }
-    }
-    return nil
-  }
-
-  /// Returns `true` when `prefixLower` (the subdomain before `.<universeDomain>`) is a shared
-  /// multi-service VIP whose requests require an explicit `Host: <service>.<universeDomain>`
-  /// header so Google Front End can route them to the target service.
-  ///
-  /// Matches VPC Service Controls (`private`, `restricted`) and Private Service Connect consumer
-  /// endpoints (`<endpoint>.p`, requiring non-empty dot-separated labels before `.p`).
-  /// Intentionally excludes `www`, which serves legacy paths such as `/oauth2/v4/token` under its
-  /// own `Host` header rather than `oauth2.googleapis.com`.
-  private static func isSharedGatewayPrefix(_ prefixLower: String) -> Bool {
-    // VPC-SC private/restricted Google Access VIPs.
-    if prefixLower == "private" || prefixLower == "restricted" {
-      return true
-    }
-    // Private Service Connect consumer endpoints (`<endpoint>.p.<universeDomain>`):
-    // strip the trailing `.p` and ensure every preceding DNS label is non-empty.
-    if prefixLower.hasSuffix(".p") {
-      let psc = prefixLower.dropLast(2)
-      return !psc.isEmpty
-        && !psc.split(separator: ".", omittingEmptySubsequences: false).contains("")
-    }
-    return false
-  }
-
-  private static func isValidServiceOrGatewayPrefix(
-    _ prefixLower: String,
-    serviceLower: String,
-    isDefaultUniverse: Bool,
-    allowServiceHyphenPrefix: Bool
-  ) -> Bool {
-    if prefixLower == serviceLower
-      || (isDefaultUniverse && prefixLower == "www")
-      || isSharedGatewayPrefix(prefixLower)
-    {
-      return true
-    }
-    if !prefixLower.contains(".") {
-      if prefixLower.hasSuffix("-\(serviceLower)") && prefixLower.count > serviceLower.count + 1 {
-        return true
-      }
-      if allowServiceHyphenPrefix
-        && prefixLower.hasPrefix("\(serviceLower)-")
-        && prefixLower.count > serviceLower.count + 1
-      {
-        return true
-      }
-      return false
-    }
-    let parts = prefixLower.split(separator: ".", omittingEmptySubsequences: false)
-    if parts.count == 3 && parts[2] == "rep" && !parts[1].isEmpty {
-      return parts[0] == serviceLower
-        || (parts[0].hasSuffix("-\(serviceLower)") && parts[0].count > serviceLower.count + 1)
-    }
-    if isDefaultUniverse && parts.count == 2 && parts[0] == serviceLower && !parts[1].isEmpty {
-      return true
-    }
-    return false
+    let effectiveEnvironment = environment ?? ProcessInfo.processInfo.environment
+    return resolveAuth(configured: configured, fallback: effectiveEnvironment[environmentVariable])
   }
 
   public var description: String {

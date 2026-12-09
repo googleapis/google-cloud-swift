@@ -27,14 +27,9 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
   /// The underlying source credentials used to authenticate the IAM `:generateAccessToken` request.
   let sourceCredentials: any CredentialsProvider
 
-  /// The full IAM Credentials `:generateAccessToken` endpoint URL.
-  let iamEndpointURL: URL
-
-  /// Optional `Host` header override (`iamcredentials.<universeDomain>`) when `iamEndpointURL` targets a shared gateway.
-  let iamHostHeader: String?
-
-  /// Normalized target service account resource name when constructed from `targetPrincipal`.
-  let targetResourceName: String?
+  /// The IAM Credentials `:generateAccessToken` endpoint (either a universe-parameterized template
+  /// or a fixed `service_account_impersonation_url`).
+  let endpoint: AuthServiceEndpoint
 
   /// Explicit universe domain override when configured on `ImpersonatedCredentials`.
   let universeDomainOverride: _UniverseDomain?
@@ -57,68 +52,36 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
   @concurrent
   func fetchToken() async throws -> AccessToken {
     let targetUniverse: _UniverseDomain
-    if let universeDomainOverride {
-      targetUniverse = universeDomainOverride
-      do {
-        try await sourceCredentials.validateUniverseDomain(targetUniverse)
-      } catch is CancellationError {
-        throw CancellationError()
-      } catch let error as CredentialsError {
-        switch error {
-        case .parseError:
-          throw CredentialsError.cannotFetchToken(
-            message: "Could not obtain source credentials token for service account impersonation.",
-            underlyingError: error
-          )
-        default:
-          throw CredentialsError.cannotFetchToken(
-            message:
-              "Could not resolve source credentials universe domain for service account impersonation.",
-            underlyingError: error
-          )
-        }
-      } catch {
-        throw CredentialsError.cannotFetchToken(
-          message:
-            "Could not resolve source credentials universe domain for service account impersonation.",
-          underlyingError: error
-        )
-      }
-    } else {
-      do {
+    do {
+      if let universeDomainOverride {
+        try await sourceCredentials.validateUniverseDomain(universeDomainOverride)
+        targetUniverse = universeDomainOverride
+      } else {
         targetUniverse = try await sourceCredentials.universeDomain()
-      } catch is CancellationError {
-        throw CancellationError()
-      } catch {
-        throw CredentialsError.cannotFetchToken(
-          message:
-            "Could not resolve source credentials universe domain for service account impersonation.",
-          underlyingError: error
-        )
       }
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch CredentialsError.parseError(let detail) where universeDomainOverride != nil {
+      throw CredentialsError.cannotFetchToken(
+        message: "Could not obtain source credentials token for service account impersonation.",
+        underlyingError: CredentialsError.parseError(detail)
+      )
+    } catch {
+      throw CredentialsError.cannotFetchToken(
+        message:
+          "Could not resolve source credentials universe domain for service account impersonation.",
+        underlyingError: error
+      )
     }
 
     let iamEndpointURL: URL
-    let resolvedHostHeader: String?
-    if universeDomainOverride == nil,
-      let targetResourceName,
-      !targetUniverse.isDefault
-    {
-      do {
-        iamEndpointURL = try targetUniverse.serviceURL(
-          service: "iamcredentials",
-          path: "/v1/\(targetResourceName):generateAccessToken"
-        )
-        resolvedHostHeader = nil
-      } catch {
-        throw CredentialsError.cannotFetchToken(
-          message: "Invalid IAM endpoint URL for universe domain '\(targetUniverse)'.",
-          underlyingError: error
-        )
-      }
-    } else {
-      iamEndpointURL = self.iamEndpointURL
-      resolvedHostHeader = self.iamHostHeader
+    do {
+      iamEndpointURL = try endpoint.resolve(universeDomain: targetUniverse)
+    } catch {
+      throw CredentialsError.cannotFetchToken(
+        message: "Invalid IAM endpoint URL for universe domain '\(targetUniverse)'.",
+        underlyingError: error
+      )
     }
 
     let sourceAuthHeaders: AuthHeaders
@@ -134,9 +97,6 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
     }
 
     var headersDict: [String: String] = [:]
-    if let resolvedHostHeader {
-      headersDict["Host"] = resolvedHostHeader
-    }
     for (name, value) in sourceAuthHeaders {
       headersDict[name] = value
     }

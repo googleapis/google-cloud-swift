@@ -61,7 +61,7 @@ enum ADC: Sendable {
     _ = isInitialized
     let quotaProject =
       nonEmpty(environment["GOOGLE_CLOUD_QUOTA_PROJECT"]) ?? nonEmpty(quotaProjectID)
-    let resolvedUniverseDomain = nonEmpty(universeDomain).map(_UniverseDomain.init)
+    let resolvedUniverseDomain = _UniverseDomain(nonEmpty: universeDomain)
 
     let contents = try loadADC(environment: environment)
     switch contents {

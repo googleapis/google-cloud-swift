@@ -459,7 +459,7 @@ import Testing
     #expect(impersonated.quotaProjectID == "json-quota-project")
     #expect(try await impersonated.universeDomain() == .default)
     #expect(
-      impersonated.provider.iamEndpointURL.absoluteString
+      try impersonated.provider.endpoint.resolve(universeDomain: .default).absoluteString
         == "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
     )
     #expect(
@@ -706,7 +706,7 @@ import Testing
     #expect(try await mdsCreds.universeDomain().rawValue == "custom.universe.com")
   }
 
-  @Test func rejectsConflictingSourceUniverseDomainInImpersonatedADC() throws {
+  @Test func rejectsConflictingSourceUniverseDomainInImpersonatedADC() async throws {
     let json = """
       {
         "type": "impersonated_service_account",
@@ -756,7 +756,9 @@ import Testing
       _ = try ADC.resolve(environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path])
     }
 
-    let mismatchedURLHostJSON = """
+    // Explicit `service_account_impersonation_url` is treated as a fixed URL (not substituted or
+    // hostname-classified) when outer and source `universe_domain` values agree.
+    let fixedURLJSON = """
       {
         "type": "impersonated_service_account",
         "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
@@ -771,9 +773,20 @@ import Testing
         }
       }
       """
-    try Data(mismatchedURLHostJSON.utf8).write(to: tempFile)
-    #expect(throws: CredentialsError.self) {
-      _ = try ADC.resolve(environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path])
+    try Data(fixedURLJSON.utf8).write(to: tempFile)
+    let resolvedFixed = try ADC.resolve(
+      environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path]
+    )
+    guard let impersonatedFixed = resolvedFixed as? ImpersonatedCredentials else {
+      Issue.record("Expected ImpersonatedCredentials, got \(type(of: resolvedFixed))")
+      return
     }
+    #expect(try await impersonatedFixed.universeDomain().rawValue == "universe-a.com")
+    #expect(
+      try impersonatedFixed.provider.endpoint.resolve(
+        universeDomain: _UniverseDomain("universe-a.com")
+      ).absoluteString
+        == "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
+    )
   }
 }

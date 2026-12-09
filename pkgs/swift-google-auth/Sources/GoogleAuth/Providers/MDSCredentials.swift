@@ -178,7 +178,7 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
       environment: environment
     )
     self.provider = provider
-    self.universeDomainOverride = nonEmpty(universeDomain).map(_UniverseDomain.init)
+    self.universeDomainOverride = _UniverseDomain(nonEmpty: universeDomain)
 
     self.cache = TokenCache(
       provider: provider,
