@@ -162,7 +162,7 @@ All GCP hostname classification in the repository lives in a single private `Uni
 - `resolveOverride` classifies an override hostname once (strictly within the active `universeDomain`, never falling back to `googleapis.com`) to derive `hostHeader`, `authority`, and `RoutingMode`, while `resolveRequestURI` classifies incoming session URIs against the precomputed `RoutingMode` without re-parsing `baseURL.host`.
 - Only explicit shared-gateway patterns (`private.<universe>`, `restricted.<universe>`, `www.<universe>`, and `<endpoint>.p.<universe>`) classify as `.sharedGateway`; unrecognized hosts under `<universe>` (such as `content-<service>.<region>.rep.<universe>` or `<service>.<region>.p.rep.<universe>`) return `nil`, preserving their own `Host` / `:authority` and pinning session URIs to `.exactOriginOnly`.
 - `<region>` labels in `.rep.` and `<region>-<service>` hostnames (and `<endpoint>` labels in `.p.`) are validated as non-empty 1–63 byte RFC 1123 DNS labels (ASCII alphanumeric and `-`, no leading or trailing `-`).
-- Universe domain matching checks `host.hasSuffix(".\(universeDomain)")` first and falls back to `host.lowercased().hasSuffix(".\(universeDomain)")`. This allows uppercase DNS hostnames from URLs to match a lowercase `universeDomain`, while preserving exact case sensitivity on a mixed-case configured `_UniverseDomain` (which is never lowercased).
+- Universe domain matching compares DNS hostnames case-insensitively against `".\(universeDomain.lowercased())"` per RFC 3986, while preserving `universeDomain.rawValue` verbatim in generated `Host` and `:authority` headers (and keeping exact case-sensitive equality on `_UniverseDomain`).
 
 ## Cross-SDK Audit (`GoogleAuth`)
 

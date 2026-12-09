@@ -184,22 +184,17 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// Classifies `host` relative to `service` within `universeDomain`, returning `nil` if `host`
   /// is not a recognized global, regional, locational, or shared-gateway host in `universeDomain`.
   ///
-  /// Preserves exact case-sensitive matching on `universeDomain` while normalizing DNS hostnames.
+  /// Matches DNS hostnames case-insensitively against `universeDomain` per RFC 3986 (while callers
+  /// preserve `universeDomain` verbatim in generated `Host` and `:authority` headers).
   private static func classifyHost(
     _ host: String,
     service: String,
     in universeDomain: String
   ) -> UniverseHost? {
-    let suffix = ".\(universeDomain)"
+    let suffix = ".\(universeDomain.lowercased())"
     let hostLower = host.lowercased()
-    let prefix: Substring
-    if host.hasSuffix(suffix) {
-      prefix = host.dropLast(suffix.count).lowercased()[...]
-    } else if hostLower.hasSuffix(suffix) {
-      prefix = hostLower.dropLast(suffix.count)
-    } else {
-      return nil
-    }
+    guard hostLower.hasSuffix(suffix) else { return nil }
+    let prefix = hostLower.dropLast(suffix.count)
 
     let serviceLower = service.lowercased()
     let parts = prefix.split(separator: ".", omittingEmptySubsequences: false)

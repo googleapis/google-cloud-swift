@@ -385,6 +385,22 @@ import Testing
       wantURL: "https://example.us-central1.rep.googleapis.com/upload?upload_id=1",
       wantHost: "example.us-central1.rep.googleapis.com"
     ),
+    // Case-insensitive DNS matching against mixed-case `universeDomain`.
+    SessionURISuccessCase(
+      testDescription: "private VIP matches mixed-case universeDomain and keeps its casing",
+      endpoint: "https://private.my-universe.com",
+      universeDomain: "MY-UNIVERSE.COM",
+      uri: "https://private.my-universe.com/upload?upload_id=1",
+      wantHost: "example.MY-UNIVERSE.COM"
+    ),
+    SessionURISuccessCase(
+      testDescription: "private VIP routes regional URI under mixed-case universeDomain",
+      endpoint: "https://private.my-universe.com",
+      universeDomain: "MY-UNIVERSE.COM",
+      uri: "https://example.us-central1.rep.my-universe.com/upload?upload_id=1",
+      wantURL: "https://private.my-universe.com/upload?upload_id=1",
+      wantHost: "example.us-central1.rep.my-universe.com"
+    ),
     SessionURISuccessCase(
       testDescription: "custom HTTPS proxy matches host case-insensitively",
       endpoint: "https://my-proxy.example.com:8443",
@@ -569,13 +585,6 @@ import Testing
     SessionURIFailureCase(
       testDescription: "leading hyphen in .rep. region label",
       uri: "https://example.-us.rep.googleapis.com/upload?upload_id=1"
-    ),
-    // Case-sensitive `universeDomain` mismatch (`MY-UNIVERSE.COM` != `my-universe.com`).
-    SessionURIFailureCase(
-      testDescription: "case-sensitive universeDomain mismatch",
-      endpoint: "https://private.my-universe.com",
-      universeDomain: "MY-UNIVERSE.COM",
-      uri: "https://example.us-central1.rep.my-universe.com/upload?upload_id=1"
     ),
     // IPv6 origin mismatches and invalid bracketed URIs.
     SessionURIFailureCase(
@@ -955,6 +964,92 @@ import Testing
     #expect(resolved.hostHeader == "test.googleapis.com")
     #expect(resolved.authority == "test.googleapis.com")
     #expect(resolved.routingMode == .sharedGateway("test"))
+  }
+
+  @Test(arguments: [
+    // Shared gateways match mixed-case `universeDomain` and preserve verbatim casing.
+    OverrideRoutingCase(
+      testDescription: "private VIP matches mixed-case universe",
+      endpoint: "https://private.my-universe.com",
+      universeDomain: "My-Universe.com",
+      wantAuthority: "example.My-Universe.com",
+      wantRoutingMode: .sharedGateway("example")
+    ),
+    OverrideRoutingCase(
+      testDescription: "uppercase RESTRICTED VIP matches mixed-case universe",
+      endpoint: "https://RESTRICTED.my-universe.com",
+      universeDomain: "My-Universe.com",
+      wantAuthority: "example.My-Universe.com",
+      wantRoutingMode: .sharedGateway("example")
+    ),
+    OverrideRoutingCase(
+      testDescription: "www gateway with uppercase domain matches mixed-case universe",
+      endpoint: "https://www.MY-UNIVERSE.COM",
+      universeDomain: "My-Universe.com",
+      wantAuthority: "example.My-Universe.com",
+      wantRoutingMode: .sharedGateway("example")
+    ),
+    OverrideRoutingCase(
+      testDescription: "PSC endpoint matches mixed-case universe",
+      endpoint: "https://my-ep.p.my-universe.com",
+      universeDomain: "My-Universe.com",
+      wantAuthority: "example.My-Universe.com",
+      wantRoutingMode: .sharedGateway("example")
+    ),
+    // GDU PGA VIPs also match uppercase `"GOOGLEAPIS.COM"` case-insensitively.
+    OverrideRoutingCase(
+      testDescription: "GDU private VIP matches uppercase GOOGLEAPIS.COM",
+      endpoint: "https://private.googleapis.com",
+      universeDomain: "GOOGLEAPIS.COM",
+      wantAuthority: "example.GOOGLEAPIS.COM",
+      wantRoutingMode: .sharedGateway("example")
+    ),
+    OverrideRoutingCase(
+      testDescription: "GDU restricted VIP matches uppercase GOOGLEAPIS.COM",
+      endpoint: "https://restricted.googleapis.com",
+      universeDomain: "GOOGLEAPIS.COM",
+      wantAuthority: "example.GOOGLEAPIS.COM",
+      wantRoutingMode: .sharedGateway("example")
+    ),
+    // Global override matches case-insensitively and preserves `universeDomain.rawValue`.
+    OverrideRoutingCase(
+      testDescription: "global override preserves mixed-case universeDomain",
+      endpoint: "https://example.my-universe.com",
+      universeDomain: "My-Universe.com",
+      wantAuthority: "example.My-Universe.com",
+      wantRoutingMode: .globalService("example")
+    ),
+    // Locational and regional overrides match case-insensitively.
+    OverrideRoutingCase(
+      testDescription: "uppercase GDU locational override pins to exact origin",
+      endpoint: "https://US-CENTRAL1-EXAMPLE.googleapis.com",
+      universeDomain: "googleapis.com",
+      wantAuthority: "US-CENTRAL1-EXAMPLE.googleapis.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
+    OverrideRoutingCase(
+      testDescription: "uppercase custom-universe locational override pins to exact origin",
+      endpoint: "https://US-CENTRAL1-EXAMPLE.my-universe.com",
+      universeDomain: "My-Universe.com",
+      wantAuthority: "US-CENTRAL1-EXAMPLE.my-universe.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
+    OverrideRoutingCase(
+      testDescription: "regional .rep. override matches mixed-case universe",
+      endpoint: "https://example.us-central1.rep.my-universe.com",
+      universeDomain: "My-Universe.com",
+      wantAuthority: "example.us-central1.rep.my-universe.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
+  ])
+  func matchesHostnamesCaseInsensitivelyAgainstUniverseDomain(_ tc: OverrideRoutingCase) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      universeDomain: _UniverseDomain(tc.universeDomain),
+      endpoint: tc.endpoint
+    )
+    #expect(resolved.hostHeader == tc.wantAuthority)
+    #expect(resolved.authority == tc.wantAuthority)
+    #expect(resolved.routingMode == tc.wantRoutingMode)
   }
 
   @Test(arguments: [
