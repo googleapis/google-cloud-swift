@@ -41,31 +41,48 @@ import Testing
     )
   }
 
-  @Test func resolveClientFromEnvironmentPrecedence() {
-    #expect(_UniverseDomain.resolveClient(configured: nil, environment: [:]) == .default)
+  @Test(arguments: [
+    // Unset, empty, or whitespace-only env falls back to default `"googleapis.com"`.
+    (configured: nil as String?, env: [String: String](), want: "googleapis.com"),
+    (configured: nil, env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": ""], want: "googleapis.com"),
+    (configured: nil, env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "   \t\n "], want: "googleapis.com"),
+    // Non-empty env values are used and preserved verbatim (matching `resolveAuth`).
+    (
+      configured: nil,
+      env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"],
+      want: "env.universe.com"
+    ),
+    (
+      configured: nil,
+      env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "  env.universe.com  "],
+      want: "  env.universe.com  "
+    ),
+    // Explicit empty or whitespace-only configured option is preserved verbatim (never falls back).
+    (configured: "", env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"], want: ""),
+    (
+      configured: "   \t ",
+      env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"],
+      want: "   \t "
+    ),
+    // Explicit non-empty configured option takes precedence over env and is preserved verbatim.
+    (
+      configured: "options.universe.com",
+      env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"],
+      want: "options.universe.com"
+    ),
+    (
+      configured: "  options.universe.com  ",
+      env: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"],
+      want: "  options.universe.com  "
+    ),
+  ])
+  func resolveClientFromEnvironmentPrecedence(
+    configured: String?,
+    env: [String: String],
+    want: String
+  ) {
     #expect(
-      _UniverseDomain.resolveClient(
-        configured: "",
-        environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": ""]
-      ) == .default
-    )
-    #expect(
-      _UniverseDomain.resolveClient(
-        configured: nil,
-        environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
-      ).rawValue == "env.universe.com"
-    )
-    #expect(
-      _UniverseDomain.resolveClient(
-        configured: "",
-        environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
-      ).rawValue == "env.universe.com"
-    )
-    #expect(
-      _UniverseDomain.resolveClient(
-        configured: "options.universe.com",
-        environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
-      ).rawValue == "options.universe.com"
+      _UniverseDomain.resolveClient(configured: configured, environment: env).rawValue == want
     )
   }
 

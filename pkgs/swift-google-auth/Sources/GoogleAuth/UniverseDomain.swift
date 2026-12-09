@@ -20,10 +20,12 @@ import Foundation
 /// A universe is an isolated Google Cloud environment, such as the standard universe
 /// (`googleapis.com`) or a sovereign, air-gapped, or partner deployment.
 ///
-/// Empty strings (`""`) and `nil` configuration values fall back to ``default`` via
-/// ``resolveAuth(configured:fallback:)`` (for credentials) or ``resolveClient(configured:environment:)`` (for client
-/// transports). Non-empty values are preserved verbatim for exact case-sensitive comparison and
-/// validated when materializing endpoint templates.
+/// For credentials, ``resolveAuth(configured:fallback:)`` treats `nil` and empty strings (`""`) as
+/// unset and falls back to ``default``. For client transports, ``resolveClient(configured:environment:)``
+/// preserves any non-`nil` `configured` value verbatim (so explicit empty or whitespace-only values
+/// fail fast during endpoint resolution), while treating `nil` and empty/whitespace-only
+/// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` values as unset. Non-empty values are preserved verbatim for
+/// exact case-sensitive comparison and validated when materializing endpoint templates.
 @_spi(GoogleCloudInternal)
 public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
   CustomDebugStringConvertible
@@ -70,16 +72,26 @@ public struct _UniverseDomain: Sendable, Hashable, CustomStringConvertible,
   }
 
   /// Resolves a client's effective universe domain in precedence order:
-  /// 1. `configured` (when non-empty)
-  /// 2. `environment["GOOGLE_CLOUD_UNIVERSE_DOMAIN"]` (when non-empty; defaults to
-  ///    `ProcessInfo.processInfo.environment` when `environment` is `nil`)
+  /// 1. `configured` (when non-`nil`, preserved verbatim; empty or whitespace-only strings are
+  ///    rejected during endpoint resolution rather than falling back)
+  /// 2. `environment["GOOGLE_CLOUD_UNIVERSE_DOMAIN"]` (when non-empty and not whitespace-only,
+  ///    preserved verbatim; defaults to `ProcessInfo.processInfo.environment` when `environment`
+  ///    is `nil`)
   /// 3. ``default`` (`"googleapis.com"`)
   public static func resolveClient(
     configured: String?,
     environment: [String: String]? = nil
   ) -> _UniverseDomain {
+    if let configured {
+      return _UniverseDomain(configured)
+    }
     let effectiveEnvironment = environment ?? ProcessInfo.processInfo.environment
-    return resolveAuth(configured: configured, fallback: effectiveEnvironment[environmentVariable])
+    if let envValue = effectiveEnvironment[environmentVariable],
+      !envValue.allSatisfy(\.isWhitespace)
+    {
+      return _UniverseDomain(envValue)
+    }
+    return .default
   }
 
   public var description: String {

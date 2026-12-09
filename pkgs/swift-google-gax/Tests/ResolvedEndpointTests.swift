@@ -236,8 +236,10 @@ import Testing
   }
 
   @Test(arguments: [
-    // Empty, leading/trailing, or consecutive dots.
+    // Empty, whitespace-only, leading/trailing, or consecutive dots.
     "",
+    "   ",
+    "\t\n",
     ".googleapis.com",
     "googleapis.com.",
     "a..b.com",
@@ -256,10 +258,27 @@ import Testing
     "evil.com%2Fextra",
     "evil.com%3A8443",
     "user%40evil.com",
+    // Leading/trailing whitespace.
+    "  my-universe.com  ",
   ])
   func rejectsInvalidUniverseDomain(badUniverse: String) {
     #expect(throws: ClientError.self) {
       _ = try _ServiceEndpoint.service("example").resolve(
+        universeDomain: _UniverseDomain(badUniverse)
+      )
+    }
+  }
+
+  @Test(arguments: ["", "   ", "\t\n"])
+  func rejectsEmptyOrWhitespaceUniverseDomainEvenWithCustomEndpoint(badUniverse: String) {
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.service("example").resolve(
+        universeDomain: _UniverseDomain(badUniverse),
+        endpoint: "https://custom.proxy.internal"
+      )
+    }
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.fixed("https://localhost:7469").resolve(
         universeDomain: _UniverseDomain(badUniverse)
       )
     }

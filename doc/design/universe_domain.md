@@ -49,7 +49,7 @@ For Application Default Credentials (`ADC`), `CredentialsConfiguration.adc(_:)` 
 
 ### Endpoint, Host, and Authority Derivation (`_ResolvedEndpoint`)
 
-- Clients resolve the effective universe domain via `_UniverseDomain.resolveClient(configured:environment:)` in precedence order: `options.universeDomain` (when non-empty), `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (when non-empty), and `_UniverseDomain.default` (`"googleapis.com"`).
+- Clients resolve the effective universe domain via `_UniverseDomain.resolveClient(configured:environment:)` in precedence order: `options.universeDomain` (when non-`nil`, preserved verbatim; explicit empty or whitespace-only values fail client initialization with `ClientError.invalidEndpoint`, even when `options.endpoint` is set), `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (when non-empty and not whitespace-only, preserved verbatim), and `_UniverseDomain.default` (`"googleapis.com"`).
 - `_ServiceEndpoint` separates origin-only universe-substituted service templates (`.service(_:)`) from validated fixed defaults (`.fixed(_:allowsBareHost:)`). Legacy string defaults from generated clients (`withDefaultEndpoint: String`) are converted at the boundary by `_ServiceEndpoint.parseLegacy(_:allowsBareHost:)`.
 - `_ServiceEndpoint.resolve(universeDomain:endpoint:allowsBareHost:)` resolves `_ResolvedEndpoint` (`baseURL`, `host`, `authority` — used for both HTTP `Host` and gRPC `:authority` — and an internal `RoutingMode`: `.exactOriginOnly`, `.globalService`, `.sharedGateway`) in a single pass:
   - For `.service` defaults with no override, it materializes `https://<service>.<universeDomain>`, throwing `ClientError.invalidEndpoint` if a valid unescaped host cannot be constructed.
