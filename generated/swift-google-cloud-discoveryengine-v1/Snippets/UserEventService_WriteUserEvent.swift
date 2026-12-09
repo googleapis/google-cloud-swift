@@ -17,7 +17,6 @@
 
 #if UserEventService
   // snippet.show
-  import Foundation
   import GoogleCloudDiscoveryEngineV1
   import GoogleApi
   import GoogleLongRunning

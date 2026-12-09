@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `CertificateManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudCertificateManagerV1
 import GoogleCloudLocation
 import GoogleLongRunning

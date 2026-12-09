@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `ApiGatewayServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudApiGatewayV1
 import GoogleLongRunning
 import GoogleWKT

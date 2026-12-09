@@ -17,7 +17,6 @@
 
 #if RegionHealthCheckServices
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionHealthCheckServicesClient) async throws {

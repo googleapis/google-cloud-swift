@@ -31,7 +31,6 @@ to learn about this library.
 The following example demonstrates using `PrivilegedAccessManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudPrivilegedAccessManagerV1
 import GoogleCloudLocation
 import GoogleLongRunning

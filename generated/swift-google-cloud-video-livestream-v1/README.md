@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `LivestreamServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVideoLiveStreamV1
 import GoogleCloudLocation
 import GoogleLongRunning

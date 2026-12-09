@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `DatastoreAdminClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDatastoreAdminV1
 import GoogleLongRunning
 

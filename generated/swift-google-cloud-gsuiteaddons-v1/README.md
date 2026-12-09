@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `GSuiteAddOnsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudGSuiteAddOnsV1
 import GoogleWKT
 

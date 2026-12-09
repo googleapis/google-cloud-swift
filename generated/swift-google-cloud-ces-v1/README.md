@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `AgentServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudCESV1
 import GoogleCloudLocation
 import GoogleLongRunning

@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `BareMetalSolutionClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBareMetalSolutionV2
 import GoogleCloudLocation
 import GoogleLongRunning

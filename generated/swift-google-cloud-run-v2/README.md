@@ -30,7 +30,6 @@ to learn about this library.
 The following example demonstrates using `ExecutionsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudRunV2
 import GoogleLongRunning
 

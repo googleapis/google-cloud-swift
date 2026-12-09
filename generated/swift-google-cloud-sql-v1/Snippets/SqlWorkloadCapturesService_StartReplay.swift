@@ -17,7 +17,6 @@
 
 #if SqlWorkloadCapturesService
   // snippet.show
-  import Foundation
   import GoogleCloudSqlV1
 
   func sample(client: SqlWorkloadCapturesServiceClient) async throws {

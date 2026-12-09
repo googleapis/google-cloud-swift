@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `CloudFtpClient`:
 
 ```swift
-import Foundation
 import GoogleCloudFTPV1
 import GoogleCloudLocation
 import GoogleLongRunning

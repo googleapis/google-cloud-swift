@@ -55,7 +55,6 @@ to learn about this library.
 The following example demonstrates using `PredictionServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAIPlatformV1
 import GoogleApi
 import GoogleCloudLocation

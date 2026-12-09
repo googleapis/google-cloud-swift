@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `ModelArmorClient`:
 
 ```swift
-import Foundation
 import GoogleCloudModelArmorV1
 import GoogleCloudLocation
 import GoogleWKT

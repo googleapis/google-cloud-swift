@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `MigrationServiceClient`:
 
 ```swift
-import Foundation
 import GoogleBigQueryMigrationV2
 
 func sample(parent: String, ) async throws {

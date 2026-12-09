@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `VideoStitcherServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVideoStitcherV1
 import GoogleLongRunning
 import GoogleWKT

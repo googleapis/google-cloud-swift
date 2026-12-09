@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `SaasDeploymentsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSaasPlatformSaasServiceMgmtV1
 import GoogleCloudLocation
 import GoogleWKT

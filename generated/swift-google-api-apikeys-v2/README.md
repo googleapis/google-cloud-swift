@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `ApiKeysClient`:
 
 ```swift
-import Foundation
 import GoogleApiApiKeysV1
 import GoogleLongRunning
 import GoogleWKT

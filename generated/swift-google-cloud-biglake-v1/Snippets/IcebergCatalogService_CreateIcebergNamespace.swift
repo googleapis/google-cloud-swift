@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudBiglakeV1
 import GoogleApi
 import GoogleWKT

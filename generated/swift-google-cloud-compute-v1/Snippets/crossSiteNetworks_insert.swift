@@ -17,7 +17,6 @@
 
 #if CrossSiteNetworks
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: CrossSiteNetworksClient) async throws {

@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `DataMigrationServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDMSV1
 import GoogleCloudLocation
 import GoogleIAMV1

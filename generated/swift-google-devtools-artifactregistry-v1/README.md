@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `ArtifactRegistryClient`:
 
 ```swift
-import Foundation
 import GoogleCloudArtifactRegistryV1
 import GoogleCloudLocation
 import GoogleIAMV1

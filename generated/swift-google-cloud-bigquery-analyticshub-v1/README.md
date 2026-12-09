@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `AnalyticsHubServiceClient`:
 
 ```swift
-import Foundation
 import GoogleBigQueryAnalyticsHubV1
 import GoogleIAMV1
 import GoogleLongRunning

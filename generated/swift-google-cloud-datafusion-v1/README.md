@@ -25,7 +25,6 @@ to learn about this library.
 The following example demonstrates using `DataFusionClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDataFusionV1
 import GoogleLongRunning
 import GoogleWKT

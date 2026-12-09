@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `OperationsClient`:
 
 ```swift
-import Foundation
 import GoogleLongRunning
 
 func sample() async throws {

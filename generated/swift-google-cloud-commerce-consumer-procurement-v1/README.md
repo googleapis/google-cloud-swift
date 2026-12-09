@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `LicenseManagementServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudCommerceConsumerProcurementV1
 import GoogleLongRunning
 import GoogleWKT

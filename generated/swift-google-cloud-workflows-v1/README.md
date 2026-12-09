@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `WorkflowsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudWorkflowsV1
 import GoogleCloudLocation
 import GoogleLongRunning

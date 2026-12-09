@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `CloudLocationFinderClient`:
 
 ```swift
-import Foundation
 import GoogleCloudLocationFinderV1
 import GoogleCloudLocation
 

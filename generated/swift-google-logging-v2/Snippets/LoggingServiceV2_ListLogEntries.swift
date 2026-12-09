@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudLoggingV2
 import GoogleApi
 import GoogleLongRunning

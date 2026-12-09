@@ -17,7 +17,6 @@
 
 #if InterconnectAttachments
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: InterconnectAttachmentsClient) async throws {

@@ -17,7 +17,6 @@
 
 #if PredictionService
   // snippet.show
-  import Foundation
   import GoogleCloudAIPlatformV1
   import GoogleApi
   import GoogleCloudLocation

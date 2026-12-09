@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `GkeInferenceQuickstartClient`:
 
 ```swift
-import Foundation
 import GoogleCloudGKERecommenderV1
 
 func sample() async throws {

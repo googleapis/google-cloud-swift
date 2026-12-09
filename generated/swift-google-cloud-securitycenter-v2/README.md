@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `SecurityCenterClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecurityCenterV2
 import GoogleIAMV1
 import GoogleLongRunning

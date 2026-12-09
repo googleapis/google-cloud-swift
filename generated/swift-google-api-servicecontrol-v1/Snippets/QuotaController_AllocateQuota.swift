@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleApiServiceControlV1
 
 func sample(client: QuotaControllerClient) async throws {

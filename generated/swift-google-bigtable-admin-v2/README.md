@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `BigtableInstanceAdminClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBigtableAdminV2
 import GoogleIAMV1
 import GoogleLongRunning

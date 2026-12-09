@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `AdvisoryNotificationsServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAdvisoryNotificationsV1
 
 func sample(organizationId: String, locationId: String, ) async throws {

@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `LineageClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDataCatalogLineageV1
 import GoogleLongRunning
 import GoogleWKT

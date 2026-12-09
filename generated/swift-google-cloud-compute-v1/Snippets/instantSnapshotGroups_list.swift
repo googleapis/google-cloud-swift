@@ -17,7 +17,6 @@
 
 #if InstantSnapshotGroups
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: InstantSnapshotGroupsClient) async throws {

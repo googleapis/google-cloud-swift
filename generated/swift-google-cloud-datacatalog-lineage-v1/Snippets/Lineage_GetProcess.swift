@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudDataCatalogLineageV1
 import GoogleLongRunning
 import GoogleWKT

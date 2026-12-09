@@ -26,7 +26,6 @@ to learn about this library.
 The following example demonstrates using `NetworkSecurityClient`:
 
 ```swift
-import Foundation
 import GoogleCloudNetworkSecurityV1
 import GoogleCloudLocation
 import GoogleIAMV1

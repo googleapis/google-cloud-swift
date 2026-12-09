@@ -17,7 +17,6 @@
 
 #if RegionInstanceGroupManagerResizeRequests
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionInstanceGroupManagerResizeRequestsClient) async throws {

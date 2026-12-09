@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `SecretManagerServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecretManagerV1
 import GoogleCloudLocation
 import GoogleIAMV1

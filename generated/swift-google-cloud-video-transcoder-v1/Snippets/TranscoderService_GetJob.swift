@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudVideoTranscoderV1
 
 func sample(client: TranscoderServiceClient, projectId: String, locationId: String, jobId: String)

@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `ReachabilityServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudNetworkManagementV1
 import GoogleCloudLocation
 import GoogleIAMV1

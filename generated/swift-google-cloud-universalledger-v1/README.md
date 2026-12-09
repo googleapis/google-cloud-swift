@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `UniversalLedgerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudUniversalLedgerV1
 
 func sample(projectId: String, locationId: String, ) async throws {

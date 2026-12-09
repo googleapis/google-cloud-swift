@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudTraceV1
 
 func sample(client: TraceServiceClient) async throws {

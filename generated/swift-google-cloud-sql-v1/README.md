@@ -36,7 +36,6 @@ to learn about this library.
 The following example demonstrates using `SqlInstancesServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSqlV1
 
 func sample() async throws {

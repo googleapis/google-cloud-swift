@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `SecureSourceManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecureSourceManagerV1
 import GoogleCloudLocation
 import GoogleIAMV1

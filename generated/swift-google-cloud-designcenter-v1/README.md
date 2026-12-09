@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `DesignCenterClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDesignCenterV1
 import GoogleCloudLocation
 import GoogleIAMV1

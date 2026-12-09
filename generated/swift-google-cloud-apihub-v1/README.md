@@ -27,7 +27,6 @@ to learn about this library.
 The following example demonstrates using `ApiHubAddonClient`:
 
 ```swift
-import Foundation
 import GoogleCloudApiHubV1
 import GoogleCloudLocation
 import GoogleLongRunning

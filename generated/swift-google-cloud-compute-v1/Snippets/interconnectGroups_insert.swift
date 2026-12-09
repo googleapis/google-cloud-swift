@@ -17,7 +17,6 @@
 
 #if InterconnectGroups
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: InterconnectGroupsClient) async throws {

@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudAdvisoryNotificationsV1
 
 func sample(client: AdvisoryNotificationsServiceClient, organizationId: String, locationId: String)

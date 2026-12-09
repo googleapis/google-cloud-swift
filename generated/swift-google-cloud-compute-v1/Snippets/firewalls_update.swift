@@ -17,7 +17,6 @@
 
 #if Firewalls
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: FirewallsClient) async throws {

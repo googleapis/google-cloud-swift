@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `WebRiskServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudWebRiskV1
 import GoogleLongRunning
 

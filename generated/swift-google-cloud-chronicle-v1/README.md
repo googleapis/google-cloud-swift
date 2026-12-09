@@ -36,7 +36,6 @@ to learn about this library.
 The following example demonstrates using `BigQueryExportServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudChronicleV1
 import GoogleLongRunning
 import GoogleWKT

@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `DataformClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDataFormV1
 import GoogleCloudLocation
 import GoogleIAMV1

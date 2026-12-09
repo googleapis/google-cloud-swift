@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `CertificateAuthorityServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSecurityPrivateCAV1
 import GoogleCloudLocation
 import GoogleIAMV1

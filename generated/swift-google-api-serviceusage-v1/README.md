@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `ServiceUsageClient`:
 
 ```swift
-import Foundation
 import GoogleApiServiceUsageV1
 import GoogleLongRunning
 

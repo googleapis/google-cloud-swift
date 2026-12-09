@@ -17,7 +17,6 @@
 
 #if NodeGroups
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: NodeGroupsClient) async throws {

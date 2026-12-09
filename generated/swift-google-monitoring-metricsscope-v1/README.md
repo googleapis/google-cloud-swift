@@ -24,7 +24,6 @@ to learn about this library.
 The following example demonstrates using `MetricsScopesClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMonitoringMetricsScopeV1
 import GoogleLongRunning
 

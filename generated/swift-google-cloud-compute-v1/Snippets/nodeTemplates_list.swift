@@ -17,7 +17,6 @@
 
 #if NodeTemplates
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: NodeTemplatesClient) async throws {

@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `ReservationServiceClient`:
 
 ```swift
-import Foundation
 import GoogleBigQueryReservationV1
 import GoogleIAMV1
 import GoogleWKT

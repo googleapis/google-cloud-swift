@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `FleetRoutingClient`:
 
 ```swift
-import Foundation
 import GoogleCloudOptimizationV1
 import GoogleLongRunning
 

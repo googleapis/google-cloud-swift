@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudWorkflowsExecutionsV1
 
 func sample(client: ExecutionsClient, parent: String) async throws {

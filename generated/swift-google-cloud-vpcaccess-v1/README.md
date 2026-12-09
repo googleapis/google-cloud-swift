@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `VpcAccessServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVPCAccessV1
 import GoogleCloudLocation
 import GoogleLongRunning

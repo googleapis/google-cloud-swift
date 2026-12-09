@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `ManagedSchemaRegistryClient`:
 
 ```swift
-import Foundation
 import GoogleCloudManagedKafkaSchemaRegistryV1
 import GoogleApi
 import GoogleCloudLocation

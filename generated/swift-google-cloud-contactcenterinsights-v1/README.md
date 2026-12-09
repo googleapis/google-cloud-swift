@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `ContactCenterInsightsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudContactCenterInsightsV1
 import GoogleLongRunning
 import GoogleWKT

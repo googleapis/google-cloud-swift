@@ -17,7 +17,6 @@
 
 #if SqlOperationsService
   // snippet.show
-  import Foundation
   import GoogleCloudSqlV1
 
   func sample(client: SqlOperationsServiceClient) async throws {

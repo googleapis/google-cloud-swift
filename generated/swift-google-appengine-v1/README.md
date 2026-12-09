@@ -26,7 +26,6 @@ to learn about this library.
 The following example demonstrates using `InstancesClient`:
 
 ```swift
-import Foundation
 import GoogleAppEngineV1
 import GoogleLongRunning
 

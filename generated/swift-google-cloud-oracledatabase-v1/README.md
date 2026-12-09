@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `OracleDatabaseClient`:
 
 ```swift
-import Foundation
 import GoogleCloudOracleDatabaseV1
 import GoogleCloudLocation
 import GoogleLongRunning

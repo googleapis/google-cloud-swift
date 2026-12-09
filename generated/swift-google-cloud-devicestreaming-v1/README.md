@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `DirectAccessServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDeviceStreamingV1
 import GoogleWKT
 

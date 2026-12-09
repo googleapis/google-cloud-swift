@@ -31,7 +31,6 @@ to learn about this library.
 The following example demonstrates using `OrgPolicyViolationsPreviewServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudPolicySimulatorV1
 import GoogleLongRunning
 

@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudRecaptchaEnterpriseV1
 import GoogleWKT
 

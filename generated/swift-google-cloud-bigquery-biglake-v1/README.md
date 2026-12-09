@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `MetastoreServiceClient`:
 
 ```swift
-import Foundation
 import GoogleBigQueryBigLakeV1
 import GoogleWKT
 

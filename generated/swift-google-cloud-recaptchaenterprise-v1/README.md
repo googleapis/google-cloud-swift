@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `RecaptchaEnterpriseServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudRecaptchaEnterpriseV1
 import GoogleWKT
 

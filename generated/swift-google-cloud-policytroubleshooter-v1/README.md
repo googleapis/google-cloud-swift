@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `IamCheckerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudPolicyTroubleshooterV1
 
 func sample() async throws {

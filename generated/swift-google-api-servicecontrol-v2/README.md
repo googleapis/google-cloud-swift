@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `ServiceControllerClient`:
 
 ```swift
-import Foundation
 import GoogleApiServiceControlV2
 
 func sample() async throws {

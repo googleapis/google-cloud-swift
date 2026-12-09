@@ -30,7 +30,6 @@ to learn about this library.
 The following example demonstrates using `AlloyDBAdminClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAlloyDBV1
 import GoogleCloudLocation
 import GoogleLongRunning
