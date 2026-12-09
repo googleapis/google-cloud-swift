@@ -46,10 +46,10 @@ struct FixedEndpoint: Sendable, Equatable {
     baseURL.port ?? defaultPort
   }
 
-  /// Default gRPC HTTP/2 `:authority` value for direct connections to this fixed endpoint
-  /// (preserving RFC 3986 brackets for IPv6 literals).
+  /// RFC 3986 `host[:port]` authority for HTTP `Host` and gRPC `:authority`, preserving brackets
+  /// for IPv6 literals and including `:port` only when non-default for the scheme.
   var authority: String {
-    baseURL.port.map { "\(uriHost):\($0)" } ?? uriHost
+    port == defaultPort ? uriHost : "\(uriHost):\(port)"
   }
 
   /// Parses and validates a raw fixed endpoint string into clean origin-only `URLComponents`.

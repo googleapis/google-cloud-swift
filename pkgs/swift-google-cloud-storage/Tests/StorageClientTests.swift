@@ -701,8 +701,8 @@ import Testing
       expectedStartBase: "https://my-proxy.example.com:8443",
       locationBase: "https://my-proxy.example.com:8443",
       expectedChunkBase: "https://my-proxy.example.com:8443",
-      expectedStartHost: "my-proxy.example.com",
-      expectedChunkHost: "my-proxy.example.com"
+      expectedStartHost: "my-proxy.example.com:8443",
+      expectedChunkHost: "my-proxy.example.com:8443"
     ),
   ])
   func resumableWriteObjectRoutingAndHostHeader(

@@ -56,7 +56,6 @@ import Testing
     var wantHost = "::1"
     var wantPort = 443
     var wantIsSecure = true
-    var wantHostHeader = "[::1]"
     let wantAuthority: String
     let wantBaseURL: String
   }
@@ -71,67 +70,45 @@ import Testing
 
   @Test(arguments: [
     // Shared gateways (www, private, restricted, PSC) rewrite to `<service>.googleapis.com`.
-    ("http://www.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
-    ("http://private.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
-    ("http://restricted.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
-    ("http://test-my-private-ep.p.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
+    ("http://www.googleapis.com", "test.googleapis.com"),
+    ("http://private.googleapis.com", "test.googleapis.com"),
+    ("http://restricted.googleapis.com", "test.googleapis.com"),
+    ("http://test-my-private-ep.p.googleapis.com", "test.googleapis.com"),
     // Locational and regional universe hosts preserve their own hostname.
-    (
-      "https://us-central1-test.googleapis.com",
-      "us-central1-test.googleapis.com",
-      "us-central1-test.googleapis.com"
-    ),
-    (
-      "https://test.us-central1.rep.googleapis.com",
-      "test.us-central1.rep.googleapis.com",
-      "test.us-central1.rep.googleapis.com"
-    ),
+    ("https://us-central1-test.googleapis.com", "us-central1-test.googleapis.com"),
+    ("https://test.us-central1.rep.googleapis.com", "test.us-central1.rep.googleapis.com"),
     // Non-GDU host and local emulator endpoints.
-    (
-      "https://test.my-universe-domain.com",
-      "test.my-universe-domain.com",
-      "test.my-universe-domain.com"
-    ),
-    ("localhost:5678", "localhost", "localhost:5678"),
-    ("https://localhost:5678", "localhost", "localhost:5678"),
-    ("http://localhost:5678", "localhost", "localhost:5678"),
+    ("https://test.my-universe-domain.com", "test.my-universe-domain.com"),
+    ("localhost:5678", "localhost:5678"),
+    ("https://localhost:5678", "localhost:5678"),
+    ("http://localhost:5678", "localhost:5678"),
   ])
-  func overrideHostHeaderAndAuthority(
-    input: String,
-    wantHostHeader: String,
-    wantAuthority: String
-  ) throws {
+  func overrideAuthority(input: String, want: String) throws {
     let resolved = try _ServiceEndpoint.service("test").resolve(
       endpoint: input,
       allowsBareHost: true
     )
-    #expect(resolved.hostHeader == wantHostHeader)
-    #expect(resolved.authority == wantAuthority)
+    #expect(resolved.authority == want)
   }
 
   @Test(arguments: [
     // Standard HTTPS/HTTP GDU defaults (with and without trailing slash).
-    ("https://service.googleapis.com", "service.googleapis.com", "service.googleapis.com"),
-    ("http://service.googleapis.com", "service.googleapis.com", "service.googleapis.com"),
-    ("https://example.googleapis.com/", "example.googleapis.com", "example.googleapis.com"),
-    ("http://example.googleapis.com/", "example.googleapis.com", "example.googleapis.com"),
+    ("https://service.googleapis.com", "service.googleapis.com"),
+    ("http://service.googleapis.com", "service.googleapis.com"),
+    ("https://example.googleapis.com/", "example.googleapis.com"),
+    ("http://example.googleapis.com/", "example.googleapis.com"),
     // Bare host and localhost emulator endpoints.
-    ("test.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
-    ("localhost:5678", "localhost", "localhost:5678"),
-    ("https://localhost:5678", "localhost", "localhost:5678"),
-    ("http://localhost:5678", "localhost", "localhost:5678"),
+    ("test.googleapis.com", "test.googleapis.com"),
+    ("localhost:5678", "localhost:5678"),
+    ("https://localhost:5678", "localhost:5678"),
+    ("http://localhost:5678", "localhost:5678"),
   ])
-  func legacyDefaultHostHeaderAndAuthority(
-    input: String,
-    wantHostHeader: String,
-    wantAuthority: String
-  ) throws {
+  func legacyDefaultAuthority(input: String, want: String) throws {
     let resolved = try _ServiceEndpoint.parseLegacy(input, allowsBareHost: true).resolve(
       endpoint: nil,
       allowsBareHost: true
     )
-    #expect(resolved.hostHeader == wantHostHeader)
-    #expect(resolved.authority == wantAuthority)
+    #expect(resolved.authority == want)
   }
 
   @Test(arguments: [
@@ -153,13 +130,12 @@ import Testing
     ("https://test.googleapis.com", "test.googleapis.com"),
     ("https://us-central1-test.googleapis.com", "us-central1-test.googleapis.com"),
   ])
-  func universeDomainHostHeaderAndAuthority(input: String, want: String) throws {
+  func universeDomainAuthority(input: String, want: String) throws {
     let resolved = try _ServiceEndpoint.service("test").resolve(
       universeDomain: _UniverseDomain("my-custom-universe.com"),
       endpoint: input,
       allowsBareHost: true
     )
-    #expect(resolved.hostHeader == want)
     #expect(resolved.authority == want)
   }
 
@@ -406,26 +382,26 @@ import Testing
       endpoint: "https://my-proxy.example.com:8443",
       uri: "https://MY-PROXY.EXAMPLE.COM:8443/upload?upload_id=1",
       wantURL: "https://my-proxy.example.com:8443/upload?upload_id=1",
-      wantHost: "my-proxy.example.com"
+      wantHost: "my-proxy.example.com:8443"
     ),
     SessionURISuccessCase(
       testDescription: "HTTP localhost emulator matches exact origin",
       endpoint: "http://localhost:8080",
       uri: "http://localhost:8080/upload?upload_id=1",
-      wantHost: "localhost"
+      wantHost: "localhost:8080"
     ),
     SessionURISuccessCase(
       testDescription: "IPv6 loopback emulator matches exact origin",
       endpoint: "http://[::1]:8080",
       uri: "http://[::1]:8080/upload?upload_id=1",
-      wantHost: "[::1]"
+      wantHost: "[::1]:8080"
     ),
     SessionURISuccessCase(
       testDescription: "IPv6 custom endpoint matches hex case-insensitively",
       endpoint: "http://[2001:DB8::1]:8080",
       uri: "http://[2001:db8::1]:8080/upload?upload_id=1",
       wantURL: "http://[2001:DB8::1]:8080/upload?upload_id=1",
-      wantHost: "[2001:DB8::1]"
+      wantHost: "[2001:DB8::1]:8080"
     ),
     SessionURISuccessCase(
       testDescription: "IPv6 HTTPS endpoint normalizes explicit :443",
@@ -702,7 +678,6 @@ import Testing
       endpoint: "https://[2001:db8::1]:8443/ignored?x=1",
       wantHost: "2001:db8::1",
       wantPort: 8443,
-      wantHostHeader: "[2001:db8::1]",
       wantAuthority: "[2001:db8::1]:8443",
       wantBaseURL: "https://[2001:db8::1]:8443"
     ),
@@ -710,7 +685,6 @@ import Testing
       testDescription: "preserves uppercase hex address",
       endpoint: "https://[2001:DB8::1]",
       wantHost: "2001:DB8::1",
-      wantHostHeader: "[2001:DB8::1]",
       wantAuthority: "[2001:DB8::1]",
       wantBaseURL: "https://[2001:DB8::1]"
     ),
@@ -719,7 +693,6 @@ import Testing
       endpoint: "https://[::ffff:127.0.0.1]:8080",
       wantHost: "::ffff:127.0.0.1",
       wantPort: 8080,
-      wantHostHeader: "[::ffff:127.0.0.1]",
       wantAuthority: "[::ffff:127.0.0.1]:8080",
       wantBaseURL: "https://[::ffff:127.0.0.1]:8080"
     ),
@@ -727,7 +700,6 @@ import Testing
       testDescription: "unspecified IPv6 address (::)",
       endpoint: "https://[::]",
       wantHost: "::",
-      wantHostHeader: "[::]",
       wantAuthority: "[::]",
       wantBaseURL: "https://[::]"
     ),
@@ -774,7 +746,6 @@ import Testing
     #expect(resolved.host == tc.wantHost)
     #expect(resolved.port == tc.wantPort)
     #expect(resolved.isSecure == tc.wantIsSecure)
-    #expect(resolved.hostHeader == tc.wantHostHeader)
     #expect(resolved.authority == tc.wantAuthority)
     #expect(resolved.baseURL.url?.absoluteString == tc.wantBaseURL)
   }
@@ -850,7 +821,6 @@ import Testing
     )
     #expect(resolved.baseURL.string == "https://example.my-universe.com")
     #expect(resolved.baseURL.path == "")
-    #expect(resolved.hostHeader == "example.my-universe.com")
     #expect(resolved.authority == "example.my-universe.com")
     #expect(resolved.routingMode == .globalService("example"))
   }
@@ -860,7 +830,6 @@ import Testing
       universeDomain: _UniverseDomain("my-universe.com")
     )
     #expect(resolved.baseURL.string == "https://example.googleapis.com")
-    #expect(resolved.hostHeader == "example.googleapis.com")
     #expect(resolved.authority == "example.googleapis.com")
     #expect(resolved.routingMode == .exactOriginOnly)
   }
@@ -871,7 +840,6 @@ import Testing
       endpoint: "http://127.0.0.1:9999"
     )
     #expect(resolved.baseURL.string == "http://127.0.0.1:9999")
-    #expect(resolved.hostHeader == "127.0.0.1")
     #expect(resolved.authority == "127.0.0.1:9999")
     #expect(resolved.routingMode == .exactOriginOnly)
   }
@@ -914,7 +882,6 @@ import Testing
       endpoint: tc.endpoint
     )
     #expect(resolved.baseURL.string == tc.endpoint)
-    #expect(resolved.hostHeader == tc.wantAuthority)
     #expect(resolved.authority == tc.wantAuthority)
     #expect(resolved.routingMode == tc.wantRoutingMode)
   }
@@ -961,7 +928,6 @@ import Testing
   ])
   func uppercaseSharedGatewaysRewriteToServiceHost(input: String) throws {
     let resolved = try _ServiceEndpoint.service("test").resolve(endpoint: input)
-    #expect(resolved.hostHeader == "test.googleapis.com")
     #expect(resolved.authority == "test.googleapis.com")
     #expect(resolved.routingMode == .sharedGateway("test"))
   }
@@ -1047,7 +1013,6 @@ import Testing
       universeDomain: _UniverseDomain(tc.universeDomain),
       endpoint: tc.endpoint
     )
-    #expect(resolved.hostHeader == tc.wantAuthority)
     #expect(resolved.authority == tc.wantAuthority)
     #expect(resolved.routingMode == tc.wantRoutingMode)
   }
@@ -1071,7 +1036,6 @@ import Testing
     throws
   {
     let resolved = try _ServiceEndpoint.service("test").resolve(endpoint: input)
-    #expect(resolved.hostHeader == wantHost)
     #expect(resolved.authority == wantHost)
     #expect(resolved.routingMode == .exactOriginOnly)
     #expect(throws: RequestError.self) {
@@ -1156,6 +1120,7 @@ import Testing
     let resolved = try _ServiceEndpoint.service("example").resolve(
       endpoint: "https://example.googleapis.com:8443"
     )
+    #expect(resolved.authority == "example.googleapis.com:8443")
     #expect(resolved.routingMode == .exactOriginOnly)
     let exactMatch = try resolved.resolveRequestURI(
       "https://example.googleapis.com:8443/upload?upload_id=1"
@@ -1164,6 +1129,7 @@ import Testing
       exactMatch.components.url?.absoluteString
         == "https://example.googleapis.com:8443/upload?upload_id=1"
     )
+    #expect(exactMatch.hostHeader == "example.googleapis.com:8443")
     #expect(throws: RequestError.self) {
       _ = try resolved.resolveRequestURI(
         "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
@@ -1175,6 +1141,7 @@ import Testing
     let resolved = try _ServiceEndpoint.service("example").resolve(
       endpoint: "https://example.googleapis.com:443"
     )
+    #expect(resolved.authority == "example.googleapis.com")
     #expect(resolved.routingMode == .globalService("example"))
     let redirected = try resolved.resolveRequestURI(
       "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
@@ -1190,6 +1157,7 @@ import Testing
     let resolved = try _ServiceEndpoint.service("example").resolve(
       endpoint: "https://private.googleapis.com:8443"
     )
+    #expect(resolved.authority == "example.googleapis.com")
     #expect(resolved.routingMode == .sharedGateway("example"))
     let routed = try resolved.resolveRequestURI(
       "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
@@ -1199,6 +1167,66 @@ import Testing
         == "https://private.googleapis.com:8443/upload?upload_id=1"
     )
     #expect(routed.hostHeader == "example.us-central1.rep.googleapis.com")
+  }
+
+  @Test(arguments: [
+    // Custom / non-universe endpoints preserve non-default ports and omit default ports
+    ("http://localhost:8080", "googleapis.com", "localhost:8080"),
+    ("https://my-proxy.example.com:8443", "googleapis.com", "my-proxy.example.com:8443"),
+    ("https://localhost:80", "googleapis.com", "localhost:80"),
+    ("http://localhost:443", "googleapis.com", "localhost:443"),
+    ("http://localhost:80", "googleapis.com", "localhost"),
+    ("https://my-proxy.example.com:443", "googleapis.com", "my-proxy.example.com"),
+    ("https://[::1]:443", "googleapis.com", "[::1]"),
+    ("http://[::1]:80", "googleapis.com", "[::1]"),
+    // Non-gateway universe endpoints preserve non-default ports and omit default ports
+    ("https://example.my-universe.com:8443", "My-Universe.com", "example.My-Universe.com:8443"),
+    (
+      "https://example.us-central1.rep.googleapis.com:8443",
+      "googleapis.com",
+      "example.us-central1.rep.googleapis.com:8443"
+    ),
+    (
+      "https://example.us-central1.rep.googleapis.com:443",
+      "googleapis.com",
+      "example.us-central1.rep.googleapis.com"
+    ),
+    (
+      "https://us-central1-example.googleapis.com:8443",
+      "googleapis.com",
+      "us-central1-example.googleapis.com:8443"
+    ),
+    (
+      "https://us-central1-example.googleapis.com:443",
+      "googleapis.com",
+      "us-central1-example.googleapis.com"
+    ),
+    // Shared gateways always use logical `<service>.<universeDomain>` without the gateway port
+    ("https://my-ep.p.googleapis.com:8443", "googleapis.com", "example.googleapis.com"),
+    ("https://www.googleapis.com:8443", "googleapis.com", "example.googleapis.com"),
+  ])
+  func preservesNonDefaultPortsAndOmitsDefaultPortsInAuthority(
+    endpoint: String,
+    universeDomain: String,
+    want: String
+  ) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      universeDomain: _UniverseDomain(universeDomain),
+      endpoint: endpoint
+    )
+    #expect(resolved.authority == want)
+  }
+
+  @Test(arguments: [
+    // Non-default port is preserved.
+    ("https://localhost:7469", "localhost:7469"),
+    // Scheme-default ports (:443, :80) are omitted.
+    ("https://example.googleapis.com:443", "example.googleapis.com"),
+    ("http://localhost:80", "localhost"),
+  ])
+  func fixedDefaultAuthorityPortFormatting(endpoint: String, wantAuthority: String) throws {
+    let resolved = try _ServiceEndpoint.fixed(endpoint).resolve()
+    #expect(resolved.authority == wantAuthority)
   }
 
   @Test(arguments: [

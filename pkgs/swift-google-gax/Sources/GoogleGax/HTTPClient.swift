@@ -156,7 +156,7 @@ public import Foundation
     if let effectiveQuotaProject = options.quotaProject ?? self.quotaProject {
       request.setHeader(name: _HeaderNames.userProject, value: effectiveQuotaProject)
     }
-    request.setHeader(name: _HeaderNames.host, value: hostHeader ?? self.endpoint.hostHeader)
+    request.setHeader(name: _HeaderNames.host, value: hostHeader ?? self.endpoint.authority)
     request.setHeader(name: _HeaderNames.apiClient, value: self.clientHeader.build())
   }
 
