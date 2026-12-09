@@ -47,13 +47,15 @@ public struct ClientOptions: Sendable {
   /// Each client defines a default endpoint (typically `https://${service}.googleapis.com`), applications may need to
   /// override in many circumstances, including:
   /// - Using a regional endpoint, such as `https://${service}.${region}.rep.googleapis.com`.
-  /// - Using a locational endpoint, such as `https://${service}-${region}.googleapis.com`.
+  /// - Using a locational endpoint, such as `https://${region}-${service}.googleapis.com`.
   /// - Using the API in a VPC-SC environment, where `https://private.googleapis.com` serves as the endpoint for all
   ///   APIs.
   /// - Using the API against an emulator or some other test environment.
   ///
-  /// Only the scheme and authority (host and port) components of the endpoint are used, the path
-  /// and/or query parameters have no effect.
+  /// For REST clients, any non-root base path prefix (for example,
+  /// `https://proxy.example.com:8443/prefix`) is preserved and prepended to request paths
+  /// (normalizing `/` boundaries), while trailing slashes and query parameters are ignored. For
+  /// gRPC clients, only the scheme and authority (host and port) components are used.
   public var endpoint: String? = nil
 
   /// Overrides the default universe domain (`googleapis.com`) for the client.
