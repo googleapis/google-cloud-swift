@@ -3,6 +3,7 @@
 **Issue:** [googleapis/google-cloud-swift#1200](https://github.com/googleapis/google-cloud-swift/issues/1200)
 **Status:** Proposed
 **Related Documents:**
+- [Storage Timeouts Design](storage_timeouts_design.md)
 - [Storage Client Surface Area Design](storage.md)
 - [Storage Download API Design](storage_download_api_design.md)
 - [Storage Upload API Design](storage_upload_api_design.md)
@@ -394,7 +395,7 @@ Given `(bytes: Int, elapsed: Duration)`:
    $$t_{\text{drain}} = \min\!\left(\text{Duration.seconds}\!\left(\frac{\text{Double}(B_{\text{tail}})}{\text{Double}(R)}\right),\; \text{Duration.seconds}(60)\right)$$
    $$t_{\text{response}} = t_{\text{drain}} + \text{stallDetector.timeUntilStall()}$$
    clamped to `remainingTime` if bounded.
-   - Rationale: `4 MiB` matches typical GCP `net.ipv4.tcp_wmem` transmit buffer depth (`go/gcs-stall-detection-sdk-2026`), allowing buffered bytes in the kernel socket to finish draining and committing on the server; the `60` second ceiling prevents low custom rates (such as `1 B/s`) from waiting $4 \times 10^6$ seconds for response headers while preserving full 4 MiB drain allowance for rates $\ge 68\text{ KiB/s}$.
+   - Rationale: `4 MiB` matches typical GCP `net.ipv4.tcp_wmem` transmit buffer depth, allowing buffered bytes in the kernel socket to finish draining and committing on the server; the `60` second ceiling prevents low custom rates (such as `1 B/s`) from waiting $4 \times 10^6$ seconds for response headers while preserving full 4 MiB drain allowance for rates $\ge 68\text{ KiB/s}$.
 
 ### 4.6 Cross-Chunk State Persistence in Chunked Resumable Uploads
 
@@ -472,7 +473,7 @@ All five parameterless `request.execute()` calls in `StorageClient+WriteObject.s
 3. **Resumable vs. Simple Upload Recovery:**
    - On `TransferStalledError` during `sendStreamAttempt` or non-empty `sendChunk`: call `attemptReporter.reportStall()`, reset `StallDetector`, and pass `RequestError.io(stallError)` to `_ResumeLoop.handleError`, which backs off, executes `queryUploadStatus`, seeks/reconciles to the server's committed offset, and resumes on a fresh connection.
    - On `TransferStalledError` during `performSimpleUpload`: call `attemptReporter.reportStall()` and pass `RequestError.io(stallError)` to `_ResumeLoop.handleError`. Non-idempotent simple uploads (`idempotent == false`) fail immediately via `StorageResumePolicy`; idempotent simple uploads (`ifGenerationMatch != nil` or `options.idempotent == true`) rewind and retry with the same `x-goog-gcs-idempotency-token`.
-   - **Simple-Upload Precondition Caveat (`go/gcs-stall-detection-sdk-2026`):** Because GCS JSON simple uploads lack server-side client deadline clamping, a stalled simple upload using `ifGenerationMatch == 0` that commits as an orphan after a retry receives `412 Precondition Failed` and a concurrent delete occurs can create an unexpected object. Documentation MUST note that workloads sensitive to this race can set `WriteObjectOptions.resumableUploadThreshold = 0` so all uploads use resumable sessions (which preempt prior attempts).
+   - **Simple-Upload Precondition Caveat:** Because GCS JSON simple uploads lack server-side client deadline clamping, a stalled simple upload using `ifGenerationMatch == 0` that commits as an orphan after a retry receives `412 Precondition Failed` and a concurrent delete occurs can create an unexpected object. Documentation MUST note that workloads sensitive to this race can set `WriteObjectOptions.resumableUploadThreshold = 0` so all uploads use resumable sessions (which preempt prior attempts).
 4. **Local Source Errors and Cancellation:** `WriteObjectError.sourceError` (and underlying `WriteObjectSourceError`) and `CancellationError` MUST propagate directly without recycling the connection slot or consuming `_ResumeLoop` attempts.
 
 ---
