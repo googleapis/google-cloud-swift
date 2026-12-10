@@ -17,6 +17,7 @@ import Foundation
 public import GoogleWKT
 import NIOCore
 import NIOHTTP1
+import Synchronization
 
 /// A handle to an in-progress or deferred object download returned by ``StorageProtocol/readObject(from:object:options:)``.
 ///
@@ -206,14 +207,14 @@ struct ReadObjectSequence: AsyncSequence, Sendable {
 }
 
 /// Coordinates the deferred initial request, metadata resolution, and streaming body consumption.
-final class ReadObjectCoordinator: @unchecked Sendable {
+final class ReadObjectCoordinator: Sendable {
   let bucket: String
   let object: String
   let options: ReadObjectOptions
   let httpClient: GoogleGax._HTTPClient
   let resumeLoop: _ResumeLoop<ReadObjectDetails>
 
-  private struct State {
+  private struct State: Sendable {
     var hasCreatedIterator: Bool = false
     var isReading: Bool = false
     var isInitialFetched: Bool = false
@@ -221,8 +222,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     var metadata: ReadObjectMetadata?
     var expectedCrc32c: String?
     var expectedMd5: String?
-    var bodyIterator: _HTTPResponseBody.AsyncIterator?
-    var streamIterator: AsyncThrowingStream<NIOCore.ByteBuffer, any Error>.AsyncIterator?
+    var bodyReader: BodyStreamReader?
     var bytesReceived: UInt64 = 0
     var resumeState: ResumeState<ReadObjectDetails>
     var isFinished: Bool = false
@@ -243,8 +243,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     }
   }
 
-  private let lock = NSLock()
-  private var state: State
+  private let lock: Mutex<State>
 
   init(
     bucket: String,
@@ -258,11 +257,13 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     self.options = options
     self.httpClient = httpClient
     self.resumeLoop = resumeLoop
-    self.state = State(options: options)
+    self.lock = Mutex(State(options: options))
   }
 
+  deinit { cancel() }
+
   func claimIterator() -> Bool {
-    lock.withLock {
+    lock.withLock { state in
       guard !state.hasCreatedIterator else { return false }
       state.hasCreatedIterator = true
       return true
@@ -270,18 +271,18 @@ final class ReadObjectCoordinator: @unchecked Sendable {
   }
 
   private var cancelled: Bool {
-    lock.withLock { state.isCancelled }
+    lock.withLock { $0.isCancelled }
   }
 
   private func ensureInitialFetch() async throws -> ReadObjectMetadata {
-    let task = lock.withLock { () -> Task<ReadObjectMetadata, any Error>? in
-      if self.state.isCancelled {
+    let task = lock.withLock { state -> Task<ReadObjectMetadata, any Error>? in
+      if state.isCancelled {
         return nil
       }
-      if let existing = self.state.initialFetchTask {
+      if let existing = state.initialFetchTask {
         return existing
       }
-      let initialResumeState = self.state.resumeState
+      let initialResumeState = state.resumeState
       let newTask = Task { () throws -> ReadObjectMetadata in
         // Track resume attempts made during the initial request on a local copy and
         // persist the updated state back to the coordinator on exit. This ensures
@@ -289,9 +290,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
         // over to `nextChunkImpl()` if the response stream later fails mid-download.
         var localResumeState = initialResumeState
         defer {
-          self.lock.withLock {
-            self.state.resumeState = localResumeState
-          }
+          self.lock.withLock { $0.resumeState = localResumeState }
         }
         let (response, metadata) = try await Self.fetchInitial(
           httpClient: self.httpClient,
@@ -302,19 +301,23 @@ final class ReadObjectCoordinator: @unchecked Sendable {
           resumeState: &localResumeState
         )
         let (rawCrc, rawMd5) = StorageClient.extractExpectedChecksums(from: response.headers)
-        try self.lock.withLock {
-          if self.state.isCancelled {
-            throw CancellationError()
-          }
-          self.state.metadata = metadata
-          self.state.expectedCrc32c = rawCrc
-          self.state.expectedMd5 = rawMd5
-          self.state.bodyIterator = response.body.makeAsyncIterator()
-          self.state.isInitialFetched = true
+        let reader = BodyStreamReader(body: response.body)
+        let wasCancelled = self.lock.withLock { state -> Bool in
+          if state.isCancelled { return true }
+          state.metadata = metadata
+          state.expectedCrc32c = rawCrc
+          state.expectedMd5 = rawMd5
+          state.bodyReader = reader
+          state.isInitialFetched = true
+          return false
+        }
+        if wasCancelled {
+          reader.cancel()
+          throw CancellationError()
         }
         return metadata
       }
-      self.state.initialFetchTask = newTask
+      state.initialFetchTask = newTask
       return newTask
     }
     guard let task else {
@@ -346,7 +349,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     if cancelled || Task.isCancelled {
       throw CancellationError()
     }
-    let canStartRead = lock.withLock { () -> Bool? in
+    let canStartRead = lock.withLock { state -> Bool? in
       guard !state.isReading else { return nil }
       guard !state.isFinished else { return false }
       if options.range?.isZeroBytes == true {
@@ -361,83 +364,56 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     }
     guard canStartRead else { return nil }
     defer {
-      lock.withLock { state.isReading = false }
+      lock.withLock { $0.isReading = false }
     }
 
     _ = try await ensureInitialFetch()
 
-    while !lock.withLock({ state.isFinished }) {
+    while !lock.withLock({ $0.isFinished }) {
       if cancelled || Task.isCancelled {
         throw CancellationError()
       }
       do {
-        let (nextStreamIt, nextBodyIt) = lock.withLock {
-          (self.state.streamIterator, self.state.bodyIterator)
-        }
-        if var it = nextStreamIt {
-          let chunk = try await it.next()
+        if let reader = lock.withLock({ $0.bodyReader }) {
+          let chunk = try await reader.pullOne()
           if cancelled || Task.isCancelled {
+            reader.cancel()
             throw CancellationError()
           }
           if let chunk {
             let storage = ByteChunk(chunk)
-            lock.withLock {
-              self.state.streamIterator = it
-              recordReceivedChunkLocked(storage)
-            }
+            lock.withLock { recordReceivedChunkLocked(storage, state: &$0) }
             return storage
-          } else {
-            try lock.withLock {
-              self.state.streamIterator = it
-              try validateChecksumsAtEOFLocked()
-              self.state.isFinished = true
-            }
-            return nil
           }
-        } else if var it = nextBodyIt {
-          let chunk = try await it.next()
-          if cancelled || Task.isCancelled {
-            throw CancellationError()
-          }
-          if let chunk {
-            let storage = ByteChunk(chunk)
-            lock.withLock {
-              self.state.bodyIterator = it
-              recordReceivedChunkLocked(storage)
-            }
-            return storage
-          } else {
-            try lock.withLock {
-              self.state.bodyIterator = it
-              try validateChecksumsAtEOFLocked()
-              self.state.isFinished = true
-            }
-            return nil
-          }
-        } else {
-          try lock.withLock {
-            try validateChecksumsAtEOFLocked()
-            self.state.isFinished = true
-          }
-          return nil
         }
+        try lock.withLock { state in
+          try validateChecksumsAtEOFLocked(state: &state)
+          state.isFinished = true
+        }
+        return nil
       } catch {
+        let oldReader = lock.withLock { state -> BodyStreamReader? in
+          let r = state.bodyReader
+          state.bodyReader = nil
+          return r
+        }
+        oldReader?.cancel()
         if error is CancellationError || cancelled || Task.isCancelled {
-          lock.withLock { state.isFinished = true }
+          lock.withLock { $0.isFinished = true }
           throw CancellationError()
         }
         if error is ReadObjectError {
-          lock.withLock { state.isFinished = true }
+          lock.withLock { $0.isFinished = true }
           throw error
         }
 
         let reqError = (error as? RequestError) ?? .io(error)
-        var localResumeState = lock.withLock { state.resumeState }
+        var localResumeState = lock.withLock { $0.resumeState }
         do {
           try await resumeLoop.handleError(state: &localResumeState, error: reqError)
-          lock.withLock { state.resumeState = localResumeState }
+          lock.withLock { $0.resumeState = localResumeState }
         } catch let err as RequestError {
-          let received = lock.withLock { () -> UInt64 in
+          let received = lock.withLock { state -> UInt64 in
             state.resumeState = localResumeState
             state.isFinished = true
             return state.bytesReceived
@@ -450,7 +426,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
           throw ReadObjectError.resumeFailed(
             bytesReceived: received, underlyingError: err)
         } catch {
-          lock.withLock {
+          lock.withLock { state in
             state.resumeState = localResumeState
             state.isFinished = true
           }
@@ -467,7 +443,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     return nil
   }
 
-  private func recordReceivedChunkLocked(_ chunk: ByteChunk) {
+  private func recordReceivedChunkLocked(_ chunk: ByteChunk, state: inout State) {
     state.bytesReceived += UInt64(chunk.count)
     state.resumeState.details.bytesRead = state.bytesReceived
     resumeLoop.onProgress(state: &state.resumeState)
@@ -475,7 +451,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     state.md5Calculator?.update(chunk)
   }
 
-  private func validateChecksumsAtEOFLocked() throws {
+  private func validateChecksumsAtEOFLocked(state: inout State) throws {
     guard !state.hasValidatedChecksums else { return }
     state.hasValidatedChecksums = true
 
@@ -544,8 +520,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
   private func resumeDownload(underlyingError: any Error) async throws {
     let (currentMetadata, currentBytesReceived, initialResumeState) = lock.withLock {
       (
-        self.state.metadata ?? ReadObjectMetadata(), self.state.bytesReceived,
-        self.state.resumeState
+        $0.metadata ?? ReadObjectMetadata(), $0.bytesReceived, $0.resumeState
       )
     }
     guard
@@ -555,7 +530,7 @@ final class ReadObjectCoordinator: @unchecked Sendable {
         totalSize: currentMetadata.size > 0 ? currentMetadata.size : nil
       )
     else {
-      lock.withLock { state.isFinished = true }
+      lock.withLock { $0.isFinished = true }
       return
     }
 
@@ -598,19 +573,22 @@ final class ReadObjectCoordinator: @unchecked Sendable {
         throw ReadObjectError.unexpectedServerResponse(
           statusCode: statusCode, message: message)
       }
-      try lock.withLock {
-        self.state.resumeState = localResumeState
-        if self.state.isCancelled {
-          throw CancellationError()
-        }
-        self.state.bodyIterator = response.body.makeAsyncIterator()
-        self.state.streamIterator = nil
+      let reader = BodyStreamReader(body: response.body)
+      let wasCancelled = lock.withLock { state -> Bool in
+        state.resumeState = localResumeState
+        if state.isCancelled { return true }
+        state.bodyReader = reader
+        return false
+      }
+      if wasCancelled {
+        reader.cancel()
+        throw CancellationError()
       }
     } catch {
-      let received = lock.withLock { () -> UInt64 in
-        self.state.resumeState = localResumeState
-        self.state.isFinished = true
-        return self.state.bytesReceived
+      let received = lock.withLock { state -> UInt64 in
+        state.resumeState = localResumeState
+        state.isFinished = true
+        return state.bytesReceived
       }
       if error is CancellationError || cancelled || Task.isCancelled {
         throw CancellationError()
@@ -630,14 +608,17 @@ final class ReadObjectCoordinator: @unchecked Sendable {
   }
 
   func cancel() {
-    let taskToCancel = lock.withLock { () -> Task<ReadObjectMetadata, any Error>? in
+    let (taskToCancel, readerToCancel) = lock.withLock {
+      state -> (Task<ReadObjectMetadata, any Error>?, BodyStreamReader?) in
       state.isCancelled = true
       state.isFinished = true
-      state.bodyIterator = nil
-      state.streamIterator = nil
-      return state.initialFetchTask
+      let t = state.initialFetchTask
+      let r = state.bodyReader
+      state.bodyReader = nil
+      return (t, r)
     }
     taskToCancel?.cancel()
+    readerToCancel?.cancel()
   }
 
   /// Computes the expected number of payload bytes to be transferred in this read operation,
