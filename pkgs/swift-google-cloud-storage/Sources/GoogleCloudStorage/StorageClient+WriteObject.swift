@@ -304,6 +304,9 @@ extension StorageClient {
       if error is CancellationError || Task.isCancelled { throw CancellationError() }
       if let uploadError = error as? WriteObjectError { throw uploadError }
       if let stallError = error as? TransferStalledError {
+        if let remainingTime, remainingTime - (ctx.clock.now() - attemptStart) <= .zero {
+          throw RequestError.exhausted(.elapsedTime(underlyingError: nil))
+        }
         logTransferStall(logger: ctx.logger, phase: "write", error: stallError)
         reporter.reportStall()
         throw RequestError.io(stallError)

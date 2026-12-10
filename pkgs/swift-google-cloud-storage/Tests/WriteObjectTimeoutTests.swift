@@ -464,7 +464,9 @@ private func makeWriteTimeoutClient(
 
   @Test func streamingResumableUploadExceeding60SecondsVirtualTimeSucceeds() async throws {
     let clock = TestClock()
-    let totalSize = 1024 * 1024  // 1 MiB -> 4 slices of 256 KiB
+    // 10_000 B/s * 10s = 100_000 B budget -> effectiveSliceSize = 50_000 B.
+    // 1_600_000 B at 20_000 B/s yields 32 slices advancing 2.5s each (80s total > 60s, < 10s/slice).
+    let totalSize = 1_600_000
     let payload = Data(repeating: 0x2A, count: totalSize)
     let sessionURL = "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-long"
     let uploadedBytes = Mutex<Int>(0)
@@ -477,9 +479,9 @@ private func makeWriteTimeoutClient(
       }
       if let body = request.body {
         for try await slice in body {
-          uploadedBytes.withLock { $0 += slice.readableBytes }
-          // 256 KiB in 20s = 13.1 KB/s > 10 KB/s threshold; 4 * 20s = 80s (> 60s defaultTimeout).
-          clock.advance(by: .seconds(20))
+          let bytes = slice.readableBytes
+          uploadedBytes.withLock { $0 += bytes }
+          clock.advance(by: .seconds(Double(bytes) / 20_000.0))
         }
       }
       return HTTPClientResponse(

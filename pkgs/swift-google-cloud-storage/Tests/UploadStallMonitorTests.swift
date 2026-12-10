@@ -464,4 +464,24 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
     }
     #expect(monitor2.currentTerminalReason() == nil)
   }
+
+  @Test(arguments: [
+    (TransferStallTimeout(), 256 * 1024),
+    (TransferStallTimeout(minimumRateBytesPerSecond: 1_048_576, timeout: .seconds(10)), 256 * 1024),
+    (TransferStallTimeout(minimumRateBytesPerSecond: 10_000, timeout: .seconds(10)), 50_000),
+    (TransferStallTimeout(minimumRateBytesPerSecond: 1024, timeout: .seconds(30)), 15_360),
+    (TransferStallTimeout(minimumRateBytesPerSecond: 1, timeout: .seconds(10)), 4096),
+    (TransferStallTimeout.disabled, 256 * 1024),
+  ])
+  func effectiveSliceSizeScalesWithRateBudgetAndCapsAt256KiB(
+    config: TransferStallTimeout,
+    expectedSliceSize: Int
+  ) {
+    let monitor = UploadStallMonitor(
+      stallDetector: StallDetector(config: config),
+      totalBodyBytes: 1024 * 1024,
+      clock: TestClock()
+    )
+    #expect(monitor.effectiveSliceSize == expectedSliceSize)
+  }
 }

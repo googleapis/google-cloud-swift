@@ -369,11 +369,17 @@ final class ReadObjectCoordinator: Sendable {
     }
 
     _ = try await ensureInitialFetch()
-    if options.range?.isZeroBytes == true {
+    let isZeroRange = options.range?.isZeroBytes == true
+    let expectedTotal = lock.withLock { $0.resumeState.details.totalBytes }
+    if isZeroRange || expectedTotal == 0 {
       lock.withLock { s -> BodyStreamReader? in
         s.isFinished = true; s.attemptReporter = nil
         defer { s.bodyReader = nil }; return s.bodyReader
       }?.cancel()
+      if cancelled || Task.isCancelled { throw CancellationError() }
+      if expectedTotal == 0 && !isZeroRange {
+        try lock.withLock { try validateChecksumsAtEOFLocked(state: &$0) }
+      }
       return nil
     }
 
@@ -385,7 +391,11 @@ final class ReadObjectCoordinator: Sendable {
         if let chunk = try await pullNextChunk() {
           return chunk
         }
+        if cancelled || Task.isCancelled {
+          throw CancellationError()
+        }
         try lock.withLock { state in
+          if state.isCancelled { throw CancellationError() }
           try validateChecksumsAtEOFLocked(state: &state)
           state.isFinished = true
         }
@@ -613,9 +623,11 @@ final class ReadObjectCoordinator: Sendable {
     let snap = lock.withLock {
       (
         reader: $0.bodyReader, resume: $0.resumeState, bytes: $0.bytesReceived,
-        stall: $0.stallDetector.config.isEnabled ? $0.stallDetector.timeUntilStall() : nil
+        stall: $0.stallDetector.config.isEnabled ? $0.stallDetector.timeUntilStall() : nil,
+        isCancelled: $0.isCancelled
       )
     }
+    if snap.isCancelled || Task.isCancelled { throw CancellationError() }
     guard let reader = snap.reader else { return nil }
     let remainingTime = resumeLoop.remainingTime(state: snap.resume)
     if let remaining = remainingTime, remaining <= .zero { throw elapsedError(snap.bytes) }
@@ -672,6 +684,13 @@ final class ReadObjectCoordinator: Sendable {
       recordReceivedChunkLocked(storage, state: &s)
       return nil
     }) {
+      if let rem = resumeLoop.remainingTime(state: snap.resume), rem <= .zero {
+        reader.cancel()
+        lock.withLock { s in
+          s.bodyReader = nil; s.isFinished = true
+        }
+        throw elapsedError(snap.bytes)
+      }
       logTransferStall(logger: logger, phase: "read", error: stallError)
       reportStallOnAttempt()
       throw RequestError.io(stallError)

@@ -116,7 +116,14 @@ private final class SteppedNowClock: StorageClock, Sendable {
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation {
         (continuation: CheckedContinuation<Void, any Error>) in
-        state.withLock { $0.waits.append(continuation) }
+        let shouldCancel = state.withLock { state -> Bool in
+          if Task.isCancelled { return true }
+          state.waits.append(continuation)
+          return false
+        }
+        if shouldCancel {
+          continuation.resume(throwing: CancellationError())
+        }
       }
     } onCancel: {
       let pending = state.withLock { state -> [CheckedContinuation<Void, any Error>] in

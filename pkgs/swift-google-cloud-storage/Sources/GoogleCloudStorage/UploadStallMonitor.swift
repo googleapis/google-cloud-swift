@@ -29,8 +29,10 @@ final class UploadStallMonitor: Sendable {
   private struct State: Sendable {
     var stallDetector: StallDetector
     let totalBodyBytes: UInt64
-    let anchorTime: ContinuousClock.Instant
+    var anchorTime: ContinuousClock.Instant
     var inLocalSourceRead = false
+    var localReadStartedAt: ContinuousClock.Instant? = nil
+    var sourceError: WriteObjectError? = nil
     var lastYieldTime: ContinuousClock.Instant? = nil
     var pendingSliceBytes = 0
     var isInResponsePhase = false
@@ -51,11 +53,39 @@ final class UploadStallMonitor: Sendable {
       State(stallDetector: stallDetector, totalBodyBytes: totalBodyBytes, anchorTime: clock.now()))
   }
 
+  var effectiveSliceSize: Int {
+    state.withLock { s in
+      let cfg = s.stallDetector.config
+      guard cfg.isEnabled else { return uploadProgressSliceSize }
+      let sec =
+        Double(cfg.timeout.components.seconds) + Double(cfg.timeout.components.attoseconds) / 1e18
+      let budget = Double(cfg.minimumRateBytesPerSecond) * sec
+      let bounded = min(Double(uploadProgressSliceSize), max(4096.0, budget / 2.0))
+      return max(4096, min(uploadProgressSliceSize, Int(bounded)))
+    }
+  }
+
   func currentTime() -> ContinuousClock.Instant { clock.now() }
   func snapshotStallDetector() -> StallDetector { state.withLock { $0.stallDetector } }
-  func beginLocalSourceRead() { state.withLock { $0.inLocalSourceRead = true } }
-  func endLocalSourceRead() { state.withLock { $0.inLocalSourceRead = false } }
+  func beginLocalSourceRead(at now: ContinuousClock.Instant? = nil) {
+    state.withLock {
+      $0.inLocalSourceRead = true; $0.localReadStartedAt = now ?? clock.now()
+    }
+  }
+  func endLocalSourceRead(at now: ContinuousClock.Instant? = nil, error: (any Error)? = nil) {
+    let resolvedNow = now ?? clock.now()
+    state.withLock { s in
+      let pause = s.localReadStartedAt.map { max(.zero, resolvedNow - $0) } ?? .zero
+      s.inLocalSourceRead = false; s.localReadStartedAt = nil
+      if let writeErr = error as? WriteObjectError { s.sourceError = writeErr }
+      if pause > .zero {
+        s.anchorTime += pause
+        if let lastYield = s.lastYieldTime { s.lastYieldTime = lastYield + pause }
+      }
+    }
+  }
   func currentTerminalReason() -> TerminalReason? { state.withLock { $0.terminalReason } }
+  func currentSourceError() -> WriteObjectError? { state.withLock { $0.sourceError } }
 
   func recordTerminalReasonIfUnset(_ reason: TerminalReason) {
     state.withLock { if $0.terminalReason == nil { $0.terminalReason = reason } }
@@ -81,6 +111,7 @@ final class UploadStallMonitor: Sendable {
   func beginSlice(bytes: Int, at now: ContinuousClock.Instant) {
     state.withLock { s in
       s.inLocalSourceRead = false
+      s.localReadStartedAt = nil
       s.pendingSliceBytes = max(0, bytes)
       s.lastYieldTime = now
     }
@@ -89,6 +120,7 @@ final class UploadStallMonitor: Sendable {
   func enterResponsePhase(at now: ContinuousClock.Instant) {
     state.withLock { s in
       s.inLocalSourceRead = false
+      s.localReadStartedAt = nil
       s.isInResponsePhase = true
       s.pendingSliceBytes = 0
       guard s.stallDetector.config.isEnabled else { s.responsePhaseDeadline = nil; return }
@@ -107,7 +139,7 @@ final class UploadStallMonitor: Sendable {
     }
     return state.withLock { s in
       if let existing = s.terminalReason { return .trigger(existing) }
-      guard s.stallDetector.config.isEnabled else {
+      guard s.stallDetector.config.isEnabled && s.sourceError == nil else {
         return .sleep(
           remainingTime.map { min(unboundedExecuteTimeout, $0) } ?? unboundedExecuteTimeout)
       }
@@ -147,12 +179,15 @@ where Underlying.Element == ByteBuffer {
   }
 
   func makeAsyncIterator() -> AsyncIterator {
-    AsyncIterator(iterator: underlying.makeAsyncIterator(), monitor: monitor)
+    AsyncIterator(
+      iterator: underlying.makeAsyncIterator(), monitor: monitor,
+      sliceSize: monitor.effectiveSliceSize)
   }
 
   struct AsyncIterator: AsyncIteratorProtocol {
     var iterator: Underlying.AsyncIterator
     let monitor: UploadStallMonitor
+    let sliceSize: Int
     fileprivate var pendingBuffer: ByteBuffer? = nil
 
     mutating func next(
@@ -161,7 +196,7 @@ where Underlying.Element == ByteBuffer {
       try monitor.recordPendingSliceIfNeeded(at: monitor.currentTime())
       while true {
         if var buffered = pendingBuffer, buffered.readableBytes > 0 {
-          let len = Swift.min(buffered.readableBytes, uploadProgressSliceSize)
+          let len = Swift.min(buffered.readableBytes, sliceSize)
           if let slice = buffered.getSlice(at: buffered.readerIndex, length: len) {
             buffered.moveReaderIndex(forwardBy: len)
             pendingBuffer = buffered.readableBytes > 0 ? buffered : nil
@@ -172,9 +207,11 @@ where Underlying.Element == ByteBuffer {
         }
         let nextBuffer: ByteBuffer?
         do {
-          monitor.beginLocalSourceRead()
-          defer { monitor.endLocalSourceRead() }
+          monitor.beginLocalSourceRead(at: monitor.currentTime())
           nextBuffer = try await iterator.next(isolation: actor)
+        } catch {
+          monitor.endLocalSourceRead(at: monitor.currentTime(), error: error)
+          throw error
         }
         guard let nextBuffer else {
           monitor.enterResponsePhase(at: monitor.currentTime())
@@ -228,6 +265,8 @@ func withUploadStallWatchdog<T: Sendable>(
       return first
     }
   } catch {
+    if let sourceError = monitor.currentSourceError() { throw sourceError }
+    if error is WriteObjectError { throw error }
     if let reason = monitor.currentTerminalReason() { try throwTerminalReason(reason) }
     if Task.isCancelled { throw CancellationError() }
     throw error

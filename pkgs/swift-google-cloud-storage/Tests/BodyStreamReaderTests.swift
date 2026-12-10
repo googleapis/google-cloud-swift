@@ -100,6 +100,47 @@ private struct DemandCountingSequence: AsyncSequence, Sendable {
   }
 }
 
+private struct SignalingBlockingSequence: AsyncSequence, Sendable {
+  typealias Element = ByteBuffer
+
+  let pullEntered: TestSignal
+  let terminated: TestSignal
+
+  struct AsyncIterator: AsyncIteratorProtocol {
+    let pullEntered: TestSignal
+    let terminated: TestSignal
+
+    mutating func next() async throws -> ByteBuffer? {
+      pullEntered.fire()
+      let terminated = self.terminated
+      let contSlot = Mutex<CheckedContinuation<Void, any Error>?>(nil)
+      try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation {
+          (continuation: CheckedContinuation<Void, any Error>) in
+          if Task.isCancelled {
+            terminated.fire()
+            continuation.resume(throwing: CancellationError())
+          } else {
+            contSlot.withLock { $0 = continuation }
+          }
+        }
+      } onCancel: {
+        let cont = contSlot.withLock { slot -> CheckedContinuation<Void, any Error>? in
+          defer { slot = nil }
+          return slot
+        }
+        terminated.fire()
+        cont?.resume(throwing: CancellationError())
+      }
+      return nil
+    }
+  }
+
+  func makeAsyncIterator() -> AsyncIterator {
+    AsyncIterator(pullEntered: pullEntered, terminated: terminated)
+  }
+}
+
 @Suite struct BodyStreamReaderTests {
   @Test func strictlyDemandDrivenPullDoesNotReadAhead() async throws {
     let counter = PullCounter()
@@ -164,26 +205,15 @@ private struct DemandCountingSequence: AsyncSequence, Sendable {
   }
 
   @Test func explicitCancelWakesPullerAndTerminatesUnderlyingStream() async throws {
-    let pullStarted = TestSignal()
+    let pullEntered = TestSignal()
     let terminated = TestSignal()
-    // Use an underlying sequence that blocks inside iterator.next() so Task cancellation
-    // directly cancels the blocking Task / AsyncThrowingStream.
-    let stream = AsyncThrowingStream<ByteBuffer, any Error> { continuation in
-      continuation.onTermination = { _ in
-        terminated.fire()
-      }
-    }
-    // Wait until a task actually awaits pullOne(), then call cancel().
-    let reader = BodyStreamReader(body: _HTTPResponseBody(.stream(stream)))
+    let sequence = SignalingBlockingSequence(pullEntered: pullEntered, terminated: terminated)
+    let reader = BodyStreamReader(body: _HTTPResponseBody(.stream(sequence)))
     let pullTask = Task {
-      pullStarted.fire()
-      return try await reader.pullOne()
+      try await reader.pullOne()
     }
 
-    await pullStarted.wait()
-    // Wait a yield so pullOne() registers its continuation before cancel() runs,
-    // and also verify cancel() works regardless of ordering.
-    await Task.yield()
+    await pullEntered.wait()
     reader.cancel()
 
     await #expect(throws: CancellationError.self) {
@@ -198,27 +228,42 @@ private struct DemandCountingSequence: AsyncSequence, Sendable {
   }
 
   @Test func taskCancellationCancelsReaderAndUnderlyingStream() async throws {
-    let pullStarted = TestSignal()
+    let pullEntered = TestSignal()
     let terminated = TestSignal()
-    let stream = AsyncThrowingStream<ByteBuffer, any Error> { continuation in
-      continuation.onTermination = { _ in
-        terminated.fire()
-      }
-    }
-    let reader = BodyStreamReader(body: _HTTPResponseBody(.stream(stream)))
+    let sequence = SignalingBlockingSequence(pullEntered: pullEntered, terminated: terminated)
+    let reader = BodyStreamReader(body: _HTTPResponseBody(.stream(sequence)))
 
     let pullTask = Task {
-      pullStarted.fire()
-      return try await reader.pullOne()
+      try await reader.pullOne()
     }
 
-    await pullStarted.wait()
-    await Task.yield()
+    await pullEntered.wait()
     pullTask.cancel()
 
     await #expect(throws: CancellationError.self) {
       _ = try await pullTask.value
     }
+    await terminated.wait()
+  }
+
+  @Test func prePullCancelWithScopedStreamCompletesCleanly() async throws {
+    let terminated = TestSignal()
+
+    @Sendable
+    func createAndCancelBeforePull() async throws {
+      let stream = AsyncThrowingStream<ByteBuffer, any Error> { continuation in
+        continuation.onTermination = { _ in
+          terminated.fire()
+        }
+      }
+      let reader = BodyStreamReader(body: _HTTPResponseBody(.stream(stream)))
+      reader.cancel()
+      await #expect(throws: CancellationError.self) {
+        _ = try await reader.pullOne()
+      }
+    }
+
+    try await createAndCancelBeforePull()
     await terminated.wait()
   }
 
