@@ -46,10 +46,13 @@ Add `pkgs/swift-google-cloud-storage/Sources/GoogleCloudStorage/TransferStallTim
 /// A transfer attempt is considered stalled if its sustained network transfer rate falls below
 /// ``minimumRateBytesPerSecond`` for an active I/O interval of at least ``timeout``.
 public struct TransferStallTimeout: Sendable, Hashable {
-  /// Default minimum sustained transfer rate (`1` byte/second), matching `google-cloud-cpp`.
-  public static let defaultMinimumRateBytesPerSecond: Int = 1
+  /// Default minimum sustained transfer rate (`10 MiB/s`, `10 * 1024 * 1024` bytes/second).
+  ///
+  /// This intentionally deviates from `google-cloud-cpp`'s `1` byte/second precedent to favor
+  /// server-side Swift deployments.
+  public static let defaultMinimumRateBytesPerSecond: Int = 10 * 1024 * 1024
 
-  /// Default stall grace period (`120` seconds), matching `google-cloud-cpp`.
+  /// Default stall grace period (`120` seconds).
   public static let defaultTimeout: Duration = .seconds(120)
 
   /// Preset that disables progress-based stall detection.
@@ -78,7 +81,7 @@ public struct TransferStallTimeout: Sendable, Hashable {
   ///
   /// - Parameters:
   ///   - minimumRateBytesPerSecond: Minimum sustained rate in bytes per second.
-  ///     Defaults to ``defaultMinimumRateBytesPerSecond`` (`1` byte/second).
+  ///     Defaults to ``defaultMinimumRateBytesPerSecond`` (`10 MiB/s`).
   ///   - timeout: Grace period before declaring a stall.
   ///     Defaults to ``defaultTimeout`` (`120` seconds).
   public init(
@@ -160,7 +163,7 @@ Normative requirements for `TransferStalledError`:
 In `pkgs/swift-google-cloud-storage/Sources/GoogleCloudStorage/ReadObjectOptions.swift`, add:
 
 ```swift
-/// Default progress-based stall timeout for object downloads (`1` byte/second over `120` seconds).
+/// Default progress-based stall timeout for object downloads (`10 MiB/s` over `120` seconds).
 public static let defaultStallTimeout = TransferStallTimeout()
 
 /// Overrides the per-attempt timeout for initial and resumed HTTP `GET` handshake requests.
@@ -176,7 +179,7 @@ public var attemptTimeout: Duration? = nil
 /// Overrides the progress-based stall timeout for streaming download payload reads.
 ///
 /// When `nil` (the default), the operation inherits ``StorageClientOptions/readObject``'s
-/// `stallTimeout`, or ``defaultStallTimeout`` (`1` byte/second over `120` seconds).
+/// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
 /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this read.
 public var stallTimeout: TransferStallTimeout? = nil
 ```
@@ -192,7 +195,7 @@ public var stallTimeout: TransferStallTimeout? = nil
 In `pkgs/swift-google-cloud-storage/Sources/GoogleCloudStorage/WriteObjectOptions.swift`, add:
 
 ```swift
-/// Default progress-based stall timeout for object uploads (`1` byte/second over `120` seconds).
+/// Default progress-based stall timeout for object uploads (`10 MiB/s` over `120` seconds).
 public static let defaultStallTimeout = TransferStallTimeout()
 
 /// Overrides the per-attempt timeout for upload handshake and control requests.
@@ -211,7 +214,7 @@ public var attemptTimeout: Duration? = nil
 /// uploads.
 ///
 /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
-/// `stallTimeout`, or ``defaultStallTimeout`` (`1` byte/second over `120` seconds).
+/// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
 /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this write.
 public var stallTimeout: TransferStallTimeout? = nil
 ```
@@ -303,8 +306,8 @@ Every HTTP request issued by `StorageClient` MUST resolve its effective timeout 
 | Empty finalization chunk (`PUT <sessionURI>`, `Content-Range: bytes */N`, `Content-Length: 0`) | Handshake `attemptTimeout` | Same as above | Yes |
 | `readObject` initial `GET` (headers / TTFB) | Handshake `attemptTimeout` | `options.attemptTimeout` → `clientOptions.readObject.attemptTimeout` → `clientOptions.client.attemptTimeout` (`15s` default) | Yes |
 | `readObject` resumed `GET` (headers / TTFB) | Handshake `attemptTimeout` | Same as above | Yes |
-| `readObject` streaming body (`nextChunk`) | Progress `stallTimeout` | `options.stallTimeout` → `clientOptions.readObject.stallTimeout` → `ReadObjectOptions.defaultStallTimeout` (`1 B/s`, `120s`) | Yes |
-| `writeObject` streaming resumable `PUT` (`chunkSize == nil`, seekable) | Progress `stallTimeout` (watchdog + post-final-byte wait) | `options.stallTimeout` → `clientOptions.writeObject.stallTimeout` → `WriteObjectOptions.defaultStallTimeout` (`1 B/s`, `120s`) | Yes |
+| `readObject` streaming body (`nextChunk`) | Progress `stallTimeout` | `options.stallTimeout` → `clientOptions.readObject.stallTimeout` → `ReadObjectOptions.defaultStallTimeout` (`10 MiB/s`, `120s`) | Yes |
+| `writeObject` streaming resumable `PUT` (`chunkSize == nil`, seekable) | Progress `stallTimeout` (watchdog + post-final-byte wait) | `options.stallTimeout` → `clientOptions.writeObject.stallTimeout` → `WriteObjectOptions.defaultStallTimeout` (`10 MiB/s`, `120s`) | Yes |
 | `writeObject` chunked resumable `PUT` (`chunkSize != nil` or non-seekable) | Progress `stallTimeout` (cross-chunk lag + post-final-byte wait) | Same as above | Yes |
 | `writeObject` simple multipart `POST` (`totalSize < resumableUploadThreshold`) | Progress `stallTimeout` (watchdog + post-final-byte wait) | Same as above | Yes |
 
@@ -376,7 +379,7 @@ Given `(bytes: Int, elapsed: Duration)`:
 
 ### 4.3 Blocking Wait Budget (`timeUntilStall()`)
 
-`func timeUntilStall() -> Duration` MUST return `max(.zero, timeout - activeStallElapsed)`. Because `timeUntilStall()` depends strictly on `timeout - activeStallElapsed`, a zero-byte blackhole MUST abort in at most $T$ regardless of how small $R$ is (including the default `1` byte/second).
+`func timeUntilStall() -> Duration` MUST return `max(.zero, timeout - activeStallElapsed)`. Because `timeUntilStall()` depends strictly on `timeout - activeStallElapsed`, a zero-byte blackhole MUST abort in at most $T$ regardless of how small $R$ is configured (including low custom rates such as `1` byte/second).
 
 ### 4.4 Active Network Time Only Invariant
 
@@ -391,7 +394,7 @@ Given `(bytes: Int, elapsed: Duration)`:
    $$t_{\text{drain}} = \min\!\left(\text{Duration.seconds}\!\left(\frac{\text{Double}(B_{\text{tail}})}{\text{Double}(R)}\right),\; \text{Duration.seconds}(60)\right)$$
    $$t_{\text{response}} = t_{\text{drain}} + \text{stallDetector.timeUntilStall()}$$
    clamped to `remainingTime` if bounded.
-   - Rationale: `4 MiB` matches typical GCP `net.ipv4.tcp_wmem` transmit buffer depth (`go/gcs-stall-detection-sdk-2026`), allowing buffered bytes in the kernel socket to finish draining and committing on the server; the `60` second ceiling prevents `1 B/s` defaults from waiting $4 \times 10^6$ seconds for response headers while preserving full 4 MiB drain allowance for rates $\ge 68\text{ KiB/s}$.
+   - Rationale: `4 MiB` matches typical GCP `net.ipv4.tcp_wmem` transmit buffer depth (`go/gcs-stall-detection-sdk-2026`), allowing buffered bytes in the kernel socket to finish draining and committing on the server; the `60` second ceiling prevents low custom rates (such as `1 B/s`) from waiting $4 \times 10^6$ seconds for response headers while preserving full 4 MiB drain allowance for rates $\ge 68\text{ KiB/s}$.
 
 ### 4.6 Cross-Chunk State Persistence in Chunked Resumable Uploads
 
