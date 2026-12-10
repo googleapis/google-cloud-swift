@@ -64,6 +64,7 @@ private struct RecordedWriteAttempt: Sendable {
   let method: HTTPMethod
   let url: String
   let contentRange: String?
+  let idempotencyToken: String?
   let timeout: Duration
 }
 
@@ -93,9 +94,11 @@ private final class WriteTimeoutHTTPMock: Sendable {
   }
 
   private let state = Mutex(State())
+  private let consumeBody: Bool
   private let handler: Handler
 
-  init(handler: @escaping Handler) {
+  init(consumeBody: Bool = true, handler: @escaping Handler) {
+    self.consumeBody = consumeBody
     self.handler = handler
   }
 
@@ -117,7 +120,7 @@ private final class WriteTimeoutHTTPMock: Sendable {
     request: HTTPClientRequest,
     timeout: Duration
   ) async throws -> HTTPClientResponse {
-    if let body = request.body {
+    if consumeBody, let body = request.body {
       _ = try await body.collect(upTo: 16 * 1024 * 1024)
     }
     let idx = state.withLock { s in
@@ -129,12 +132,65 @@ private final class WriteTimeoutHTTPMock: Sendable {
           method: request.method,
           url: request.url,
           contentRange: request.headers.first(name: "Content-Range"),
+          idempotencyToken: request.headers.first(name: "x-goog-gcs-idempotency-token"),
           timeout: timeout
         )
       )
       return current
     }
     return try await handler(idx, clientID, request, timeout)
+  }
+}
+
+private struct CustomLocalSourceError: Error, Sendable, Equatable {}
+
+private struct ScriptedSeekableSource: SeekableWriteObjectSource, Sendable {
+  private final class Cursor: Sendable {
+    let offset = Mutex<UInt64>(0)
+  }
+
+  let data: Data
+  let readDelay: Duration
+  let clock: TestClock?
+  let errorToThrow: (any Error & Sendable)?
+  private let cursor = Cursor()
+
+  init(
+    data: Data,
+    readDelay: Duration = .zero,
+    clock: TestClock? = nil,
+    errorToThrow: (any Error & Sendable)? = nil
+  ) {
+    self.data = data
+    self.readDelay = readDelay
+    self.clock = clock
+    self.errorToThrow = errorToThrow
+  }
+
+  var totalSize: UInt64? { UInt64(data.count) }
+
+  mutating func read(maxBytes: Int) async throws -> ByteChunk? {
+    if let errorToThrow {
+      throw errorToThrow
+    }
+    let currentOffset = cursor.offset.withLock { $0 }
+    guard currentOffset < UInt64(data.count) else {
+      return nil
+    }
+    if readDelay > .zero {
+      clock?.advance(by: readDelay)
+    }
+    let start = Int(currentOffset)
+    let end = min(start + maxBytes, data.count)
+    cursor.offset.withLock { $0 = UInt64(end) }
+    return ByteChunk(data.subdata(in: start..<end))
+  }
+
+  mutating func seek(to offset: UInt64) async throws {
+    guard offset <= UInt64(data.count) else {
+      throw WriteObjectSourceError.offsetOutOfBounds(offset: offset, size: UInt64(data.count))
+    }
+    cursor.offset.withLock { $0 = offset }
   }
 }
 
@@ -397,6 +453,614 @@ private func makeWriteTimeoutClient(
 
     await started.wait()
     await clock.sleeperWaiting()
+    task.cancel()
+
+    await #expect(throws: CancellationError.self) {
+      _ = try await task.value
+    }
+    #expect(holder.currentGeneration == 0)
+    #expect(onErrorCalls.withLock { $0 } == 0)
+  }
+
+  @Test func streamingResumableUploadExceeding60SecondsVirtualTimeSucceeds() async throws {
+    let clock = TestClock()
+    let totalSize = 1024 * 1024  // 1 MiB -> 4 slices of 256 KiB
+    let payload = Data(repeating: 0x2A, count: totalSize)
+    let sessionURL = "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-long"
+    let uploadedBytes = Mutex<Int>(0)
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { idx, _, request, _ in
+      if idx == 0 {
+        if let body = request.body { _ = try await body.collect(upTo: 1024 * 1024) }
+        return HTTPClientResponse(
+          status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+      }
+      if let body = request.body {
+        for try await slice in body {
+          uploadedBytes.withLock { $0 += slice.readableBytes }
+          // 256 KiB in 20s = 13.1 KB/s > 10 KB/s threshold; 4 * 20s = 80s (> 60s defaultTimeout).
+          clock.advance(by: .seconds(20))
+        }
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: totalSize))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 0
+      $0.checksums = .off
+    }
+    let obj = try await client.writeObject(
+      BytesSource(data: payload),
+      to: "bucket",
+      as: "long-stream",
+      options: options,
+      attemptTimeout: .seconds(15),
+      stallConfig: StallConfig(minimumRateBytesPerSecond: 10_000, timeout: .seconds(10))
+    )
+
+    #expect(obj.size == UInt64(totalSize))
+    #expect(uploadedBytes.withLock { $0 } == totalSize)
+    #expect(holder.currentGeneration == 0)
+    #expect(mock.attempts.count == 2)
+    #expect(mock.attempts[1].timeout == unboundedExecuteTimeout)
+  }
+
+  @Test func streamingResumableStallRecyclesQueriesStatusSeeksAndResumes() async throws {
+    let clock = TestClock()
+    let sliceSize = 256 * 1024
+    let totalSize = 2 * sliceSize  // 512 KiB
+    var payload = Data(repeating: 0x11, count: sliceSize)
+    payload.append(Data(repeating: 0x22, count: sliceSize))
+    let sessionURL =
+      "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-stream-stall"
+    let firstSliceRead = WriteSignal()
+    let resumedBody = Mutex<Data>(Data())
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { idx, _, request, _ in
+      if idx == 0 {
+        if let body = request.body { _ = try await body.collect(upTo: 1024 * 1024) }
+        return HTTPClientResponse(
+          status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+      }
+      if idx == 1 {
+        // Pull first 256 KiB slice, then stall before pulling slice 2.
+        if let body = request.body {
+          var iterator = body.makeAsyncIterator()
+          _ = try await iterator.next()
+          firstSliceRead.fire()
+          try await clock.sleep(for: .seconds(999))
+        }
+        return HTTPClientResponse(
+          status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: totalSize))))
+      }
+      if idx == 2 {
+        // Status query after stall reports first 256 KiB committed.
+        return HTTPClientResponse(
+          status: .permanentRedirect,
+          headers: ["Range": "bytes=0-\(sliceSize - 1)"],
+          body: .bytes(ByteBuffer())
+        )
+      }
+      // Resumed streaming attempt reads remaining 256 KiB from seek offset.
+      if let body = request.body {
+        for try await chunk in body {
+          resumedBody.withLock { $0.append(contentsOf: chunk.readableBytesView) }
+        }
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: totalSize))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 0
+      $0.checksums = .off
+    }
+
+    let task = Task {
+      try await client.writeObject(
+        BytesSource(data: payload),
+        to: "bucket",
+        as: "stream-stall",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: 100_000, timeout: .seconds(5))
+      )
+    }
+
+    await firstSliceRead.wait()
+    await clock.sleeperWaiting(count: 2)
+    clock.advance(by: .seconds(5))
+
+    let obj = try await task.value
+    #expect(obj.size == UInt64(totalSize))
+    #expect(holder.currentGeneration == 1)
+    #expect(mock.attempts.count == 4)
+    #expect(mock.attempts[1].clientID == 0)
+    #expect(mock.attempts[2].contentRange == "bytes */*")
+    #expect(mock.attempts[2].clientID == 1)
+    #expect(mock.attempts[3].contentRange == "bytes \(sliceSize)-\(totalSize - 1)/\(totalSize)")
+    #expect(mock.attempts[3].clientID == 1)
+    #expect(resumedBody.withLock { $0 } == Data(repeating: 0x22, count: sliceSize))
+  }
+
+  @Test func chunkedResumablePersistsStallDetectorAcrossChunksAndResetsOnResume() async throws {
+    let clock = TestClock()
+    let chunkSize = 1000
+    let totalSize = 3 * chunkSize
+    let payload = Data(repeating: 0x33, count: totalSize)
+    let sessionURL =
+      "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-chunk-lag"
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { idx, _, request, _ in
+      switch idx {
+      case 0:
+        if let body = request.body { _ = try await body.collect(upTo: 1024 * 1024) }
+        return HTTPClientResponse(
+          status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+      case 1:
+        // Chunk 0 (1000 B): takes 7s (expected 1s -> lag = 6s, activeStallElapsed = 6s < 10s).
+        if let body = request.body {
+          for try await _ in body { clock.advance(by: .seconds(7)) }
+        }
+        return HTTPClientResponse(
+          status: .permanentRedirect,
+          headers: ["Range": "bytes=0-999"],
+          body: .bytes(ByteBuffer())
+        )
+      case 2:
+        // Chunk 1 (1000 B): takes 5s -> persists prior 6s lag => 11s >= 10s -> stalls!
+        if let body = request.body {
+          for try await _ in body { clock.advance(by: .seconds(5)) }
+        }
+        return HTTPClientResponse(
+          status: .permanentRedirect,
+          headers: ["Range": "bytes=0-1999"],
+          body: .bytes(ByteBuffer())
+        )
+      case 3:
+        // Status query after chunk 1 stall reports 1000 bytes committed.
+        return HTTPClientResponse(
+          status: .permanentRedirect,
+          headers: ["Range": "bytes=0-999"],
+          body: .bytes(ByteBuffer())
+        )
+      case 4:
+        // Retry chunk 1 (StallDetector was reset): takes 7s -> healthy!
+        if let body = request.body {
+          for try await _ in body { clock.advance(by: .seconds(7)) }
+        }
+        return HTTPClientResponse(
+          status: .permanentRedirect,
+          headers: ["Range": "bytes=0-1999"],
+          body: .bytes(ByteBuffer())
+        )
+      default:
+        // Chunk 2 (final 1000 B): completes 200 OK.
+        if let body = request.body { _ = try await body.collect(upTo: 1024 * 1024) }
+        return HTTPClientResponse(
+          status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: totalSize))))
+      }
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 0
+      $0.chunkSize = chunkSize
+      $0.checksums = .off
+    }
+
+    let obj = try await client.writeObject(
+      BytesSource(data: payload),
+      to: "bucket",
+      as: "chunked-lag",
+      options: options,
+      attemptTimeout: .seconds(15),
+      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+    )
+
+    #expect(obj.size == UInt64(totalSize))
+    #expect(holder.currentGeneration == 1)
+    #expect(mock.attempts.count == 6)
+    #expect(mock.attempts[2].clientID == 0)
+    #expect(mock.attempts[3].contentRange == "bytes */*")
+    #expect(mock.attempts[3].clientID == 1)
+    #expect(mock.attempts[4].contentRange == "bytes 1000-1999/3000")
+    #expect(mock.attempts[4].clientID == 1)
+  }
+
+  @Test(arguments: [false, true])
+  func slowLocalSourceReadDoesNotTriggerStall(useSimpleUpload: Bool) async throws {
+    let clock = TestClock()
+    let totalSize = 1024
+    let payload = Data(repeating: 0x44, count: totalSize)
+    let sessionURL = "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-slowsrc"
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: true) { idx, _, _, _ in
+      if !useSimpleUpload && idx == 0 {
+        return HTTPClientResponse(
+          status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: totalSize))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = useSimpleUpload ? 10 * 1024 * 1024 : 0
+      $0.checksums = .off
+    }
+    // Each local source read advances virtual clock by 60s (> 5s stall timeout).
+    let slowSource = ScriptedSeekableSource(
+      data: payload, readDelay: .seconds(60), clock: clock)
+
+    let obj = try await client.writeObject(
+      slowSource,
+      to: "bucket",
+      as: "slow-source",
+      options: options,
+      attemptTimeout: .seconds(15),
+      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+    )
+
+    #expect(obj.size == UInt64(totalSize))
+    #expect(holder.currentGeneration == 0)
+  }
+
+  @Test(arguments: [
+    // 10 MiB at 1 MiB/s -> B_tail = 4 MiB, t_drain = 4s + stallTimeout 5s = 9s.
+    (1_048_576, Duration.seconds(5), Duration.seconds(8), Duration.seconds(1)),
+    // 10 MiB at 1 B/s -> t_drain capped at 60s + stallTimeout 5s = 65s.
+    (1, Duration.seconds(5), Duration.seconds(64), Duration.seconds(1)),
+  ])
+  func postFinalByteResponseWaitHonors4MiBCeilingAnd60sCap(
+    rate: Int,
+    stallTimeout: Duration,
+    advanceBeforeTrigger: Duration,
+    advanceToTrigger: Duration
+  ) async throws {
+    let clock = TestClock()
+    let totalSize = 10 * 1024 * 1024
+    let payload = Data(repeating: 0x55, count: totalSize)
+    let sessionURL = "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-drain"
+    let bodyDrained = WriteSignal()
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { idx, _, request, _ in
+      if idx == 0 {
+        if let body = request.body { _ = try await body.collect(upTo: 1024 * 1024) }
+        return HTTPClientResponse(
+          status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+      }
+      if let body = request.body {
+        for try await _ in body {}
+      }
+      bodyDrained.fire()
+      // Hang indefinitely waiting for response headers after final byte.
+      try await clock.sleep(for: .seconds(999))
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: totalSize))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 0
+      $0.checksums = .off
+      $0.resumePolicy = NeverResume()
+    }
+
+    let task = Task {
+      try await client.writeObject(
+        BytesSource(data: payload),
+        to: "bucket",
+        as: "drain-wait",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: rate, timeout: stallTimeout)
+      )
+    }
+
+    await bodyDrained.wait()
+    await clock.sleeperWaiting(count: 2)
+
+    // Still within drain + stall grace window: slot must not be recycled yet.
+    clock.advance(by: advanceBeforeTrigger)
+    await Task.yield()
+    #expect(holder.currentGeneration == 0)
+
+    // Advancing the final 1s crosses t_drain + stallTimeout -> aborts with StallDetails.
+    clock.advance(by: advanceToTrigger)
+    let err = await expectUploadError { try await task.value }
+    #expect(holder.currentGeneration == 1)
+    if case .requestError(.io(let underlying)) = err {
+      #expect(underlying is StallDetails)
+    } else {
+      Issue.record("Expected .requestError(.io(StallDetails)), got \(String(describing: err))")
+    }
+  }
+
+  @Test func nonIdempotentSimpleUploadFailsImmediatelyOnStallWithoutRetrying() async throws {
+    let clock = TestClock()
+    let payload = Data(repeating: 0x66, count: 1024)
+    let bodyStarted = WriteSignal()
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { _, _, request, _ in
+      if let body = request.body {
+        var it = body.makeAsyncIterator()
+        _ = try await it.next()
+        bodyStarted.fire()
+        try await clock.sleep(for: .seconds(999))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 10 * 1024 * 1024
+      $0.checksums = .off
+    }
+
+    let task = Task {
+      try await client.writeObject(
+        BytesSource(data: payload),
+        to: "bucket",
+        as: "simple-nonidempotent",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+      )
+    }
+
+    await bodyStarted.wait()
+    await clock.sleeperWaiting(count: 2)
+    clock.advance(by: .seconds(5))
+
+    let err = await expectUploadError { try await task.value }
+    #expect(mock.attempts.count == 1)
+    #expect(holder.currentGeneration == 1)
+    if case .requestError(.io(let underlying)) = err {
+      #expect(underlying is StallDetails)
+    } else {
+      Issue.record("Expected .requestError(.io(StallDetails)), got \(String(describing: err))")
+    }
+  }
+
+  @Test(arguments: [false, true])
+  func idempotentSimpleUploadRetriesWithSameIdempotencyTokenOnStall(
+    usePrecondition: Bool
+  ) async throws {
+    let clock = TestClock()
+    let payload = Data(repeating: 0x77, count: 1024)
+    let firstBodyStarted = WriteSignal()
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { idx, _, request, _ in
+      if idx == 0 {
+        if let body = request.body {
+          var it = body.makeAsyncIterator()
+          _ = try await it.next()
+          firstBodyStarted.fire()
+          try await clock.sleep(for: .seconds(999))
+        }
+      } else if let body = request.body {
+        _ = try await body.collect(upTo: 1024 * 1024)
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 10 * 1024 * 1024
+      $0.checksums = .off
+      if usePrecondition {
+        $0.preconditions = StoragePreconditions().with { $0.ifGenerationMatch = 0 }
+      } else {
+        $0.idempotent = true
+      }
+    }
+
+    let task = Task {
+      try await client.writeObject(
+        BytesSource(data: payload),
+        to: "bucket",
+        as: "simple-idempotent",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+      )
+    }
+
+    await firstBodyStarted.wait()
+    await clock.sleeperWaiting(count: 2)
+    clock.advance(by: .seconds(5))
+
+    let obj = try await task.value
+    #expect(obj.size == UInt64(payload.count))
+    #expect(holder.currentGeneration == 1)
+    #expect(mock.attempts.count == 2)
+    #expect(mock.attempts[0].clientID == 0)
+    #expect(mock.attempts[1].clientID == 1)
+    #expect(mock.attempts[0].idempotencyToken != nil)
+    #expect(mock.attempts[0].idempotencyToken == mock.attempts[1].idempotencyToken)
+  }
+
+  @Test func uploadRemainingTimeClampsExecuteTimeoutAndAttributesExpiryWithoutRecycling()
+    async throws
+  {
+    let clock = TestClock()
+    let payload = Data(repeating: 0x88, count: 1024)
+    let bodyStarted = WriteSignal()
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { _, _, request, _ in
+      if let body = request.body {
+        var it = body.makeAsyncIterator()
+        _ = try await it.next()
+        bodyStarted.fire()
+        try await clock.sleep(for: .seconds(999))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let policy = MockResumePolicy<WriteObjectDetails>(
+      onError: { _, e in .resume(e) },
+      remainingTime: { state in
+        let deadline = state.start + .seconds(4)
+        let now = StorageClockContext.current?.now() ?? clock.now()
+        return now < deadline ? (deadline - now) : .zero
+      }
+    )
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 10 * 1024 * 1024
+      $0.checksums = .off
+      $0.idempotent = true
+      $0.resumePolicy = policy
+    }
+
+    let task = Task {
+      try await client.writeObject(
+        BytesSource(data: payload),
+        to: "bucket",
+        as: "time-limited",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+      )
+    }
+
+    await bodyStarted.wait()
+    await clock.sleeperWaiting(count: 2)
+    clock.advance(by: .seconds(4))
+
+    let err = await expectUploadError { try await task.value }
+    #expect(holder.currentGeneration == 0)
+    #expect(mock.attempts.map(\.timeout) == [.seconds(4)])
+    if case .requestError(.exhausted(.elapsedTime)) = err {
+    } else {
+      Issue.record(
+        "Expected .requestError(.exhausted(.elapsedTime)), got \(String(describing: err))")
+    }
+  }
+
+  enum UploadMode: Sendable, CustomTestStringConvertible {
+    case simple
+    case chunked
+    case streaming
+
+    var testDescription: String {
+      switch self {
+      case .simple: "simple"
+      case .chunked: "chunked"
+      case .streaming: "streaming"
+      }
+    }
+  }
+
+  @Test(arguments: [UploadMode.simple, .chunked, .streaming])
+  func localSourceErrorPropagatesDirectlyWithoutRecyclingOrConsumingRetries(
+    mode: UploadMode
+  ) async throws {
+    let clock = TestClock()
+    let onErrorCalls = Mutex<Int>(0)
+    let sessionURL = "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-srcerr"
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: true) { _, _, _, _ in
+      HTTPClientResponse(
+        status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+    }
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let policy = MockResumePolicy<WriteObjectDetails>(
+      onError: { _, e in
+        onErrorCalls.withLock { $0 += 1 }
+        return .resume(e)
+      }
+    )
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = (mode == .simple) ? 10 * 1024 * 1024 : 0
+      $0.chunkSize = (mode == .chunked) ? 512 : nil
+      $0.checksums = .off
+      $0.resumePolicy = policy
+    }
+    let failingSource = ScriptedSeekableSource(
+      data: Data(repeating: 0x99, count: 1024),
+      errorToThrow: CustomLocalSourceError()
+    )
+
+    let err = await expectUploadError {
+      try await client.writeObject(
+        failingSource,
+        to: "bucket",
+        as: "src-err-\(mode)",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      )
+    }
+
+    #expect(holder.currentGeneration == 0)
+    #expect(onErrorCalls.withLock { $0 } == 0)
+    if case .sourceError(let underlying) = err {
+      #expect(underlying is CustomLocalSourceError)
+    } else {
+      Issue.record("Expected .sourceError(CustomLocalSourceError), got \(String(describing: err))")
+    }
+  }
+
+  @Test(arguments: [UploadMode.simple, .chunked, .streaming])
+  func taskCancellationDuringUploadPropagatesWithoutRecyclingOrRetrying(
+    mode: UploadMode
+  ) async throws {
+    let clock = TestClock()
+    let onErrorCalls = Mutex<Int>(0)
+    let sessionURL = "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-cancel"
+    let uploadStarted = WriteSignal()
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { idx, _, request, _ in
+      if mode != .simple && idx == 0 {
+        if let body = request.body { _ = try await body.collect(upTo: 1024 * 1024) }
+        return HTTPClientResponse(
+          status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+      }
+      if let body = request.body {
+        var it = body.makeAsyncIterator()
+        _ = try await it.next()
+        uploadStarted.fire()
+        try await clock.sleep(for: .seconds(999))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: 1024))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let policy = MockResumePolicy<WriteObjectDetails>(
+      onError: { _, e in
+        onErrorCalls.withLock { $0 += 1 }
+        return .resume(e)
+      }
+    )
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = (mode == .simple) ? 10 * 1024 * 1024 : 0
+      $0.chunkSize = (mode == .chunked) ? 512 : nil
+      $0.checksums = .off
+      $0.resumePolicy = policy
+    }
+
+    let task = Task {
+      try await client.writeObject(
+        BytesSource(data: Data(repeating: 0xAA, count: 1024)),
+        to: "bucket",
+        as: "cancel-\(mode)",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      )
+    }
+
+    await uploadStarted.wait()
+    await clock.sleeperWaiting(count: 2)
     task.cancel()
 
     await #expect(throws: CancellationError.self) {

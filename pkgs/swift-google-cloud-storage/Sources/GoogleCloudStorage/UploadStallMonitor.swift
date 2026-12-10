@@ -231,3 +231,21 @@ func withUploadStallWatchdog<T: Sendable>(
     throw error
   }
 }
+
+/// Single-buffer `AsyncSequence` wrapper so `ProgressTrackedUploadBody` can slice large chunks.
+struct SingleByteBufferSequence: AsyncSequence, Sendable {
+  typealias Element = ByteBuffer
+  let buffer: ByteBuffer
+
+  func makeAsyncIterator() -> AsyncIterator { AsyncIterator(buffer: buffer) }
+
+  struct AsyncIterator: AsyncIteratorProtocol {
+    var buffer: ByteBuffer?
+    mutating func next(isolation actor: isolated (any Actor)? = #isolation) async throws
+      -> ByteBuffer?
+    {
+      defer { buffer = nil }
+      return buffer
+    }
+  }
+}
