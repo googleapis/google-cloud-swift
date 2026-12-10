@@ -552,6 +552,8 @@ public struct WriteObjectOptions: Sendable {
   /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
   /// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
   /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this write.
+  ///
+  /// @Snippet(path: "ConfigureTimeouts")
   public var stallTimeout: TransferStallTimeout? = nil
 
   public static var `default`: WriteObjectOptions { WriteObjectOptions() }

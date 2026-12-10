@@ -79,7 +79,8 @@ extension StorageClient {
       resumeLoop: resumeLoop,
       attemptTimeout: attemptTimeout,
       stallConfig: stallConfig,
-      clock: self.clock
+      clock: self.clock,
+      logger: self.options.client.logger
     )
     return ReadObjectHandle(coordinator: coordinator)
   }

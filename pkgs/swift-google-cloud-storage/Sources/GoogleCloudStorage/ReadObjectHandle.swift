@@ -16,6 +16,7 @@ import AsyncHTTPClient
 import Foundation
 @_spi(GoogleCloudInternal) import GoogleGax
 public import GoogleWKT
+import struct Logging.Logger
 import NIOCore
 import NIOHTTP1
 import Synchronization
@@ -218,6 +219,7 @@ final class ReadObjectCoordinator: Sendable {
   let attemptTimeout: Duration?
   let stallConfig: TransferStallTimeout
   let clock: any StorageClock
+  let logger: Logger?
 
   private struct State: Sendable {
     var hasCreatedIterator: Bool = false
@@ -258,11 +260,12 @@ final class ReadObjectCoordinator: Sendable {
     bucket: String, object: String, options: ReadObjectOptions, httpClient: GoogleGax._HTTPClient,
     resumeLoop: _ResumeLoop<ReadObjectDetails>, attemptTimeout: Duration? = nil,
     stallConfig: TransferStallTimeout = TransferStallTimeout(),
-    clock: any StorageClock = SystemStorageClock()
+    clock: any StorageClock = SystemStorageClock(), logger: Logger? = nil
   ) {
     self.bucket = bucket; self.object = object; self.options = options
     self.httpClient = httpClient; self.resumeLoop = resumeLoop
-    self.attemptTimeout = attemptTimeout; self.stallConfig = stallConfig; self.clock = clock
+    self.attemptTimeout = attemptTimeout; self.stallConfig = stallConfig
+    self.clock = clock; self.logger = logger
     self.lock = Mutex(State(options: options, stallConfig: stallConfig, clock: clock))
   }
 
@@ -647,6 +650,7 @@ final class ReadObjectCoordinator: Sendable {
             bytesTransferred: s.stallDetector.currentBytesInStallWindow,
             elapsed: s.stallDetector.config.timeout)
         }
+        logTransferStall(logger: logger, phase: "read", error: stallError)
         reportStallOnAttempt()
         throw RequestError.io(stallError)
       }
@@ -668,6 +672,7 @@ final class ReadObjectCoordinator: Sendable {
       recordReceivedChunkLocked(storage, state: &s)
       return nil
     }) {
+      logTransferStall(logger: logger, phase: "read", error: stallError)
       reportStallOnAttempt()
       throw RequestError.io(stallError)
     }

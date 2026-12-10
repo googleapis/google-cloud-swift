@@ -248,3 +248,30 @@ When the underlying ``WriteObjectSource`` or ``SeekableWriteObjectSource`` throw
 
 - ``WriteObjectSourceError/readFailed(underlyingError:)``: Opening or reading from the local file or `AsyncSequence` failed (for example, the file does not exist, permissions were denied, or the upstream sequence threw an error).
 - ``WriteObjectSourceError/offsetOutOfBounds(offset:size:)``: A seek operation requested an offset beyond the end of the source (for example, if a local file was truncated while an upload was in progress).
+
+---
+
+## Handling Stalls and Timeouts
+
+``StorageClient`` applies three complementary timeout layers to data-plane transfers:
+
+1. **Handshake timeout (`attemptTimeout`)**: Bounds initial and resumed `GET` headers, resumable session creation, upload status queries, and empty finalization requests. Defaults to `15` seconds via ``StorageClientOptions/client`` and can be overridden per operation with ``ReadObjectOptions/attemptTimeout`` or ``WriteObjectOptions/attemptTimeout``.
+2. **Progress-based stall timeout (`stallTimeout`)**: Monitors active network I/O rates via ``TransferStallTimeout`` (defaulting to `10 MiB/s` over a `120`-second grace window). Local file/stream reads (`WriteObjectSource`) and application pauses between download chunks are never charged to the stall detector. When a stall fires, ``StorageClient`` recycles the affected connection slot and resumes idempotent transfers on a fresh connection.
+3. **Operation-wide time limit (``ResumePolicy/withTimeLimit(_:)``)**: Bounds total wall-clock duration across all attempts and backoff sleeps. When the limit expires, the operation throws `GoogleGax.RequestError.exhausted(.elapsedTime(...))` (wrapped in ``ReadObjectError`` or ``WriteObjectError``) without triggering connection recycling.
+
+### Diagnosing `TransferStalledError`
+
+When a transfer exhausts its ``ResumePolicy`` due to stalls (or when a non-idempotent simple upload stalls), ``TransferStalledError`` is surfaced inside `GoogleGax.RequestError.io(_:)`:
+
+- For downloads: match ``ReadObjectError/resumeFailed(bytesReceived:underlyingError:)`` (or ``ReadObjectError/requestError(_:)``).
+- For uploads: match ``WriteObjectError/requestError(_:)``.
+
+On constrained or high-latency networks where `10 MiB/s` is too aggressive, lower ``TransferStallTimeout/minimumRateBytesPerSecond``, increase ``TransferStallTimeout/timeout``, or pass ``TransferStallTimeout/disabled`` via ``ReadObjectOptions/stallTimeout`` or ``WriteObjectOptions/stallTimeout``.
+
+### Simple-Upload `ifGenerationMatch == 0` Race Caveat
+
+Single-shot multipart uploads (payloads smaller than ``WriteObjectOptions/resumableUploadThreshold``) lack server-side deadline clamping. If a stalled simple upload using `ifGenerationMatch = 0` commits on the server after the client aborts and retries (receiving `412 Precondition Failed`), and a concurrent delete removes that object before another retry, a retry could unexpectedly recreate the object. Workloads sensitive to this race can set ``WriteObjectOptions/resumableUploadThreshold`` to `0` so all uploads use resumable upload sessions, which preempt prior attempts.
+
+### Observability
+
+Configure `StorageClientOptions.client.logger` (`Logging.Logger`) at `.debug` level to inspect stall detections (with `phase`, `bytesTransferred`, `elapsed`, `minimumRateBytesPerSecond`, and `stallTimeout`) and connection-slot recycling events (`oldGeneration`, `newGeneration`, and `cooldownSuppressed`).

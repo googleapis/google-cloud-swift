@@ -16,6 +16,7 @@ import AsyncHTTPClient
 import Foundation
 @_spi(GoogleCloudInternal) import GoogleGax
 @_spi(GoogleCloudInternal) import GoogleWKT
+import struct Logging.Logger
 import struct NIOCore.ByteBuffer
 import NIOHTTP1
 
@@ -38,6 +39,7 @@ extension StorageClient {
     let attemptTimeout: Duration?
     let stallConfig: TransferStallTimeout
     let clock: any StorageClock
+    let logger: Logger?
   }
 
   public func writeObject(
@@ -72,7 +74,8 @@ extension StorageClient {
     stallConfig: TransferStallTimeout
   ) async throws -> Object {
     let timeout = WriteTimeoutContext(
-      attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock)
+      attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock,
+      logger: self.options.client.logger)
     let resumeLoop = _ResumeLoop(
       resumePolicy: effectiveOptions.resumePolicy
         ?? StorageResumePolicy<WriteObjectDetails>.defaultPolicy,
@@ -172,7 +175,8 @@ extension StorageClient {
     stallConfig: TransferStallTimeout
   ) async throws -> Object {
     let timeout = WriteTimeoutContext(
-      attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock)
+      attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock,
+      logger: self.options.client.logger)
     let resumeLoop = _ResumeLoop(
       resumePolicy: effectiveOptions.resumePolicy
         ?? StorageResumePolicy<WriteObjectDetails>.defaultPolicy,
@@ -300,6 +304,7 @@ extension StorageClient {
       if error is CancellationError || Task.isCancelled { throw CancellationError() }
       if let uploadError = error as? WriteObjectError { throw uploadError }
       if let stallError = error as? TransferStalledError {
+        logTransferStall(logger: ctx.logger, phase: "write", error: stallError)
         reporter.reportStall()
         throw RequestError.io(stallError)
       }
@@ -1174,7 +1179,8 @@ extension StorageClient {
     stallConfig: TransferStallTimeout
   ) async throws -> Object {
     let timeout = WriteTimeoutContext(
-      attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock)
+      attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock,
+      logger: self.options.client.logger)
     let resumeLoop = _ResumeLoop(
       resumePolicy: effectiveOptions.resumePolicy
         ?? StorageResumePolicy<WriteObjectDetails>.defaultPolicy,

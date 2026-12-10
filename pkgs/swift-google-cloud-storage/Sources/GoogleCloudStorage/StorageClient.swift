@@ -51,7 +51,8 @@ public final class StorageClient: StorageProtocol, Sendable {
       environment: ProcessInfo.processInfo.environment,
       makeClients: { n in
         (0..<n).map { _ in
-          StorageHTTPClientHolder(clock: clock, makeClient: { ManagedHTTPClient() })
+          StorageHTTPClientHolder(
+            clock: clock, logger: options.client.logger, makeClient: { ManagedHTTPClient() })
         }
       }
     )

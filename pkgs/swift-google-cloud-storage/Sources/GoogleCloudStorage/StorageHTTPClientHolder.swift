@@ -14,6 +14,7 @@
 
 import AsyncHTTPClient
 @_spi(GoogleCloudInternal) import GoogleGax
+import struct Logging.Logger
 import struct NIOCore.ByteBuffer
 import struct NIOCore.TimeAmount
 import Synchronization
@@ -118,6 +119,7 @@ final class StorageHTTPClientHolder: _HTTPClientProtocol, Sendable {
   private let makeClient: @Sendable () -> ManagedHTTPClient
   private let recycleCooldown: Duration
   private let clock: any StorageClock
+  private let logger: Logger?
 
   convenience init() {
     self.init(makeClient: { ManagedHTTPClient() })
@@ -126,11 +128,19 @@ final class StorageHTTPClientHolder: _HTTPClientProtocol, Sendable {
   init(
     recycleCooldown: Duration = .seconds(5),
     clock: any StorageClock = SystemStorageClock(),
+    logger: Logger? = nil,
     makeClient: @escaping @Sendable () -> ManagedHTTPClient
   ) {
     self.makeClient = makeClient
     self.recycleCooldown = recycleCooldown
     self.clock = clock
+    if var logger {
+      logger[metadataKey: "gcp.artifact.id"] = "google-cloud-storage"
+      logger[metadataKey: "gcp.client.service"] = "storage"
+      self.logger = logger
+    } else {
+      self.logger = nil
+    }
     self.state = Mutex(State(client: makeClient()))
   }
 
@@ -157,17 +167,41 @@ final class StorageHTTPClientHolder: _HTTPClientProtocol, Sendable {
 
   func recycleIfCurrent(generation: UInt64) {
     let now = clock.now()
-    let oldClient: ManagedHTTPClient? = state.withLock { state in
-      guard state.generation == generation else { return nil }
+    enum Outcome {
+      case stale
+      case cooldown(gen: UInt64, remaining: Duration)
+      case recycled(old: ManagedHTTPClient, oldGen: UInt64, newGen: UInt64)
+    }
+    let outcome: Outcome = state.withLock { state in
+      guard state.generation == generation else { return .stale }
       if let lastRecycledAt = state.lastRecycledAt, now < lastRecycledAt + recycleCooldown {
-        return nil
+        return .cooldown(gen: state.generation, remaining: (lastRecycledAt + recycleCooldown) - now)
       }
       let old = state.client
+      let oldGen = state.generation
       state.client = makeClient()
       state.generation &+= 1
       state.lastRecycledAt = now
-      return old
+      return .recycled(old: old, oldGen: oldGen, newGen: state.generation)
     }
-    _ = oldClient
+    if let logger {
+      switch outcome {
+      case .stale: break
+      case .cooldown(let gen, let remaining):
+        logger.debug(
+          "Connection slot recycle suppressed by cooldown",
+          metadata: [
+            "oldGeneration": "\(gen)", "newGeneration": "\(gen)",
+            "cooldownSuppressed": "true", "cooldownRemaining": "\(remaining)",
+          ])
+      case .recycled(_, let oldGen, let newGen):
+        logger.debug(
+          "Recycled connection slot",
+          metadata: [
+            "oldGeneration": "\(oldGen)", "newGeneration": "\(newGen)",
+            "cooldownSuppressed": "false",
+          ])
+      }
+    }
   }
 }
