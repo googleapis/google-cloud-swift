@@ -272,7 +272,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
   struct HandshakeCase: Sendable, CustomTestStringConvertible {
     let testDescription: String
     let attemptTimeout: Duration?
-    let stallConfig: StallConfig
+    let stallConfig: TransferStallTimeout
     let expectedTimeout: Duration
   }
 
@@ -280,13 +280,13 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
     HandshakeCase(
       testDescription: "explicit attemptTimeout overrides stallConfig",
       attemptTimeout: .seconds(12),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1024, timeout: .seconds(45)),
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1024, timeout: .seconds(45)),
       expectedTimeout: .seconds(12)
     ),
     HandshakeCase(
       testDescription: "nil attemptTimeout falls back to enabled stallConfig.timeout",
       attemptTimeout: nil,
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1024, timeout: .seconds(45)),
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1024, timeout: .seconds(45)),
       expectedTimeout: .seconds(45)
     ),
     HandshakeCase(
@@ -419,7 +419,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       object: "obj",
       options: ReadObjectOptions(),
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
 
     let firstChunkReceived = WaitSignal()
@@ -490,7 +490,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       object: "obj",
       options: ReadObjectOptions(),
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
 
     let data = try await readAll(handle)
@@ -501,7 +501,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
     #expect(mock.attempts[1].clientID == 1)
   }
 
-  @Test func neverResumeSurfacesStallDetailsOnMidStreamStall() async throws {
+  @Test func neverResumeSurfacesTransferStalledErrorOnMidStreamStall() async throws {
     let clock = TestClock()
     let mock = TimeoutTestHTTPMock { _, _, _, _ in
       let stream = AsyncThrowingStream<ByteBuffer, any Error> { continuation in
@@ -524,7 +524,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       object: "obj",
       options: options,
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
 
     let firstChunkReceived = WaitSignal()
@@ -545,13 +545,13 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       Issue.record("Expected ReadObjectError.resumeFailed")
     } catch let error as ReadObjectError {
       guard case .resumeFailed(let received, .io(let underlying)) = error else {
-        Issue.record("Expected .resumeFailed(_, .io(StallDetails)), got \(error)")
+        Issue.record("Expected .resumeFailed(_, .io(TransferStalledError)), got \(error)")
         return
       }
       #expect(received == 5)
       #expect(
-        (underlying as? StallDetails)
-          == StallDetails(
+        (underlying as? TransferStalledError)
+          == TransferStalledError(
             minimumRateBytesPerSecond: 1000,
             stallTimeout: .seconds(10),
             bytesTransferred: 0,
@@ -589,7 +589,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       object: "obj",
       options: ReadObjectOptions(),
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
     let received = try await readAll(completeHandle)
     #expect(received == payload)
@@ -618,14 +618,14 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
         $0.checksums = .off
       },
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
     let error = await expectError(ReadObjectError.self) {
       try await readAll(incompleteHandle)
     }
     if case .resumeFailed(let bytes, .io(let underlying)) = error {
       #expect(bytes == 0)
-      #expect((underlying as? StallDetails)?.bytesTransferred == 10)
+      #expect((underlying as? TransferStalledError)?.bytesTransferred == 10)
     } else {
       Issue.record("Expected stall failure on incomplete chunk, got \(String(describing: error))")
     }
@@ -660,7 +660,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       object: "obj",
       options: ReadObjectOptions(),
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
     )
 
     var received = Data()
@@ -694,7 +694,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       object: "obj",
       options: ReadObjectOptions().with { $0.resumePolicy = policy },
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
     )
 
     let err = await expectError(ReadObjectError.self) {
@@ -743,7 +743,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
         $0.checksums = .off
       },
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
     )
 
     let firstChunkReceived = WaitSignal()
@@ -801,7 +801,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
         $0.checksums = .off
       },
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
 
     let readTask = Task { try await readAll(handle) }
@@ -841,7 +841,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       object: "obj",
       options: options,
       attemptTimeout: .seconds(7),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
 
     let data = try await readAll(handle)
@@ -868,7 +868,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
           .withTimeLimit(.seconds(4))
       },
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
     )
 
     let err1 = await expectError(ReadObjectError.self) { try await readAll(handle1) }
@@ -900,7 +900,7 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
           .withTimeLimit(.seconds(4))
       },
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
     )
 
     let firstChunkReceived = WaitSignal()

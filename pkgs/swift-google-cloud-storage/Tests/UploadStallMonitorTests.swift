@@ -86,7 +86,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
 
     let clock = TestClock()
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1_048_576, timeout: .seconds(10)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1_048_576, timeout: .seconds(10)))
     let monitor = UploadStallMonitor(
       stallDetector: detector, totalBodyBytes: UInt64(totalBytes), clock: clock)
     let tracked = ProgressTrackedUploadBody(seq, monitor: monitor)
@@ -117,7 +117,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
     let rate = 1_048_576
     let timeout = Duration.seconds(10)
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
     let monitor = UploadStallMonitor(
       stallDetector: detector, totalBodyBytes: UInt64(totalBytes), clock: clock)
     let tracked = ProgressTrackedUploadBody(seq, monitor: monitor)
@@ -139,12 +139,13 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
     #expect(slice3?.readableBytes == 88 * 1024)
     #expect(monitor.snapshotStallDetector().timeUntilStall() == .seconds(3.25))
 
-    // Slow network write for slice 3: 4s -> activeStallElapsed = 10.75s >= 10s -> throws StallDetails.
+    // Slow network write for slice 3: 4s -> activeStallElapsed = 10.75s >= 10s -> throws TransferStalledError.
     clock.advance(by: .seconds(4))
     do {
       _ = try await iterator.next()
-      Issue.record("Expected StallDetails when slice 3 network wait pushes stall past timeout")
-    } catch let error as StallDetails {
+      Issue.record(
+        "Expected TransferStalledError when slice 3 network wait pushes stall past timeout")
+    } catch let error as TransferStalledError {
       #expect(error.minimumRateBytesPerSecond == rate)
       #expect(error.stallTimeout == timeout)
       #expect(error.bytesTransferred == totalBytes)
@@ -173,7 +174,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
     let clock = TestClock()
     // Configure a sub-10ms stall timeout to verify the 10ms watchdog sleep floor while reading.
     let tinyDetector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .milliseconds(1)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .milliseconds(1)))
     let monitor = UploadStallMonitor(
       stallDetector: tinyDetector, totalBodyBytes: 1024, clock: clock)
     let tracked = ProgressTrackedUploadBody(seq, monitor: monitor)
@@ -205,7 +206,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
   @Test func errorDuringUnderlyingNextResetsInLocalSourceReadFlag() async throws {
     let clock = TestClock()
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(5)))
     let monitor = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 100, clock: clock)
 
     let seq = ScriptedBufferSequence {
@@ -276,7 +277,8 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
   {
     let clock = TestClock()
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: testCase.rate, timeout: testCase.stallTimeout))
+      config: TransferStallTimeout(
+        minimumRateBytesPerSecond: testCase.rate, timeout: testCase.stallTimeout))
     let monitor = UploadStallMonitor(
       stallDetector: detector, totalBodyBytes: testCase.totalBodyBytes, clock: clock)
 
@@ -303,7 +305,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
   @Test func evaluateWatchdogPrecedenceAndTerminalReasonRetention() {
     let clock = TestClock()
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
     let monitor = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
 
     // Global deadline triggers .globalDeadline even while inLocalSourceRead == true.
@@ -313,7 +315,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
     #expect(monitor.currentTerminalReason() == .globalDeadline)
 
     // Once .globalDeadline is recorded, recordTerminalReasonIfUnset keeps the first reason.
-    let stallErr = StallDetails(
+    let stallErr = TransferStalledError(
       minimumRateBytesPerSecond: 1000,
       stallTimeout: .seconds(10),
       bytesTransferred: 0,
@@ -335,10 +337,12 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
   }
 
   @Test(arguments: [false, true])
-  func withUploadStallWatchdogMapsStallToStallDetails(throwHTTPClientCancelled: Bool) async throws {
+  func withUploadStallWatchdogMapsStallToTransferStalledError(throwHTTPClientCancelled: Bool)
+    async throws
+  {
     let clock = TestClock()
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
     let monitor = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
 
     let task = Task {
@@ -362,8 +366,8 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
 
     do {
       _ = try await task.value
-      Issue.record("Expected StallDetails")
-    } catch let error as StallDetails {
+      Issue.record("Expected TransferStalledError")
+    } catch let error as TransferStalledError {
       #expect(error.minimumRateBytesPerSecond == 1000)
       #expect(error.stallTimeout == .seconds(10))
       #expect(monitor.currentTerminalReason() == .stall(error))
@@ -373,7 +377,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
   @Test func withUploadStallWatchdogGlobalDeadlineTriggersElapsedTime() async throws {
     let clock = TestClock()
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
 
     // Pre-expired remainingTime throws immediately without calling operation().
     let monitor1 = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
@@ -423,7 +427,7 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
   @Test func withUploadStallWatchdogPreservesExternalCancellationAndWriteError() async throws {
     let clock = TestClock()
     let detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
 
     // Case 1: External task cancellation preserves CancellationError when terminalReason == nil.
     let monitor1 = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)

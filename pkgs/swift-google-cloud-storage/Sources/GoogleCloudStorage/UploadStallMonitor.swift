@@ -21,7 +21,9 @@ let uploadProgressSliceSize = 256 * 1024
 
 /// Coordinates upload stream progress accounting and stall/deadline monitoring across tasks.
 final class UploadStallMonitor: Sendable {
-  enum TerminalReason: Sendable, Equatable { case stall(StallDetails), globalDeadline }
+  enum TerminalReason: Sendable, Equatable {
+    case stall(TransferStalledError), globalDeadline
+  }
   enum WatchdogAction: Sendable, Equatable { case sleep(Duration), trigger(TerminalReason) }
 
   private struct State: Sendable {
@@ -60,7 +62,7 @@ final class UploadStallMonitor: Sendable {
   }
 
   func recordPendingSliceIfNeeded(at now: ContinuousClock.Instant) throws {
-    let stallError: StallDetails? = state.withLock { s in
+    let stallError: TransferStalledError? = state.withLock { s in
       guard s.pendingSliceBytes > 0 else { return nil }
       let bytes = s.pendingSliceBytes
       let yieldTime = s.lastYieldTime ?? now
@@ -119,7 +121,7 @@ final class UploadStallMonitor: Sendable {
         : ((s.lastYieldTime ?? s.anchorTime) + s.stallDetector.timeUntilStall())
       if now >= stallDeadline {
         let cfg = s.stallDetector.config
-        let err = StallDetails(
+        let err = TransferStalledError(
           minimumRateBytesPerSecond: cfg.minimumRateBytesPerSecond, stallTimeout: cfg.timeout,
           bytesTransferred: s.stallDetector.currentBytesInStallWindow, elapsed: cfg.timeout)
         s.terminalReason = .stall(err)

@@ -36,7 +36,7 @@ extension StorageClient {
   /// - Returns: The created `Object`.
   fileprivate struct WriteTimeoutContext: Sendable {
     let attemptTimeout: Duration?
-    let stallConfig: StallConfig
+    let stallConfig: TransferStallTimeout
     let clock: any StorageClock
   }
 
@@ -48,12 +48,12 @@ extension StorageClient {
   ) async throws -> Object {
     try await writeObject(
       source, to: bucket, as: objectName, options: options,
-      attemptTimeout: self.options.client.attemptTimeout, stallConfig: StallConfig())
+      attemptTimeout: self.options.client.attemptTimeout, stallConfig: TransferStallTimeout())
   }
 
   func writeObject(
     _ source: some WriteObjectSource, to bucket: String, as objectName: String,
-    options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: StallConfig
+    options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: TransferStallTimeout
   ) async throws -> Object {
     let effectiveOptions = options.withDefaults(self.options.writeObject)
     let timeout = WriteTimeoutContext(
@@ -133,12 +133,12 @@ extension StorageClient {
   ) async throws -> Object {
     try await writeObject(
       source, to: bucket, as: objectName, options: options,
-      attemptTimeout: self.options.client.attemptTimeout, stallConfig: StallConfig())
+      attemptTimeout: self.options.client.attemptTimeout, stallConfig: TransferStallTimeout())
   }
 
   func writeObject(
     _ source: some SeekableWriteObjectSource, to bucket: String, as objectName: String,
-    options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: StallConfig
+    options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: TransferStallTimeout
   ) async throws -> Object {
     let effectiveOptions = options.withDefaults(self.options.writeObject)
     let timeout = WriteTimeoutContext(
@@ -269,7 +269,7 @@ extension StorageClient {
     } catch {
       if error is CancellationError || Task.isCancelled { throw CancellationError() }
       if let uploadError = error as? WriteObjectError { throw uploadError }
-      if let stallError = error as? StallDetails {
+      if let stallError = error as? TransferStalledError {
         reporter.reportStall()
         throw RequestError.io(stallError)
       }
@@ -1121,12 +1121,12 @@ extension StorageClient {
   ) async throws -> Object {
     try await resumeWriteObject(
       source, uploadId: uploadId, options: options,
-      attemptTimeout: self.options.client.attemptTimeout, stallConfig: StallConfig())
+      attemptTimeout: self.options.client.attemptTimeout, stallConfig: TransferStallTimeout())
   }
 
   func resumeWriteObject(
     _ source: some SeekableWriteObjectSource, uploadId: String,
-    options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: StallConfig
+    options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: TransferStallTimeout
   ) async throws -> Object {
     let effectiveOptions = options.withDefaults(self.options.writeObject)
     let timeout = WriteTimeoutContext(
