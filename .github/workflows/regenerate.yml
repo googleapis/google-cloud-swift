@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 name: Regenerate
-permissions: read-all # zizmor: ignore[excessive-permissions]
+permissions: read-all # # zizmor: ignore[excessive-permissions]
 on:
   push:
     branches: ["main"]
@@ -31,7 +31,7 @@ jobs:
         uses: ./.github/actions/install-swift
       # Version of librarian is pulled from librarian.yaml,
       # action is pinned to commit SHA to satisfy blanket security policy.
-      - uses: googleapis/librarian@a56277d319243c6e2ea88c414c25fc16657d7cd8 # v0.55.1-0.20261209174532-a56277d31924
+      - uses: googleapis/librarian@a56277d319243c6e2ea88c414c25fc16657d7cd8 # v0.55.1-0.20261209174532-a56277d31924 # zizmor: ignore[ref-version-mismatch]
       - name: Re-generate
         run: |
           set -e
