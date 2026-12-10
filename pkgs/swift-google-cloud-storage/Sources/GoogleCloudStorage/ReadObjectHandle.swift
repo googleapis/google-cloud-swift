@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import AsyncHTTPClient
 import Foundation
 @_spi(GoogleCloudInternal) import GoogleGax
 public import GoogleWKT
@@ -214,6 +215,10 @@ final class ReadObjectCoordinator: Sendable {
   let httpClient: GoogleGax._HTTPClient
   let resumeLoop: _ResumeLoop<ReadObjectDetails>
 
+  let attemptTimeout: Duration?
+  let stallConfig: StallConfig
+  let clock: any StorageClock
+
   private struct State: Sendable {
     var hasCreatedIterator: Bool = false
     var isReading: Bool = false
@@ -223,6 +228,8 @@ final class ReadObjectCoordinator: Sendable {
     var expectedCrc32c: String?
     var expectedMd5: String?
     var bodyReader: BodyStreamReader?
+    var attemptReporter: AttemptConnectionReporter?
+    var stallDetector: StallDetector
     var bytesReceived: UInt64 = 0
     var resumeState: ResumeState<ReadObjectDetails>
     var isFinished: Bool = false
@@ -231,9 +238,11 @@ final class ReadObjectCoordinator: Sendable {
     var md5Calculator: MD5Calculator?
     var hasValidatedChecksums: Bool = false
 
-    init(options: ReadObjectOptions) {
+    init(options: ReadObjectOptions, stallConfig: StallConfig, clock: any StorageClock) {
       let initialTotalBytes: UInt64? = options.range?.isZeroBytes == true ? 0 : nil
-      self.resumeState = ResumeState(details: ReadObjectDetails(totalBytes: initialTotalBytes))
+      self.resumeState = ResumeState(
+        details: ReadObjectDetails(totalBytes: initialTotalBytes), start: clock.now())
+      self.stallDetector = StallDetector(config: stallConfig)
       if options.checksums?.crc32c != nil {
         self.crc32cCalculator = CRC32CCalculator()
       }
@@ -246,18 +255,14 @@ final class ReadObjectCoordinator: Sendable {
   private let lock: Mutex<State>
 
   init(
-    bucket: String,
-    object: String,
-    options: ReadObjectOptions,
-    httpClient: GoogleGax._HTTPClient,
-    resumeLoop: _ResumeLoop<ReadObjectDetails>
+    bucket: String, object: String, options: ReadObjectOptions, httpClient: GoogleGax._HTTPClient,
+    resumeLoop: _ResumeLoop<ReadObjectDetails>, attemptTimeout: Duration? = nil,
+    stallConfig: StallConfig = StallConfig(), clock: any StorageClock = SystemStorageClock()
   ) {
-    self.bucket = bucket
-    self.object = object
-    self.options = options
-    self.httpClient = httpClient
-    self.resumeLoop = resumeLoop
-    self.lock = Mutex(State(options: options))
+    self.bucket = bucket; self.object = object; self.options = options
+    self.httpClient = httpClient; self.resumeLoop = resumeLoop
+    self.attemptTimeout = attemptTimeout; self.stallConfig = stallConfig; self.clock = clock
+    self.lock = Mutex(State(options: options, stallConfig: stallConfig, clock: clock))
   }
 
   deinit { cancel() }
@@ -292,12 +297,7 @@ final class ReadObjectCoordinator: Sendable {
         defer {
           self.lock.withLock { $0.resumeState = localResumeState }
         }
-        let (response, metadata) = try await Self.fetchInitial(
-          httpClient: self.httpClient,
-          bucket: self.bucket,
-          object: self.object,
-          options: self.options,
-          resumeLoop: self.resumeLoop,
+        let (response, metadata, reporter) = try await self.fetchInitial(
           resumeState: &localResumeState
         )
         let (rawCrc, rawMd5) = StorageClient.extractExpectedChecksums(from: response.headers)
@@ -308,6 +308,7 @@ final class ReadObjectCoordinator: Sendable {
           state.expectedCrc32c = rawCrc
           state.expectedMd5 = rawMd5
           state.bodyReader = reader
+          state.attemptReporter = reporter
           state.isInitialFetched = true
           return false
         }
@@ -352,10 +353,6 @@ final class ReadObjectCoordinator: Sendable {
     let canStartRead = lock.withLock { state -> Bool? in
       guard !state.isReading else { return nil }
       guard !state.isFinished else { return false }
-      if options.range?.isZeroBytes == true {
-        state.isFinished = true
-        return false
-      }
       state.isReading = true
       return true
     }
@@ -368,23 +365,21 @@ final class ReadObjectCoordinator: Sendable {
     }
 
     _ = try await ensureInitialFetch()
+    if options.range?.isZeroBytes == true {
+      lock.withLock { s -> BodyStreamReader? in
+        s.isFinished = true; s.attemptReporter = nil
+        defer { s.bodyReader = nil }; return s.bodyReader
+      }?.cancel()
+      return nil
+    }
 
     while !lock.withLock({ $0.isFinished }) {
       if cancelled || Task.isCancelled {
         throw CancellationError()
       }
       do {
-        if let reader = lock.withLock({ $0.bodyReader }) {
-          let chunk = try await reader.pullOne()
-          if cancelled || Task.isCancelled {
-            reader.cancel()
-            throw CancellationError()
-          }
-          if let chunk {
-            let storage = ByteChunk(chunk)
-            lock.withLock { recordReceivedChunkLocked(storage, state: &$0) }
-            return storage
-          }
+        if let chunk = try await pullNextChunk() {
+          return chunk
         }
         try lock.withLock { state in
           try validateChecksumsAtEOFLocked(state: &state)
@@ -411,7 +406,10 @@ final class ReadObjectCoordinator: Sendable {
         var localResumeState = lock.withLock { $0.resumeState }
         do {
           try await resumeLoop.handleError(state: &localResumeState, error: reqError)
-          lock.withLock { $0.resumeState = localResumeState }
+          lock.withLock {
+            $0.resumeState = localResumeState
+            $0.stallDetector.reset()
+          }
         } catch let err as RequestError {
           let received = lock.withLock { state -> UInt64 in
             state.resumeState = localResumeState
@@ -540,44 +538,18 @@ final class ReadObjectCoordinator: Sendable {
       resumeOptions.generation = currentMetadata.generation
     }
 
-    let httpClient = self.httpClient
-    let bucket = self.bucket
-    let object = self.object
     var localResumeState = initialResumeState
 
     do {
-      let response = try await resumeLoop.run(state: &localResumeState) { _ in
-        let request = try await httpClient.buildReadObjectRequest(
-          bucket: bucket, object: object, options: resumeOptions)
-        let resp: _HTTPClientResponse
-        do {
-          resp = try await request.execute()
-        } catch {
-          if error is CancellationError || Task.isCancelled {
-            throw CancellationError()
-          }
-          if let reqError = error as? RequestError {
-            throw reqError
-          }
-          throw RequestError.io(error)
-        }
-        let statusCode = Int(resp.status.code)
-        if (200..<300).contains(statusCode) {
-          return resp
-        }
-        if resp.isError() {
-          throw await resp.decodeError()
-        }
-        let data = try await resp.data()
-        let message = String(data: data, encoding: .utf8) ?? ""
-        throw ReadObjectError.unexpectedServerResponse(
-          statusCode: statusCode, message: message)
+      let (response, reporter) = try await resumeLoop.run(state: &localResumeState) {
+        try await self.executeReadAttempt(options: resumeOptions, remainingTime: $0)
       }
       let reader = BodyStreamReader(body: response.body)
       let wasCancelled = lock.withLock { state -> Bool in
         state.resumeState = localResumeState
         if state.isCancelled { return true }
         state.bodyReader = reader
+        state.attemptReporter = reporter
         return false
       }
       if wasCancelled {
@@ -612,6 +584,7 @@ final class ReadObjectCoordinator: Sendable {
       state -> (Task<ReadObjectMetadata, any Error>?, BodyStreamReader?) in
       state.isCancelled = true
       state.isFinished = true
+      state.attemptReporter = nil
       let t = state.initialFetchTask
       let r = state.bodyReader
       state.bodyReader = nil
@@ -619,6 +592,85 @@ final class ReadObjectCoordinator: Sendable {
     }
     taskToCancel?.cancel()
     readerToCancel?.cancel()
+  }
+
+  private func reportStallOnAttempt() {
+    lock.withLock { s -> AttemptConnectionReporter? in
+      defer { s.attemptReporter = nil }; return s.attemptReporter
+    }?.reportStall()
+  }
+
+  private func elapsedError(_ bytes: UInt64) -> ReadObjectError {
+    .resumeFailed(
+      bytesReceived: bytes, underlyingError: .exhausted(.elapsedTime(underlyingError: nil)))
+  }
+
+  private func pullNextChunk() async throws -> ByteChunk? {
+    let snap = lock.withLock {
+      (
+        reader: $0.bodyReader, resume: $0.resumeState, bytes: $0.bytesReceived,
+        stall: $0.stallDetector.config.isEnabled ? $0.stallDetector.timeUntilStall() : nil
+      )
+    }
+    guard let reader = snap.reader else { return nil }
+    let remainingTime = resumeLoop.remainingTime(state: snap.resume)
+    if let remaining = remainingTime, remaining <= .zero { throw elapsedError(snap.bytes) }
+    let stepTimeout = snap.stall.map { s in remainingTime.map { min(s, $0) } ?? s } ?? remainingTime
+    let pullStart = clock.now()
+    let buffer: NIOCore.ByteBuffer?
+    if let stepTimeout {
+      enum Outcome: Sendable { case chunk(NIOCore.ByteBuffer?), timedOut }
+      let clock = self.clock
+      let first = try await withThrowingTaskGroup(of: Outcome.self) { group in
+        group.addTask { .chunk(try await reader.pullOne()) }
+        group.addTask {
+          try await clock.sleep(for: stepTimeout); return .timedOut
+        }
+        defer { group.cancelAll() }
+        return try await group.next() ?? .timedOut
+      }
+      if case .chunk(let buf) = first {
+        buffer = buf
+      } else {
+        reader.cancel()
+        lock.withLock { $0.bodyReader = nil }
+        if cancelled || Task.isCancelled { throw CancellationError() }
+        let expired = resumeLoop.remainingTime(state: snap.resume).map { $0 <= .zero } ?? false
+        if expired || (remainingTime.map { clock.now() - pullStart >= $0 } ?? false) {
+          throw elapsedError(snap.bytes)
+        }
+        let stallError = lock.withLock { s in
+          StallDetails(
+            minimumRateBytesPerSecond: s.stallDetector.config.minimumRateBytesPerSecond,
+            stallTimeout: s.stallDetector.config.timeout,
+            bytesTransferred: s.stallDetector.currentBytesInStallWindow,
+            elapsed: s.stallDetector.config.timeout)
+        }
+        reportStallOnAttempt()
+        throw RequestError.io(stallError)
+      }
+    } else {
+      buffer = try await reader.pullOne()
+    }
+    if cancelled || Task.isCancelled { reader.cancel(); throw CancellationError() }
+    guard let buffer else { return nil }
+    let storage = ByteChunk(buffer)
+    if let stallError = lock.withLock({ s -> StallDetails? in
+      let total = s.resumeState.details.totalBytes
+      let isComplete = total.map { s.bytesReceived + UInt64(storage.count) == $0 } ?? false
+      if s.stallDetector.config.isEnabled && !isComplete,
+        case .stalled(let err) = s.stallDetector.recordProgress(
+          bytes: storage.count, elapsed: clock.now() - pullStart)
+      {
+        return err
+      }
+      recordReceivedChunkLocked(storage, state: &s)
+      return nil
+    }) {
+      reportStallOnAttempt()
+      throw RequestError.io(stallError)
+    }
+    return storage
   }
 
   /// Computes the expected number of payload bytes to be transferred in this read operation,
@@ -658,50 +710,56 @@ final class ReadObjectCoordinator: Sendable {
     return nil
   }
 
+  private func executeReadAttempt(
+    options: ReadObjectOptions, remainingTime: Duration?
+  ) async throws -> (_HTTPClientResponse, AttemptConnectionReporter) {
+    let base: Duration =
+      attemptTimeout ?? (stallConfig.isEnabled ? stallConfig.timeout : unboundedExecuteTimeout)
+    let timeout = remainingTime.map { max(.zero, min(base, $0)) } ?? max(.zero, base)
+    let reporter = AttemptConnectionReporter()
+    let attemptStart = clock.now()
+    let response: _HTTPClientResponse
+    do {
+      response = try await StorageAttemptContext.$current.withValue(reporter) {
+        let req = try await httpClient.buildReadObjectRequest(
+          bucket: bucket, object: object, options: options)
+        return try await req.execute(timeout: timeout)
+      }
+    } catch {
+      if error is CancellationError || Task.isCancelled { throw CancellationError() }
+      if let httpError = error as? HTTPClientError, httpError == .deadlineExceeded {
+        if let remainingTime, remainingTime - (clock.now() - attemptStart) <= .zero {
+          throw RequestError.exhausted(.elapsedTime(underlyingError: .io(httpError)))
+        }
+        reporter.reportStall()
+        throw RequestError.io(httpError)
+      }
+      throw (error as? RequestError) ?? .io(error)
+    }
+    let statusCode = Int(response.status.code)
+    if (200..<300).contains(statusCode) { return (response, reporter) }
+    if response.isError() { throw await response.decodeError() }
+    let message = String(data: try await response.data(), encoding: .utf8) ?? ""
+    throw ReadObjectError.unexpectedServerResponse(statusCode: statusCode, message: message)
+  }
+
   /// Executes the initial GET request to retrieve object headers and open the response body stream,
   /// updating `resumeState` in place if transient errors require retries before headers are received
   /// and populating `details.totalBytes` once headers arrive.
-  fileprivate static func fetchInitial(
-    httpClient: GoogleGax._HTTPClient,
-    bucket: String,
-    object: String,
-    options: ReadObjectOptions,
-    resumeLoop: _ResumeLoop<ReadObjectDetails>,
+  private func fetchInitial(
     resumeState: inout ResumeState<ReadObjectDetails>
-  ) async throws -> (_HTTPClientResponse, ReadObjectMetadata) {
+  ) async throws -> (_HTTPClientResponse, ReadObjectMetadata, AttemptConnectionReporter) {
     do {
-      let (response, metadata) = try await resumeLoop.run(state: &resumeState) { _ in
-        let request = try await httpClient.buildReadObjectRequest(
-          bucket: bucket, object: object, options: options)
-        let response: _HTTPClientResponse
-        do {
-          response = try await request.execute()
-        } catch {
-          if error is CancellationError || Task.isCancelled {
-            throw CancellationError()
-          }
-          if let reqError = error as? RequestError {
-            throw reqError
-          }
-          throw RequestError.io(error)
-        }
-        let statusCode = Int(response.status.code)
-        if (200..<300).contains(statusCode) {
-          let metadata = try StorageClient.parseReadObjectMetadata(
-            from: response.headers, bucket: bucket, object: object)
-          return (response, metadata)
-        }
-        if response.isError() {
-          throw await response.decodeError()
-        }
-        let data = try await response.data()
-        let message = String(data: data, encoding: .utf8) ?? ""
-        throw ReadObjectError.unexpectedServerResponse(
-          statusCode: statusCode, message: message)
+      let (response, metadata, reporter) = try await resumeLoop.run(state: &resumeState) {
+        let (response, reporter) = try await self.executeReadAttempt(
+          options: self.options, remainingTime: $0)
+        let metadata = try StorageClient.parseReadObjectMetadata(
+          from: response.headers, bucket: self.bucket, object: self.object)
+        return (response, metadata, reporter)
       }
-      resumeState.details.totalBytes = parseExpectedReadBytes(
+      resumeState.details.totalBytes = Self.parseExpectedReadBytes(
         from: response.headers, metadata: metadata, options: options)
-      return (response, metadata)
+      return (response, metadata, reporter)
     } catch is CancellationError {
       throw CancellationError()
     } catch let error as ReadObjectError {
