@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import AsyncHTTPClient
+import GoogleGax
 import NIOCore
 import Synchronization
 import Testing
@@ -330,5 +332,132 @@ private struct ScriptedBufferSequence: AsyncSequence, Sendable {
       monitor2.evaluateWatchdog(now: clock.now(), remainingTime: nil) == .trigger(.stall(stallErr)))
     monitor2.recordTerminalReasonIfUnset(.globalDeadline)
     #expect(monitor2.currentTerminalReason() == .stall(stallErr))
+  }
+
+  @Test(arguments: [false, true])
+  func withUploadStallWatchdogMapsStallToStallDetails(throwHTTPClientCancelled: Bool) async throws {
+    let clock = TestClock()
+    let detector = StallDetector(
+      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+    let monitor = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
+
+    let task = Task {
+      try await withUploadStallWatchdog(
+        monitor: monitor, remainingTime: nil, clock: clock
+      ) { () -> String in
+        do {
+          try await clock.sleep(for: .seconds(60))
+        } catch {
+          if throwHTTPClientCancelled {
+            throw HTTPClientError.cancelled
+          }
+          throw error
+        }
+        return "unreachable"
+      }
+    }
+
+    await clock.sleeperWaiting(count: 2)
+    clock.advance(by: .seconds(10))
+
+    do {
+      _ = try await task.value
+      Issue.record("Expected StallDetails")
+    } catch let error as StallDetails {
+      #expect(error.minimumRateBytesPerSecond == 1000)
+      #expect(error.stallTimeout == .seconds(10))
+      #expect(monitor.currentTerminalReason() == .stall(error))
+    }
+  }
+
+  @Test func withUploadStallWatchdogGlobalDeadlineTriggersElapsedTime() async throws {
+    let clock = TestClock()
+    let detector = StallDetector(
+      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+
+    // Pre-expired remainingTime throws immediately without calling operation().
+    let monitor1 = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
+    let invoked = Mutex<Bool>(false)
+    do {
+      _ = try await withUploadStallWatchdog(
+        monitor: monitor1, remainingTime: .zero, clock: clock
+      ) {
+        invoked.withLock { $0 = true }
+        return "unreachable"
+      }
+      Issue.record("Expected RequestError.exhausted(.elapsedTime)")
+    } catch let error as RequestError {
+      guard case .exhausted(.elapsedTime) = error else {
+        Issue.record("Expected .exhausted(.elapsedTime), got \(error)")
+        return
+      }
+    }
+    #expect(invoked.withLock { $0 } == false)
+
+    // Mid-operation remainingTime expiry (< stallTimeout) maps to .exhausted(.elapsedTime).
+    let monitor2 = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
+    let task = Task {
+      try await withUploadStallWatchdog(
+        monitor: monitor2, remainingTime: .seconds(4), clock: clock
+      ) { () -> String in
+        try await clock.sleep(for: .seconds(60))
+        return "unreachable"
+      }
+    }
+
+    await clock.sleeperWaiting(count: 2)
+    clock.advance(by: .seconds(4))
+
+    do {
+      _ = try await task.value
+      Issue.record("Expected RequestError.exhausted(.elapsedTime)")
+    } catch let error as RequestError {
+      guard case .exhausted(.elapsedTime) = error else {
+        Issue.record("Expected .exhausted(.elapsedTime), got \(error)")
+        return
+      }
+    }
+    #expect(monitor2.currentTerminalReason() == .globalDeadline)
+  }
+
+  @Test func withUploadStallWatchdogPreservesExternalCancellationAndWriteError() async throws {
+    let clock = TestClock()
+    let detector = StallDetector(
+      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+
+    // Case 1: External task cancellation preserves CancellationError when terminalReason == nil.
+    let monitor1 = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
+    let cancelTask = Task {
+      try await withUploadStallWatchdog(
+        monitor: monitor1, remainingTime: nil, clock: clock
+      ) { () -> String in
+        try await clock.sleep(for: .seconds(60))
+        return "unreachable"
+      }
+    }
+    await clock.sleeperWaiting(count: 2)
+    cancelTask.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await cancelTask.value
+    }
+    #expect(monitor1.currentTerminalReason() == nil)
+
+    // Case 2: WriteObjectError propagates directly when terminalReason == nil.
+    let monitor2 = UploadStallMonitor(stallDetector: detector, totalBodyBytes: 1024, clock: clock)
+    do {
+      _ = try await withUploadStallWatchdog(
+        monitor: monitor2, remainingTime: nil, clock: clock
+      ) { () -> String in
+        throw WriteObjectError.internalError("source failure")
+      }
+      Issue.record("Expected WriteObjectError.internalError")
+    } catch let error as WriteObjectError {
+      guard case .internalError(let msg) = error else {
+        Issue.record("Expected .internalError, got \(error)")
+        return
+      }
+      #expect(msg == "source failure")
+    }
+    #expect(monitor2.currentTerminalReason() == nil)
   }
 }

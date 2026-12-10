@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@_spi(GoogleCloudInternal) import GoogleGax
 import struct NIOCore.ByteBuffer
 import Synchronization
 
@@ -184,5 +185,49 @@ where Underlying.Element == ByteBuffer {
         pendingBuffer = nextBuffer
       }
     }
+  }
+}
+
+private func throwTerminalReason(_ reason: UploadStallMonitor.TerminalReason) throws -> Never {
+  switch reason {
+  case .stall(let err): throw err
+  case .globalDeadline: throw RequestError.exhausted(.elapsedTime(underlyingError: nil))
+  }
+}
+
+/// Runs an upload operation concurrently with a stall and global-deadline watchdog task.
+func withUploadStallWatchdog<T: Sendable>(
+  monitor: UploadStallMonitor,
+  remainingTime: Duration?,
+  clock: any StorageClock,
+  operation: @escaping @Sendable () async throws -> T
+) async throws -> T {
+  if let remainingTime, remainingTime <= .zero {
+    throw RequestError.exhausted(.elapsedTime(underlyingError: nil))
+  }
+  let start = clock.now()
+  do {
+    return try await withThrowingTaskGroup(of: T.self) { group in
+      group.addTask { try await operation() }
+      group.addTask {
+        while true {
+          try Task.checkCancellation()
+          let rem = remainingTime.map { max(.zero, $0 - (clock.now() - start)) }
+          switch monitor.evaluateWatchdog(now: clock.now(), remainingTime: rem) {
+          case .sleep(let duration): try await clock.sleep(for: duration)
+          case .trigger(let reason):
+            monitor.recordTerminalReasonIfUnset(reason)
+            try throwTerminalReason(reason)
+          }
+        }
+      }
+      defer { group.cancelAll() }
+      guard let first = try await group.next() else { throw CancellationError() }
+      return first
+    }
+  } catch {
+    if let reason = monitor.currentTerminalReason() { try throwTerminalReason(reason) }
+    if Task.isCancelled { throw CancellationError() }
+    throw error
   }
 }

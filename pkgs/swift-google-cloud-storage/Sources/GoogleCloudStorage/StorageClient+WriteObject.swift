@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import AsyncHTTPClient
 import Foundation
 @_spi(GoogleCloudInternal) import GoogleGax
 @_spi(GoogleCloudInternal) import GoogleWKT
@@ -32,6 +33,12 @@ extension StorageClient {
   ///   - objectName: The destination GCS object name.
   ///   - options: Configuration options for the write operation.
   /// - Returns: The created `Object`.
+  fileprivate struct WriteTimeoutContext: Sendable {
+    let attemptTimeout: Duration?
+    let stallConfig: StallConfig
+    let clock: any StorageClock
+  }
+
   public func writeObject(
     _ source: some WriteObjectSource,
     to bucket: String,
@@ -39,10 +46,15 @@ extension StorageClient {
     options: WriteObjectOptions = .default
   ) async throws -> Object {
     let effectiveOptions = options.withDefaults(self.options.writeObject)
+    let timeout = WriteTimeoutContext(
+      attemptTimeout: self.options.client.attemptTimeout, stallConfig: StallConfig(),
+      clock: self.clock
+    )
     let resumeLoop = _ResumeLoop(
       resumePolicy: effectiveOptions.resumePolicy
         ?? StorageResumePolicy<WriteObjectDetails>.defaultPolicy,
-      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy
+      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy,
+      clock: self.clock
     )
     let effectiveThreshold =
       effectiveOptions.resumableUploadThreshold
@@ -64,7 +76,8 @@ extension StorageClient {
           metadata: effectiveOptions.metadata,
           options: effectiveOptions,
           totalSize: totalSize,
-          resumeLoop: resumeLoop
+          resumeLoop: resumeLoop,
+          clock: self.clock
         )
       } else {
         return try await Self.continueStreamingUpload(
@@ -78,7 +91,8 @@ extension StorageClient {
           chunkSize: effectiveOptions.chunkSize ?? WriteObjectOptions.defaultChunkSize,
           totalSize: source.totalSize,
           options: effectiveOptions,
-          resumeLoop: resumeLoop
+          resumeLoop: resumeLoop,
+          timeout: timeout
         )
       }
     } catch is CancellationError {
@@ -110,10 +124,15 @@ extension StorageClient {
     options: WriteObjectOptions = .default
   ) async throws -> Object {
     let effectiveOptions = options.withDefaults(self.options.writeObject)
+    let timeout = WriteTimeoutContext(
+      attemptTimeout: self.options.client.attemptTimeout, stallConfig: StallConfig(),
+      clock: self.clock
+    )
     let resumeLoop = _ResumeLoop(
       resumePolicy: effectiveOptions.resumePolicy
         ?? StorageResumePolicy<WriteObjectDetails>.defaultPolicy,
-      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy
+      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy,
+      clock: self.clock
     )
     let effectiveThreshold =
       effectiveOptions.resumableUploadThreshold
@@ -135,7 +154,8 @@ extension StorageClient {
           metadata: effectiveOptions.metadata,
           options: effectiveOptions,
           totalSize: totalSize,
-          resumeLoop: resumeLoop
+          resumeLoop: resumeLoop,
+          clock: self.clock
         )
       } else {
         return try await Self.continueResumableSeekableUpload(
@@ -149,7 +169,8 @@ extension StorageClient {
           chunkSize: effectiveOptions.chunkSize,
           totalSize: source.totalSize,
           options: effectiveOptions,
-          resumeLoop: resumeLoop
+          resumeLoop: resumeLoop,
+          timeout: timeout
         )
       }
     } catch is CancellationError {
@@ -166,6 +187,39 @@ extension StorageClient {
     }
   }
 
+  fileprivate static func executeControlRequest(
+    timeout ctx: WriteTimeoutContext,
+    remainingTime: Duration?,
+    buildRequest: () async throws -> GoogleGax._HTTPClientRequest
+  ) async throws -> _HTTPClientResponse {
+    if let remainingTime, remainingTime <= .zero {
+      throw RequestError.exhausted(.elapsedTime(underlyingError: nil))
+    }
+    let base: Duration =
+      ctx.attemptTimeout
+      ?? (ctx.stallConfig.isEnabled ? ctx.stallConfig.timeout : unboundedExecuteTimeout)
+    let timeout = remainingTime.map { max(.zero, min(base, $0)) } ?? max(.zero, base)
+    let reporter = AttemptConnectionReporter()
+    let attemptStart = ctx.clock.now()
+    do {
+      return try await StorageAttemptContext.$current.withValue(reporter) {
+        let request = try await buildRequest()
+        return try await request.execute(timeout: timeout)
+      }
+    } catch {
+      if error is CancellationError || Task.isCancelled { throw CancellationError() }
+      if let uploadError = error as? WriteObjectError { throw uploadError }
+      if let httpError = error as? HTTPClientError, httpError == .deadlineExceeded {
+        if let remainingTime, remainingTime - (ctx.clock.now() - attemptStart) <= .zero {
+          throw RequestError.exhausted(.elapsedTime(underlyingError: .io(httpError)))
+        }
+        reporter.reportStall()
+        throw RequestError.io(httpError)
+      }
+      throw (error as? RequestError) ?? .io(error)
+    }
+  }
+
   fileprivate static func performSimpleUpload<S: WriteObjectSource>(
     httpClient: GoogleGax._HTTPClient,
     source: inout S,
@@ -174,7 +228,8 @@ extension StorageClient {
     metadata: WriteObjectMetadata?,
     options: WriteObjectOptions,
     totalSize: UInt64,
-    resumeLoop: _ResumeLoop<WriteObjectDetails>
+    resumeLoop: _ResumeLoop<WriteObjectDetails>,
+    clock: any StorageClock
   ) async throws -> Object {
     let queryItems = buildUploadQueryItems(
       uploadType: "multipart",
@@ -205,6 +260,7 @@ extension StorageClient {
     )
     let resumeState = ResumeState(
       details: WriteObjectDetails(bytesWritten: 0, totalBytes: totalSize),
+      start: clock.now(),
       idempotent: requestOptions.idempotent ?? false
     )
     return try await resumeLoop.run(state: resumeState) { _ in
@@ -244,19 +300,16 @@ extension StorageClient {
     objectName: String,
     metadata: WriteObjectMetadata?,
     options: WriteObjectOptions,
-    requestOptions: RequestOptions
+    requestOptions: RequestOptions,
+    timeout: WriteTimeoutContext,
+    remainingTime: Duration?
   ) async throws -> String {
-    let startRequest = try await buildStartResumableUploadRequest(
-      httpClient: httpClient, bucket: bucket, objectName: objectName, metadata: metadata,
-      options: options, requestOptions: requestOptions)
-    let startResponse: _HTTPClientResponse
-    do {
-      startResponse = try await startRequest.execute()
-    } catch {
-      if let reqError = error as? RequestError {
-        throw reqError
-      }
-      throw RequestError.io(error)
+    let startResponse = try await executeControlRequest(
+      timeout: timeout, remainingTime: remainingTime
+    ) {
+      try await buildStartResumableUploadRequest(
+        httpClient: httpClient, bucket: bucket, objectName: objectName, metadata: metadata,
+        options: options, requestOptions: requestOptions)
     }
     let statusCode = Int(startResponse.status.code)
     guard statusCode == 200,
@@ -279,18 +332,15 @@ extension StorageClient {
   fileprivate static func queryUploadStatus(
     httpClient: GoogleGax._HTTPClient,
     uploadId: String,
-    options: WriteObjectOptions
+    options: WriteObjectOptions,
+    timeout: WriteTimeoutContext,
+    remainingTime: Duration?
   ) async throws -> (status: ResumableUploadStatus, crc32cSeed: UInt32?) {
-    let queryRequest = try await buildQueryResumableUploadRequest(
-      httpClient: httpClient, uploadId: uploadId, options: options)
-    let queryResponse: _HTTPClientResponse
-    do {
-      queryResponse = try await queryRequest.execute()
-    } catch {
-      if let reqError = error as? RequestError {
-        throw reqError
-      }
-      throw RequestError.io(error)
+    let queryResponse = try await executeControlRequest(
+      timeout: timeout, remainingTime: remainingTime
+    ) {
+      try await buildQueryResumableUploadRequest(
+        httpClient: httpClient, uploadId: uploadId, options: options)
     }
 
     let statusCode = Int(queryResponse.status.code)
@@ -320,26 +370,26 @@ extension StorageClient {
     offset: UInt64,
     totalSize: UInt64?,
     options: WriteObjectOptions,
-    checksum: String?
+    checksum: String?,
+    timeout: WriteTimeoutContext,
+    remainingTime: Duration?
   ) async throws -> (status: ResumableUploadStatus, crc32cSeed: UInt32?) {
-    let uploadRequest = try await buildUploadChunkRequest(
-      httpClient: httpClient,
-      uploadId: uploadId,
-      data: data,
-      offset: offset,
-      totalSize: totalSize,
-      options: options,
-      checksum: checksum
-    )
-
     let uploadResponse: _HTTPClientResponse
-    do {
-      uploadResponse = try await uploadRequest.execute()
-    } catch {
-      if let reqError = error as? RequestError {
-        throw reqError
+    if data.isEmpty {
+      uploadResponse = try await executeControlRequest(
+        timeout: timeout, remainingTime: remainingTime
+      ) {
+        try await buildUploadChunkRequest(
+          httpClient: httpClient, uploadId: uploadId, data: data, offset: offset,
+          totalSize: totalSize, options: options, checksum: checksum)
       }
-      throw RequestError.io(error)
+    } else {
+      let uploadRequest = try await buildUploadChunkRequest(
+        httpClient: httpClient, uploadId: uploadId, data: data, offset: offset,
+        totalSize: totalSize, options: options, checksum: checksum)
+      do { uploadResponse = try await uploadRequest.execute() } catch {
+        throw (error as? RequestError) ?? .io(error)
+      }
     }
 
     let statusCode = Int(uploadResponse.status.code)
@@ -383,7 +433,9 @@ extension StorageClient {
     chunkSize: Int,
     totalSize: UInt64?,
     options: WriteObjectOptions,
-    maxBytesSent: inout UInt64
+    maxBytesSent: inout UInt64,
+    timeout: WriteTimeoutContext,
+    remainingTime: Duration?
   ) async throws -> (status: ResumableUploadStatus, crc32cSeed: UInt32?) {
     let chunkInfo = try await checksummedSource.readChunk(maxBytes: chunkSize)
     let chunk: ByteChunk
@@ -411,7 +463,9 @@ extension StorageClient {
       offset: committedBytes,
       totalSize: effectiveTotalSize,
       options: options,
-      checksum: checksum
+      checksum: checksum,
+      timeout: timeout,
+      remainingTime: remainingTime
     )
   }
 
@@ -489,7 +543,8 @@ extension StorageClient {
     metadata: WriteObjectMetadata?,
     options: WriteObjectOptions,
     resumeLoop: _ResumeLoop<WriteObjectDetails>,
-    resumeState: inout ResumeState<WriteObjectDetails>
+    resumeState: inout ResumeState<WriteObjectDetails>,
+    timeout: WriteTimeoutContext
   ) async throws -> String {
     if let id = currentUploadId {
       return id
@@ -502,14 +557,16 @@ extension StorageClient {
     // `options.idempotent`), so stamp the deduplication token once before the retry loop to
     // ensure every attempt at creating the session reuses the same `x-goog-gcs-idempotency-token`.
     let requestOptions = addIdempotencyToken(options.requestOptions)
-    let location = try await resumeLoop.run(state: &resumeState) { _ in
+    let location = try await resumeLoop.run(state: &resumeState) { remainingTime in
       try await startResumableSession(
         httpClient: httpClient,
         bucket: bucket,
         objectName: objectName,
         metadata: metadata,
         options: options,
-        requestOptions: requestOptions
+        requestOptions: requestOptions,
+        timeout: timeout,
+        remainingTime: remainingTime
       )
     }
     // Validate the session URI upfront before reading/seeking `source` or entering the chunk/status
@@ -534,10 +591,13 @@ extension StorageClient {
     options: WriteObjectOptions,
     isResumedSession: inout Bool,
     maxBytesSent: inout UInt64,
-    lastCommittedBytes: inout UInt64
+    lastCommittedBytes: inout UInt64,
+    timeout: WriteTimeoutContext,
+    remainingTime: Duration?
   ) async throws -> (status: ResumableUploadStatus, crc32cSeed: UInt32?) {
     let queryResult = try await queryUploadStatus(
-      httpClient: httpClient, uploadId: uploadId, options: options)
+      httpClient: httpClient, uploadId: uploadId, options: options,
+      timeout: timeout, remainingTime: remainingTime)
     if case .inprogress(let committedBytes) = queryResult.status {
       if isResumedSession {
         maxBytesSent = committedBytes
@@ -588,7 +648,8 @@ extension StorageClient {
     chunkSize: Int,
     totalSize: UInt64?,
     options: WriteObjectOptions,
-    resumeLoop: _ResumeLoop<WriteObjectDetails>
+    resumeLoop: _ResumeLoop<WriteObjectDetails>,
+    timeout: WriteTimeoutContext
   ) async throws -> Object {
     var uploadStatus = initialStatus
     var currentUploadId = uploadId
@@ -615,7 +676,8 @@ extension StorageClient {
       details: WriteObjectDetails(
         bytesWritten: initialBytes,
         totalBytes: totalSize
-      )
+      ),
+      start: timeout.clock.now()
     )
 
     while true {
@@ -627,7 +689,8 @@ extension StorageClient {
         metadata: metadata,
         options: options,
         resumeLoop: resumeLoop,
-        resumeState: &resumeState
+        resumeState: &resumeState,
+        timeout: timeout
       )
 
       if case .unknown = uploadStatus {
@@ -638,7 +701,9 @@ extension StorageClient {
             options: options,
             isResumedSession: &isResumedSession,
             maxBytesSent: &maxBytesSent,
-            lastCommittedBytes: &lastCommittedBytes
+            lastCommittedBytes: &lastCommittedBytes,
+            timeout: timeout,
+            remainingTime: resumeLoop.remainingTime(state: resumeState)
           )
           uploadStatus = queryResult.status
         } catch {
@@ -749,7 +814,9 @@ extension StorageClient {
             offset: chunkToSend.chunkStartOffset,
             totalSize: chunkToSend.effectiveTotalSize,
             options: options,
-            checksum: chunkToSend.checksum
+            checksum: chunkToSend.checksum,
+            timeout: timeout,
+            remainingTime: resumeLoop.remainingTime(state: resumeState)
           )
         } catch {
           try await resumeLoop.handleError(state: &resumeState, error: error)
@@ -817,7 +884,8 @@ extension StorageClient {
     chunkSize: Int?,
     totalSize: UInt64?,
     options: WriteObjectOptions,
-    resumeLoop: _ResumeLoop<WriteObjectDetails>
+    resumeLoop: _ResumeLoop<WriteObjectDetails>,
+    timeout: WriteTimeoutContext
   ) async throws -> Object {
     var options = options
     var uploadStatus = initialStatus
@@ -838,7 +906,8 @@ extension StorageClient {
       details: WriteObjectDetails(
         bytesWritten: initialBytes,
         totalBytes: totalSize
-      )
+      ),
+      start: timeout.clock.now()
     )
 
     while true {
@@ -850,7 +919,8 @@ extension StorageClient {
         metadata: metadata,
         options: options,
         resumeLoop: resumeLoop,
-        resumeState: &resumeState
+        resumeState: &resumeState,
+        timeout: timeout
       )
 
       if case .unknown = uploadStatus {
@@ -861,7 +931,9 @@ extension StorageClient {
             options: options,
             isResumedSession: &isResumedSession,
             maxBytesSent: &maxBytesSent,
-            lastCommittedBytes: &lastCommittedBytes
+            lastCommittedBytes: &lastCommittedBytes,
+            timeout: timeout,
+            remainingTime: resumeLoop.remainingTime(state: resumeState)
           )
           uploadStatus = queryResult.status
           crc32cSeed = queryResult.crc32cSeed
@@ -911,7 +983,9 @@ extension StorageClient {
                 offset: committedBytes,
                 totalSize: total,
                 options: options,
-                checksum: cs.finalizeChecksum()
+                checksum: cs.finalizeChecksum(),
+                timeout: timeout,
+                remainingTime: resumeLoop.remainingTime(state: resumeState)
               )
             } else {
               maxBytesSent = max(maxBytesSent, total)
@@ -934,7 +1008,9 @@ extension StorageClient {
               chunkSize: effectiveChunkSize,
               totalSize: totalSize,
               options: options,
-              maxBytesSent: &maxBytesSent
+              maxBytesSent: &maxBytesSent,
+              timeout: timeout,
+              remainingTime: resumeLoop.remainingTime(state: resumeState)
             )
             checksummedSource = cs
           }
@@ -976,10 +1052,15 @@ extension StorageClient {
     options: WriteObjectOptions = .default
   ) async throws -> Object {
     let effectiveOptions = options.withDefaults(self.options.writeObject)
+    let timeout = WriteTimeoutContext(
+      attemptTimeout: self.options.client.attemptTimeout, stallConfig: StallConfig(),
+      clock: self.clock
+    )
     let resumeLoop = _ResumeLoop(
       resumePolicy: effectiveOptions.resumePolicy
         ?? StorageResumePolicy<WriteObjectDetails>.defaultPolicy,
-      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy
+      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy,
+      clock: self.clock
     )
     let httpClient = self.inner
     var source = source
@@ -1001,7 +1082,8 @@ extension StorageClient {
         chunkSize: effectiveOptions.chunkSize,
         totalSize: totalSize,
         options: effectiveOptions,
-        resumeLoop: resumeLoop
+        resumeLoop: resumeLoop,
+        timeout: timeout
       )
     } catch is CancellationError {
       throw CancellationError()
