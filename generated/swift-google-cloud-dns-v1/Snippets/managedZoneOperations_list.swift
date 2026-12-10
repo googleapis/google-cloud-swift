@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudDNSV1
 
 func sample(client: ManagedZoneOperationsClient) async throws {

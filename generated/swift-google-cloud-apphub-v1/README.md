@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `AppHubClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAppHubV1
 import GoogleCloudLocation
 import GoogleIAMV1

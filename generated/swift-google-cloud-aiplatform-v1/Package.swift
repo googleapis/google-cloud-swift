@@ -112,6 +112,9 @@ let package = Package(
       name: "ScheduleService",
     ),
     .trait(
+      name: "SemanticGovernancePolicyService",
+    ),
+    .trait(
       name: "SessionService",
     ),
     .trait(
@@ -137,11 +140,6 @@ let package = Package(
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-api",
       path: "generated/swift-google-api",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
       from: "0.7.0"
     ),
     localOrRemotePackage(
@@ -186,7 +184,6 @@ let package = Package(
       name: "GoogleCloudAIPlatformV1",
       dependencies: [
         .product(name: "GoogleApi", package: "swift-google-api"),
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleCloudLocation", package: "swift-google-cloud-location"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleIAMV1", package: "swift-google-iam-v1"),

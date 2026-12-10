@@ -42,7 +42,6 @@ to learn about this library.
 The following example demonstrates using `AnswerRecordsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDialogflowV2
 import GoogleCloudLocation
 import GoogleLongRunning

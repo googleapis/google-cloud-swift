@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `ClusterManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudContainerV1
 
 #if hasAttribute(diagnose)

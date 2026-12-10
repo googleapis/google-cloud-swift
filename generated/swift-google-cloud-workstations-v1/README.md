@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `WorkstationsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudWorkstationsV1
 import GoogleIAMV1
 import GoogleLongRunning

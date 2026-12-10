@@ -29,7 +29,6 @@ to learn about this library.
 The following example demonstrates using `VectorSearchServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVectorSearchV1
 import GoogleCloudLocation
 import GoogleLongRunning

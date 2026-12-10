@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `SpeechClient`:
 
 ```swift
-import Foundation
 import GoogleCloudSpeechV2
 import GoogleCloudLocation
 import GoogleLongRunning

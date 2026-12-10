@@ -55,7 +55,7 @@ struct ImpersonatedServiceAccountParser: CredentialSourceParser {
       )
     }
 
-    let payloadUniverse = nonEmpty(payload.universeDomain).map(_UniverseDomain.init)
+    let payloadUniverse = _UniverseDomain(nonEmpty: payload.universeDomain)
     if let universeDomain, let payloadUniverse, universeDomain != payloadUniverse {
       throw CredentialsError.parseError(
         "The configured universe_domain (\(universeDomain)) does not match the impersonated_service_account universe_domain (\(payloadUniverse))."
@@ -63,7 +63,7 @@ struct ImpersonatedServiceAccountParser: CredentialSourceParser {
     }
     let effectiveUniverseDomain = universeDomain ?? payloadUniverse ?? .default
     if case let .string(sourceUniverseRaw)? = payload.sourceCredentials["universe_domain"],
-      let sourceUniverse = nonEmpty(sourceUniverseRaw).map(_UniverseDomain.init),
+      let sourceUniverse = _UniverseDomain(nonEmpty: sourceUniverseRaw),
       sourceUniverse != effectiveUniverseDomain
     {
       throw CredentialsError.parseError(
@@ -116,7 +116,6 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
   private let cache: TokenCache<ContinuousClock>
   let provider: ImpersonatedTokenProvider
   let quotaProjectID: String?
-  private let universeDomainOverride: _UniverseDomain?
 
   /// Initializes `ImpersonatedCredentials` for a target service account principal.
   init(
@@ -130,25 +129,23 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     httpClient: AuthHTTPClient = AuthHTTPClient(),
     retryConfiguration: RetryConfiguration = .defaultConfiguration
   ) throws {
-    let normalizedUniverse = nonEmpty(universeDomain).map(_UniverseDomain.init)
-    let effectiveUniverse = normalizedUniverse ?? .default
+    let normalizedUniverse = _UniverseDomain(nonEmpty: universeDomain)
     let resourceName = try Self.normalizeServiceAccountResourceName(targetPrincipal)
-    let resolvedURL = try effectiveUniverse.serviceURL(
-      service: "iamcredentials",
+    let endpoint = AuthServiceEndpoint.service(
+      "iamcredentials",
       path: "/v1/\(resourceName):generateAccessToken"
     )
+    // Eagerly validate that the configured universe domain can materialize a valid IAM URL.
+    _ = try endpoint.resolve(universeDomain: normalizedUniverse ?? .default)
 
     try self.init(
       sourceCredentials: sourceCredentials,
-      iamEndpointURL: resolvedURL,
-      iamHostHeader: nil,
-      targetResourceName: resourceName,
+      endpoint: endpoint,
       delegates: delegates,
       scopes: scopes,
       lifetime: lifetime,
       quotaProjectID: quotaProjectID,
       universeDomainOverride: normalizedUniverse,
-      effectiveUniverse: effectiveUniverse,
       httpClient: httpClient,
       retryConfiguration: retryConfiguration
     )
@@ -166,27 +163,22 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     httpClient: AuthHTTPClient = AuthHTTPClient(),
     retryConfiguration: RetryConfiguration = .defaultConfiguration
   ) throws {
-    let effectiveUniverse = _UniverseDomain.resolveAuth(universeDomain)
-    let resolvedEndpoint = try effectiveUniverse.validateServiceEndpoint(
+    let effectiveUniverse = _UniverseDomain.resolveAuth(configured: universeDomain)
+    let endpoint = try AuthServiceEndpoint.fixed(
       impersonationURLString,
-      service: "iamcredentials",
       settingName: "service_account_impersonation_url",
       requireNonRootPath: true,
-      allowQuery: false,
-      allowCustomHosts: false
+      allowQuery: false
     )
 
     try self.init(
       sourceCredentials: sourceCredentials,
-      iamEndpointURL: resolvedEndpoint.url,
-      iamHostHeader: resolvedEndpoint.hostHeader,
-      targetResourceName: nil,
+      endpoint: endpoint,
       delegates: delegates,
       scopes: scopes,
       lifetime: lifetime,
       quotaProjectID: quotaProjectID,
       universeDomainOverride: effectiveUniverse,
-      effectiveUniverse: effectiveUniverse,
       httpClient: httpClient,
       retryConfiguration: retryConfiguration
     )
@@ -194,15 +186,12 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
 
   private init(
     sourceCredentials: any CredentialsProvider,
-    iamEndpointURL: URL,
-    iamHostHeader: String?,
-    targetResourceName: String?,
+    endpoint: AuthServiceEndpoint,
     delegates: [String],
     scopes: [String],
     lifetime: Duration,
     quotaProjectID: String?,
     universeDomainOverride: _UniverseDomain?,
-    effectiveUniverse: _UniverseDomain,
     httpClient: AuthHTTPClient,
     retryConfiguration: RetryConfiguration
   ) throws {
@@ -213,8 +202,8 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     }
     let lifetimeDuration = try WKTDuration(seconds: lifetime.components.seconds)
 
-    if sourceCredentials is UserCredentials {
-      try UserCredentials.validateUniverseDomain(effectiveUniverse)
+    if let universeDomainOverride, sourceCredentials is UserCredentials {
+      try UserCredentials.validateUniverseDomain(universeDomainOverride)
     }
 
     let effectiveScopes =
@@ -222,13 +211,10 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     let normalizedDelegates = try delegates.map(Self.normalizeServiceAccountResourceName)
 
     self.quotaProjectID = nonEmpty(quotaProjectID)
-    self.universeDomainOverride = universeDomainOverride
 
     let provider = ImpersonatedTokenProvider(
       sourceCredentials: sourceCredentials,
-      iamEndpointURL: iamEndpointURL,
-      iamHostHeader: iamHostHeader,
-      targetResourceName: targetResourceName,
+      endpoint: endpoint,
       universeDomainOverride: universeDomainOverride,
       scopes: effectiveScopes,
       delegates: normalizedDelegates,
@@ -259,7 +245,7 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
   }
 
   func universeDomain() async throws -> _UniverseDomain {
-    if let override = self.universeDomainOverride {
+    if let override = self.provider.universeDomainOverride {
       return override
     }
     return try await self.provider.sourceCredentials.universeDomain()

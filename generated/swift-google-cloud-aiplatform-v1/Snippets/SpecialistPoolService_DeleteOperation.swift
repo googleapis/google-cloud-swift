@@ -17,7 +17,6 @@
 
 #if SpecialistPoolService
   // snippet.show
-  import Foundation
   import GoogleCloudAIPlatformV1
   import GoogleCloudLocation
   import GoogleIAMV1

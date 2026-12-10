@@ -1062,6 +1062,21 @@ public final class DesignCenterClient: Clients.DesignCenterProtocol, Sendable {
     try await self.inner.listSharedTemplateRevisions(request: request, options: options)
   }
 
+  /// Fetches the assessment report of a shared template revision if present.
+  ///
+  /// @Snippet(path: "DesignCenter_FetchSharedTemplateRevisionAssessmentReport")
+  ///
+  /// ## See Also
+  ///
+  /// - ``fetchSharedTemplateRevisionAssessmentReport(name:)``
+  /// - ``fetchSharedTemplateRevisionAssessmentReport(request:)``
+  public func fetchSharedTemplateRevisionAssessmentReport(
+    request: FetchSharedTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse {
+    try await self.inner.fetchSharedTemplateRevisionAssessmentReport(
+      request: request, options: options)
+  }
+
   /// Creates a template revision.
   ///
   /// @Snippet(path: "DesignCenter_CreateCatalogTemplateRevision")
@@ -1142,6 +1157,21 @@ public final class DesignCenterClient: Clients.DesignCenterProtocol, Sendable {
     request: ListCatalogTemplateRevisionsRequest, options: GoogleGax.RequestOptions
   ) async throws -> GoogleCloudDesignCenterV1.ListCatalogTemplateRevisionsResponse {
     try await self.inner.listCatalogTemplateRevisions(request: request, options: options)
+  }
+
+  /// Fetches the assessment report of a catalog template revision if present.
+  ///
+  /// @Snippet(path: "DesignCenter_FetchCatalogTemplateRevisionAssessmentReport")
+  ///
+  /// ## See Also
+  ///
+  /// - ``fetchCatalogTemplateRevisionAssessmentReport(name:)``
+  /// - ``fetchCatalogTemplateRevisionAssessmentReport(request:)``
+  public func fetchCatalogTemplateRevisionAssessmentReport(
+    request: FetchCatalogTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse {
+    try await self.inner.fetchCatalogTemplateRevisionAssessmentReport(
+      request: request, options: options)
   }
 
   /// Deletes a template revision.
@@ -2482,6 +2512,11 @@ extension Clients {
       request: ListSharedTemplateRevisionsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudDesignCenterV1.ListSharedTemplateRevisionsResponse
 
+    /// See `DesignCenterClient.fetchSharedTemplateRevisionAssessmentReport`.
+    func fetchSharedTemplateRevisionAssessmentReport(
+      request: FetchSharedTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse
+
     /// See `DesignCenterClient.createCatalogTemplateRevision`.
     func createCatalogTemplateRevision(
       request: CreateCatalogTemplateRevisionRequest, options: GoogleGax.RequestOptions
@@ -2501,6 +2536,12 @@ extension Clients {
     func listCatalogTemplateRevisions(
       request: ListCatalogTemplateRevisionsRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudDesignCenterV1.ListCatalogTemplateRevisionsResponse
+
+    /// See `DesignCenterClient.fetchCatalogTemplateRevisionAssessmentReport`.
+    func fetchCatalogTemplateRevisionAssessmentReport(
+      request: FetchCatalogTemplateRevisionAssessmentReportRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse
 
     /// See `DesignCenterClient.deleteCatalogTemplateRevision`.
     func deleteCatalogTemplateRevision(
@@ -5004,6 +5045,41 @@ extension Clients.DesignCenterProtocol {
     return self.listSharedTemplateRevisionsByItems(request: request)
   }
 
+  /// Fetches the assessment report of a shared template revision if present.
+  ///
+  /// @Snippet(path: "DesignCenter_FetchSharedTemplateRevisionAssessmentReport")
+  ///
+  /// ## See Also
+  ///
+  /// - ``DesignCenterClient/fetchSharedTemplateRevisionAssessmentReport(request:options:)``
+  public func fetchSharedTemplateRevisionAssessmentReport(
+    request: FetchSharedTemplateRevisionAssessmentReportRequest
+  ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse {
+    try await self.fetchSharedTemplateRevisionAssessmentReport(request: request, options: .init())
+  }
+
+  public func fetchSharedTemplateRevisionAssessmentReport(
+    request: FetchSharedTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Fetches the assessment report of a shared template revision if present.
+  ///
+  /// @Snippet(path: "DesignCenter_FetchSharedTemplateRevisionAssessmentReport")
+  ///
+  /// ## See Also
+  ///
+  /// - ``DesignCenterClient/fetchSharedTemplateRevisionAssessmentReport(request:options:)``
+  public func fetchSharedTemplateRevisionAssessmentReport(
+    name: Swift.String,
+  ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse {
+    let request = FetchSharedTemplateRevisionAssessmentReportRequest().with {
+      $0.name = name
+    }
+    return try await self.fetchSharedTemplateRevisionAssessmentReport(request: request)
+  }
+
   /// Creates a template revision.
   ///
   /// @Snippet(path: "DesignCenter_CreateCatalogTemplateRevision")
@@ -5165,6 +5241,41 @@ extension Clients.DesignCenterProtocol {
       $0.parent = parent
     }
     return self.listCatalogTemplateRevisionsByItems(request: request)
+  }
+
+  /// Fetches the assessment report of a catalog template revision if present.
+  ///
+  /// @Snippet(path: "DesignCenter_FetchCatalogTemplateRevisionAssessmentReport")
+  ///
+  /// ## See Also
+  ///
+  /// - ``DesignCenterClient/fetchCatalogTemplateRevisionAssessmentReport(request:options:)``
+  public func fetchCatalogTemplateRevisionAssessmentReport(
+    request: FetchCatalogTemplateRevisionAssessmentReportRequest
+  ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse {
+    try await self.fetchCatalogTemplateRevisionAssessmentReport(request: request, options: .init())
+  }
+
+  public func fetchCatalogTemplateRevisionAssessmentReport(
+    request: FetchCatalogTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+  ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse {
+    throw GoogleGax.RequestError.unimplemented
+  }
+
+  /// Fetches the assessment report of a catalog template revision if present.
+  ///
+  /// @Snippet(path: "DesignCenter_FetchCatalogTemplateRevisionAssessmentReport")
+  ///
+  /// ## See Also
+  ///
+  /// - ``DesignCenterClient/fetchCatalogTemplateRevisionAssessmentReport(request:options:)``
+  public func fetchCatalogTemplateRevisionAssessmentReport(
+    name: Swift.String,
+  ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse {
+    let request = FetchCatalogTemplateRevisionAssessmentReportRequest().with {
+      $0.name = name
+    }
+    return try await self.fetchCatalogTemplateRevisionAssessmentReport(request: request)
   }
 
   /// Deletes a template revision.

@@ -17,7 +17,6 @@
 
 #if SqlBackupsService
   // snippet.show
-  import Foundation
   import GoogleCloudSqlV1
   import GoogleWKT
 

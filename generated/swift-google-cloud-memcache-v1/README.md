@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `CloudMemcacheClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMemcacheV1
 import GoogleCloudLocation
 import GoogleLongRunning

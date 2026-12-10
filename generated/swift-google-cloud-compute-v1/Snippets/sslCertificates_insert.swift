@@ -17,7 +17,6 @@
 
 #if SslCertificates
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: SslCertificatesClient) async throws {

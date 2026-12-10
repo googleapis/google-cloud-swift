@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `ProductSearchClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVisionV1
 import GoogleLongRunning
 import GoogleWKT

@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `StorageBatchOperationsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudStorageBatchOperationsV1
 import GoogleCloudLocation
 import GoogleLongRunning

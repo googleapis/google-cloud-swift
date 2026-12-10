@@ -45,7 +45,6 @@
     public var selfLink: Swift.String? = nil
 
     /// Output only. [Output Only] Unreachable resources.
-    /// end_interface: MixerListResponseWithEtagBuilder
     public var unreachables: [Swift.String] = []
 
     /// [Output Only] Informational warning message.

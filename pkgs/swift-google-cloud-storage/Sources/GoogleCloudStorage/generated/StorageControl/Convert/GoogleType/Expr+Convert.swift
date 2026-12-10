@@ -14,12 +14,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-@_spi(GoogleCloudInternal) import GoogleGax
 internal import StorageControlProtos
 internal import SwiftProtobuf
 @_spi(GoogleCloudInternal) import GoogleType
 @_spi(GoogleCloudInternal) import GoogleWKT
-@_spi(GoogleCloudInternal) import GoogleWKTConvert
 
 extension GoogleType.Expr {
   internal typealias ProtoType = StorageControlProtos.Google_Type_Expr

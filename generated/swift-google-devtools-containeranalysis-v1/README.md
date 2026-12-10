@@ -26,7 +26,6 @@ to learn about this library.
 The following example demonstrates using `ContainerAnalysisClient`:
 
 ```swift
-import Foundation
 import GoogleCloudContainerAnalysisV1
 import GoogleIAMV1
 

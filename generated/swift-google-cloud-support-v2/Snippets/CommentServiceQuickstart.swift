@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudSupportV2
 
 func sample(organizationId: String, caseId: String, ) async throws {

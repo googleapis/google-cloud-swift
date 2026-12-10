@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `PoliciesClient`:
 
 ```swift
-import Foundation
 import GoogleIAMV2
 import GoogleLongRunning
 

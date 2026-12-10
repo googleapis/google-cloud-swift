@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `IAMPolicyClient`:
 
 ```swift
-import Foundation
 import GoogleIAMV1
 
 func sample() async throws {

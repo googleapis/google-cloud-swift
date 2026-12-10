@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudMonitoringV3
 
 #if hasAttribute(diagnose)

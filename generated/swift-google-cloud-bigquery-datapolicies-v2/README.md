@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `DataPolicyServiceClient`:
 
 ```swift
-import Foundation
 import GoogleBigQueryDataPoliciesV2
 import GoogleIAMV1
 import GoogleWKT

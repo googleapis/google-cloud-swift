@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `RapidMigrationAssessmentClient`:
 
 ```swift
-import Foundation
 import GoogleCloudRapidMigrationAssessmentV1
 import GoogleCloudLocation
 import GoogleLongRunning

@@ -1570,6 +1570,17 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
     /// have the same preference.
     public var rank: Swift.Int32? = nil
 
+    /// Optional. List of disks to be attached to instances created from this
+    /// selection. They override the disks specified in the instance properties.
+    public var disks: [AllocationPolicy.AttachedDisk] = []
+
+    /// Optional. Boot disk to be created and attached to instances created from
+    /// this selection. It overrides the boot disk specified in the instance
+    /// properties.
+    /// (e.g., overriding `boot` disk type to Hyperdisk for 4th-gen machine
+    /// types)
+    public var bootDisk: AllocationPolicy.Disk? = nil
+
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
     /// Initialize a new instance of `InstanceSelection`.
@@ -1597,10 +1608,14 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
 
       static let machineTypes = CodingKeys(stringValue: "machineTypes")
       static let rank = CodingKeys(stringValue: "rank")
+      static let disks = CodingKeys(stringValue: "disks")
+      static let bootDisk = CodingKeys(stringValue: "bootDisk")
 
       static let _knownKeys: Set<Swift.String> = [
         "machineTypes",
         "rank",
+        "disks",
+        "bootDisk",
       ]
     }
 
@@ -1610,6 +1625,12 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
         self.machineTypes = value
       }
       self.rank = try container.decodeIfPresent(Swift.Int32.self, forKey: .rank)
+      if let value = try container.decodeIfPresent(
+        [AllocationPolicy.AttachedDisk].self, forKey: .disks)
+      {
+        self.disks = value
+      }
+      self.bootDisk = try container.decodeIfPresent(AllocationPolicy.Disk.self, forKey: .bootDisk)
       for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
         self._unknownFields.json[key.stringValue] = try container.decode(
           GoogleWKT.WKTValue.self, forKey: key)
@@ -1620,6 +1641,8 @@ public struct AllocationPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(self.machineTypes, forKey: .machineTypes)
       try container.encodeIfPresent(self.rank, forKey: .rank)
+      try container.encode(self.disks, forKey: .disks)
+      try container.encodeIfPresent(self.bootDisk, forKey: .bootDisk)
       for (key, value) in self._unknownFields.json {
         try container.encode(value, forKey: CodingKeys(stringValue: key))
       }

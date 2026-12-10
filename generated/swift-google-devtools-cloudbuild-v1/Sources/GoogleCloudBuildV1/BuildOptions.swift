@@ -108,12 +108,24 @@ public struct BuildOptions: Codable, Equatable, GoogleWKT._AnyPackable,
   /// If true, JSON-formatted logs are parsed as structured logs.
   public var enableStructuredLogging: Swift.Bool = Swift.Bool()
 
+  /// Optional. Option to specify the Pub/Sub topic to receive build status
+  /// updates.
+  public var pubsubTopic: Swift.String = Swift.String()
+
   /// Optional. Option to specify which release or release channel
   /// (rapid|regular|stable) to use to run this build.
   public var workerRelease: Swift.String = Swift.String()
 
   /// Output only. Worker release resolved from the release channel.
   public var resolvedWorkerRelease: Swift.String = Swift.String()
+
+  /// Optional. Deprecated: Use
+  /// [PrivatePoolV1Config.WorkerConfig.ranked_machine_series][google.devtools.cloudbuild.v1.PrivatePoolV1Config.WorkerConfig.ranked_machine_series]
+  /// instead. This field has no effect.
+  ///
+  /// [google.devtools.cloudbuild.v1.PrivatePoolV1Config.WorkerConfig.ranked_machine_series]: <doc:PrivatePoolV1Config/WorkerConfig/rankedMachineSeries>
+  @available(*, deprecated)
+  public var rankedMachineSeries: [MachineSeries] = []
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
@@ -156,8 +168,10 @@ public struct BuildOptions: Codable, Equatable, GoogleWKT._AnyPackable,
     static let volumes = CodingKeys(stringValue: "volumes")
     static let defaultLogsBucketBehavior = CodingKeys(stringValue: "defaultLogsBucketBehavior")
     static let enableStructuredLogging = CodingKeys(stringValue: "enableStructuredLogging")
+    static let pubsubTopic = CodingKeys(stringValue: "pubsubTopic")
     static let workerRelease = CodingKeys(stringValue: "workerRelease")
     static let resolvedWorkerRelease = CodingKeys(stringValue: "resolvedWorkerRelease")
+    static let rankedMachineSeries = CodingKeys(stringValue: "rankedMachineSeries")
 
     static let _knownKeys: Set<Swift.String> = [
       "sourceProvenanceHash",
@@ -176,8 +190,10 @@ public struct BuildOptions: Codable, Equatable, GoogleWKT._AnyPackable,
       "volumes",
       "defaultLogsBucketBehavior",
       "enableStructuredLogging",
+      "pubsubTopic",
       "workerRelease",
       "resolvedWorkerRelease",
+      "rankedMachineSeries",
     ]
   }
 
@@ -245,12 +261,19 @@ public struct BuildOptions: Codable, Equatable, GoogleWKT._AnyPackable,
     {
       self.enableStructuredLogging = value
     }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .pubsubTopic) {
+      self.pubsubTopic = value
+    }
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .workerRelease) {
       self.workerRelease = value
     }
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .resolvedWorkerRelease)
     {
       self.resolvedWorkerRelease = value
+    }
+    if let value = try container.decodeIfPresent([MachineSeries].self, forKey: .rankedMachineSeries)
+    {
+      self.rankedMachineSeries = value
     }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -291,8 +314,10 @@ public struct BuildOptions: Codable, Equatable, GoogleWKT._AnyPackable,
       try container.encode(self.defaultLogsBucketBehavior, forKey: .defaultLogsBucketBehavior)
     }
     try container.encode(self.enableStructuredLogging, forKey: .enableStructuredLogging)
+    try container.encode(self.pubsubTopic, forKey: .pubsubTopic)
     try container.encode(self.workerRelease, forKey: .workerRelease)
     try container.encode(self.resolvedWorkerRelease, forKey: .resolvedWorkerRelease)
+    try container.encode(self.rankedMachineSeries, forKey: .rankedMachineSeries)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

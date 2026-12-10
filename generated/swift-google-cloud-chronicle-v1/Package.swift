@@ -30,11 +30,6 @@ let package = Package(
       from: "0.7.0"
     ),
     localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-backstory",
       path: "generated/swift-google-backstory",
       from: "0.7.0"
@@ -71,7 +66,6 @@ let package = Package(
       name: "GoogleCloudChronicleV1",
       dependencies: [
         .product(name: "GoogleApi", package: "swift-google-api"),
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleBackstory", package: "swift-google-backstory"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleLongRunning", package: "swift-google-longrunning"),

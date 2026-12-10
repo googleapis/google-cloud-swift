@@ -17,7 +17,6 @@
 
 #if ProjectViews
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: ProjectViewsClient) async throws {

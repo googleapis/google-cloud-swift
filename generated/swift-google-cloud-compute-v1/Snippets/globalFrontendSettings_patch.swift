@@ -17,7 +17,6 @@
 
 #if GlobalFrontendSettings
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: GlobalFrontendSettingsClient) async throws {

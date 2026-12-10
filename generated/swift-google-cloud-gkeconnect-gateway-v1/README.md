@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `GatewayControlClient`:
 
 ```swift
-import Foundation
 import GoogleCloudGKEConnectGatewayV1
 
 func sample() async throws {

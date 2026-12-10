@@ -18,7 +18,6 @@ to learn about this library.
 The following example demonstrates using `KeyDashboardServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudKMSInventoryV1
 import GoogleCloudKMSV1
 

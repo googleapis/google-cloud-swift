@@ -20,7 +20,6 @@
   public struct RoutersGetNamedSetResponse: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
-    /// end_interface: MixerGetResponseWithEtagBuilder
     public var etag: Swift.String? = nil
 
     public var resource: NamedSet? = nil

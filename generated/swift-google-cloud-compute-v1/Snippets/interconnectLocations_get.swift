@@ -17,7 +17,6 @@
 
 #if InterconnectLocations
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: InterconnectLocationsClient) async throws {

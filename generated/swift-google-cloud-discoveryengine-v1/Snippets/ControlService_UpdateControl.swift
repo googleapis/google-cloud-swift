@@ -17,7 +17,6 @@
 
 #if ControlService
   // snippet.show
-  import Foundation
   import GoogleCloudDiscoveryEngineV1
   import GoogleLongRunning
   import GoogleWKT

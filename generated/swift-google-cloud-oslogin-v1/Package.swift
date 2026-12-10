@@ -25,11 +25,6 @@ let package = Package(
   ],
   dependencies: [
     localOrRemotePackage(
-      url: "https://github.com/googleapis/swift-google-auth",
-      path: "pkgs/swift-google-auth",
-      from: "0.7.0"
-    ),
-    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-oslogin-common",
       path: "generated/swift-google-cloud-oslogin-common",
       from: "0.7.0"
@@ -50,7 +45,6 @@ let package = Package(
     .target(
       name: "GoogleCloudOSLoginV1",
       dependencies: [
-        .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleCloudOSLoginCommon", package: "swift-google-cloud-oslogin-common"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleWKT", package: "swift-google-wkt"),

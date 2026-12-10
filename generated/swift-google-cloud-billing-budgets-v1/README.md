@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `BudgetServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBillingBudgetsV1
 import GoogleWKT
 

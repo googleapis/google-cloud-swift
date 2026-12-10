@@ -17,7 +17,6 @@
 
 #if RegionDiskTypes
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionDiskTypesClient) async throws {

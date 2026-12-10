@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `CloudBillingClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBillingV1
 import GoogleIAMV1
 import GoogleWKT

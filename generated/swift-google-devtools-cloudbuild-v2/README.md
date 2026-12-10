@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `RepositoryManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudBuildV2
 import GoogleIAMV1
 import GoogleLongRunning

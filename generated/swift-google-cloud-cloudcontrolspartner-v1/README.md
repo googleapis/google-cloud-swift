@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `CloudControlsPartnerCoreClient`:
 
 ```swift
-import Foundation
 import GoogleCloudControlsPartnerV1
 import GoogleWKT
 

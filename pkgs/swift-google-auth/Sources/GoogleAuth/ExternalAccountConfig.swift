@@ -135,8 +135,8 @@ public struct ExternalAccountConfig: Sendable {
   ///   - audience: The STS audience identifier URI.
   ///   - subjectTokenType: The RFC 8693 token type URI of the subject token.
   ///   - tokenURL: Optional `https` STS token exchange endpoint override. When `nil`, defaults to
-  ///     `https://sts.<universeDomain>/v1/token`. When set, must use `https` and must not target a
-  ///     conflicting Google STS universe domain.
+  ///     `https://sts.<universeDomain>/v1/token`. When set, must be a valid `https` URL without
+  ///     userinfo or fragment and is used verbatim without universe-domain substitution.
   public init(
     credentialSource: CredentialSource,
     audience: String,

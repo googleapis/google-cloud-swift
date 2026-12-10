@@ -17,7 +17,6 @@
 
 #if LicenseConfigService
   // snippet.show
-  import Foundation
   import GoogleCloudDiscoveryEngineV1
   import GoogleLongRunning
   import GoogleWKT

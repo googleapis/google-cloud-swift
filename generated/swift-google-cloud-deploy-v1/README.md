@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `CloudDeployClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDeployV1
 import GoogleCloudLocation
 import GoogleIAMV1

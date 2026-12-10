@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `LoggingServiceV2Client`:
 
 ```swift
-import Foundation
 import GoogleCloudLoggingV2
 import GoogleApi
 import GoogleLongRunning

@@ -33,7 +33,6 @@ to learn about this library.
 The following example demonstrates using `CatalogServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudRetailV2
 import GoogleLongRunning
 import GoogleWKT

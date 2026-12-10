@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `LiveVideoAnalyticsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVideoAIV1
 import GoogleCloudLocation
 import GoogleLongRunning

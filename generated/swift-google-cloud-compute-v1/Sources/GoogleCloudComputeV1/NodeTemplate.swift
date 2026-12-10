@@ -78,7 +78,7 @@
     ///    - *[Default]* RESTART_NODE_ON_ANY_SERVER:
     ///    Restarts VMs on any available
     ///    physical server
-    ///    - RESTART_NODE_ON_MINIMAL_SERVER: Restarts VMs on the same
+    ///    - RESTART_NODE_ON_MINIMAL_SERVERS: Restarts VMs on the same
     ///    physical server whenever possible
     ///
     ///

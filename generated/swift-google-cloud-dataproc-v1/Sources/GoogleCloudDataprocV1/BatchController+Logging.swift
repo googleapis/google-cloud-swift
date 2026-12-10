@@ -111,6 +111,343 @@ extension Clients {
         })
     }
 
+    public func searchSparkApplications(
+      request: SearchSparkApplicationsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplications",
+        action: {
+          (r: SearchSparkApplicationsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SearchSparkApplicationsResponse
+          in
+          return try await self.inner.searchSparkApplications(request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplication(
+      request: AccessSparkApplicationRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplication",
+        action: {
+          (r: AccessSparkApplicationRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.AccessSparkApplicationResponse
+          in
+          return try await self.inner.accessSparkApplication(request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationJobs(
+      request: SearchSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationJobsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationJobs",
+        action: {
+          (r: SearchSparkApplicationJobsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SearchSparkApplicationJobsResponse
+          in
+          return try await self.inner.searchSparkApplicationJobs(request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationJob(
+      request: AccessSparkApplicationJobRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationJobResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationJob",
+        action: {
+          (r: AccessSparkApplicationJobRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.AccessSparkApplicationJobResponse
+          in
+          return try await self.inner.accessSparkApplicationJob(request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationStages(
+      request: SearchSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStagesResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationStages",
+        action: {
+          (r: SearchSparkApplicationStagesRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SearchSparkApplicationStagesResponse
+          in
+          return try await self.inner.searchSparkApplicationStages(request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationStageAttempts(
+      request: SearchSparkApplicationStageAttemptsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationStageAttempts",
+        action: {
+          (r: SearchSparkApplicationStageAttemptsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptsResponse
+          in
+          return try await self.inner.searchSparkApplicationStageAttempts(request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationStageAttempt(
+      request: AccessSparkApplicationStageAttemptRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageAttemptResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationStageAttempt",
+        action: {
+          (r: AccessSparkApplicationStageAttemptRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.AccessSparkApplicationStageAttemptResponse
+          in
+          return try await self.inner.accessSparkApplicationStageAttempt(request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationStageAttemptTasks(
+      request: SearchSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptTasksResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationStageAttemptTasks",
+        action: {
+          (r: SearchSparkApplicationStageAttemptTasksRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleCloudDataprocV1.SearchSparkApplicationStageAttemptTasksResponse
+          in
+          return try await self.inner.searchSparkApplicationStageAttemptTasks(
+            request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationExecutors(
+      request: SearchSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationExecutors",
+        action: {
+          (r: SearchSparkApplicationExecutorsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorsResponse
+          in
+          return try await self.inner.searchSparkApplicationExecutors(request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationExecutorStageSummary(
+      request: SearchSparkApplicationExecutorStageSummaryRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorStageSummaryResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationExecutorStageSummary",
+        action: {
+          (r: SearchSparkApplicationExecutorStageSummaryRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleCloudDataprocV1.SearchSparkApplicationExecutorStageSummaryResponse
+          in
+          return try await self.inner.searchSparkApplicationExecutorStageSummary(
+            request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationSqlQueries(
+      request: SearchSparkApplicationSqlQueriesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationSqlQueriesResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationSqlQueries",
+        action: {
+          (r: SearchSparkApplicationSqlQueriesRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SearchSparkApplicationSqlQueriesResponse
+          in
+          return try await self.inner.searchSparkApplicationSqlQueries(request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationSqlQuery(
+      request: AccessSparkApplicationSqlQueryRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlQueryResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationSqlQuery",
+        action: {
+          (r: AccessSparkApplicationSqlQueryRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.AccessSparkApplicationSqlQueryResponse
+          in
+          return try await self.inner.accessSparkApplicationSqlQuery(request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationSqlSparkPlanGraph(
+      request: AccessSparkApplicationSqlSparkPlanGraphRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlSparkPlanGraphResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationSqlSparkPlanGraph",
+        action: {
+          (r: AccessSparkApplicationSqlSparkPlanGraphRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleCloudDataprocV1.AccessSparkApplicationSqlSparkPlanGraphResponse
+          in
+          return try await self.inner.accessSparkApplicationSqlSparkPlanGraph(
+            request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationStageRddOperationGraph(
+      request: AccessSparkApplicationStageRddOperationGraphRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationStageRddOperationGraphResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationStageRddOperationGraph",
+        action: {
+          (r: AccessSparkApplicationStageRddOperationGraphRequest, o: GoogleGax.RequestOptions)
+            async throws
+            -> GoogleCloudDataprocV1.AccessSparkApplicationStageRddOperationGraphResponse
+          in
+          return try await self.inner.accessSparkApplicationStageRddOperationGraph(
+            request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationEnvironmentInfo(
+      request: AccessSparkApplicationEnvironmentInfoRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationEnvironmentInfoResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationEnvironmentInfo",
+        action: {
+          (r: AccessSparkApplicationEnvironmentInfoRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleCloudDataprocV1.AccessSparkApplicationEnvironmentInfoResponse
+          in
+          return try await self.inner.accessSparkApplicationEnvironmentInfo(request: r, options: o)
+        })
+    }
+
+    public func summarizeSparkApplicationJobs(
+      request: SummarizeSparkApplicationJobsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationJobsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "summarizeSparkApplicationJobs",
+        action: {
+          (r: SummarizeSparkApplicationJobsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SummarizeSparkApplicationJobsResponse
+          in
+          return try await self.inner.summarizeSparkApplicationJobs(request: r, options: o)
+        })
+    }
+
+    public func summarizeSparkApplicationStages(
+      request: SummarizeSparkApplicationStagesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStagesResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "summarizeSparkApplicationStages",
+        action: {
+          (r: SummarizeSparkApplicationStagesRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SummarizeSparkApplicationStagesResponse
+          in
+          return try await self.inner.summarizeSparkApplicationStages(request: r, options: o)
+        })
+    }
+
+    public func summarizeSparkApplicationStageAttemptTasks(
+      request: SummarizeSparkApplicationStageAttemptTasksRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStageAttemptTasksResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "summarizeSparkApplicationStageAttemptTasks",
+        action: {
+          (r: SummarizeSparkApplicationStageAttemptTasksRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationStageAttemptTasksResponse
+          in
+          return try await self.inner.summarizeSparkApplicationStageAttemptTasks(
+            request: r, options: o)
+        })
+    }
+
+    public func summarizeSparkApplicationExecutors(
+      request: SummarizeSparkApplicationExecutorsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SummarizeSparkApplicationExecutorsResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "summarizeSparkApplicationExecutors",
+        action: {
+          (r: SummarizeSparkApplicationExecutorsRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.SummarizeSparkApplicationExecutorsResponse
+          in
+          return try await self.inner.summarizeSparkApplicationExecutors(request: r, options: o)
+        })
+    }
+
+    public func searchSparkApplicationNativeSqlQueries(
+      request: SearchSparkApplicationNativeSqlQueriesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.SearchSparkApplicationNativeSqlQueriesResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "searchSparkApplicationNativeSqlQueries",
+        action: {
+          (r: SearchSparkApplicationNativeSqlQueriesRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleCloudDataprocV1.SearchSparkApplicationNativeSqlQueriesResponse
+          in
+          return try await self.inner.searchSparkApplicationNativeSqlQueries(request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationNativeSqlQuery(
+      request: AccessSparkApplicationNativeSqlQueryRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeSqlQueryResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationNativeSqlQuery",
+        action: {
+          (r: AccessSparkApplicationNativeSqlQueryRequest, o: GoogleGax.RequestOptions) async throws
+            -> GoogleCloudDataprocV1.AccessSparkApplicationNativeSqlQueryResponse
+          in
+          return try await self.inner.accessSparkApplicationNativeSqlQuery(request: r, options: o)
+        })
+    }
+
+    public func accessSparkApplicationNativeBuildInfo(
+      request: AccessSparkApplicationNativeBuildInfoRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeBuildInfoResponse {
+      try await self._intercept(
+        request: request,
+        options: options,
+        name: "accessSparkApplicationNativeBuildInfo",
+        action: {
+          (r: AccessSparkApplicationNativeBuildInfoRequest, o: GoogleGax.RequestOptions)
+            async throws -> GoogleCloudDataprocV1.AccessSparkApplicationNativeBuildInfoResponse
+          in
+          return try await self.inner.accessSparkApplicationNativeBuildInfo(request: r, options: o)
+        })
+    }
+
     public func setIamPolicy(
       request: GoogleIAMV1.SetIamPolicyRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleIAMV1.Policy {

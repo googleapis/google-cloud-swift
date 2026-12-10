@@ -23,7 +23,6 @@ to learn about this library.
 The following example demonstrates using `TraceServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudTraceV1
 
 func sample() async throws {

@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudMonitoringDashboardV1
 
 func sample(client: DashboardsServiceClient, parent: String) async throws {

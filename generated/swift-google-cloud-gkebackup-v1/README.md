@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `BackupForGKEClient`:
 
 ```swift
-import Foundation
 import GoogleCloudGKEBackupV1
 import GoogleCloudLocation
 import GoogleIAMV1

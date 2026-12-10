@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `ManagedKafkaClient`:
 
 ```swift
-import Foundation
 import GoogleCloudManagedKafkaV1
 import GoogleCloudLocation
 import GoogleLongRunning

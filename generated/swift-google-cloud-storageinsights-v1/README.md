@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `StorageInsightsClient`:
 
 ```swift
-import Foundation
 import GoogleCloudStorageInsightsV1
 import GoogleCloudLocation
 import GoogleLongRunning

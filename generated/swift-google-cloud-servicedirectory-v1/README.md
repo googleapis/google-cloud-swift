@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `RegistrationServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudServiceDirectoryV1
 import GoogleCloudLocation
 import GoogleIAMV1

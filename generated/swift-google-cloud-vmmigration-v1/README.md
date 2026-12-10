@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `VmMigrationClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVMMigrationV1
 import GoogleCloudLocation
 import GoogleLongRunning

@@ -108,6 +108,14 @@ public struct PrivatePoolV1Config: Codable, Equatable, GoogleWKT._AnyPackable,
     /// If left blank, Cloud Build will use a sensible default.
     public var machineType: Swift.String = Swift.String()
 
+    /// Optional. Ranked list (earlier items have higher priority) of Machine
+    /// Series to consider when provisioning worker VMs. The pool's requirements
+    /// will be matched to a [pre-sized machine
+    /// type](/compute/docs/general-purpose-machines)
+    /// which is available in the pool's region. If left blank, Cloud Build will
+    /// use a sensible default.
+    public var rankedMachineSeries: [MachineSeries] = []
+
     /// Size of the disk attached to the worker, in GB.
     /// See [Worker pool config
     /// file](https://cloud.google.com/build/docs/private-pools/worker-pool-config-file-schema).
@@ -149,12 +157,14 @@ public struct PrivatePoolV1Config: Codable, Equatable, GoogleWKT._AnyPackable,
       init?(intValue: Swift.Int) { nil }
 
       static let machineType = CodingKeys(stringValue: "machineType")
+      static let rankedMachineSeries = CodingKeys(stringValue: "rankedMachineSeries")
       static let diskSizeGb = CodingKeys(stringValue: "diskSizeGb")
       static let enableNestedVirtualization = CodingKeys(stringValue: "enableNestedVirtualization")
       static let workerRelease = CodingKeys(stringValue: "workerRelease")
 
       static let _knownKeys: Set<Swift.String> = [
         "machineType",
+        "rankedMachineSeries",
         "diskSizeGb",
         "enableNestedVirtualization",
         "workerRelease",
@@ -165,6 +175,11 @@ public struct PrivatePoolV1Config: Codable, Equatable, GoogleWKT._AnyPackable,
       let container = try decoder.container(keyedBy: CodingKeys.self)
       if let value = try container.decodeIfPresent(Swift.String.self, forKey: .machineType) {
         self.machineType = value
+      }
+      if let value = try container.decodeIfPresent(
+        [MachineSeries].self, forKey: .rankedMachineSeries)
+      {
+        self.rankedMachineSeries = value
       }
       if let value = try container.decodeIfPresent(Swift.Int64.self, forKey: .diskSizeGb) {
         self.diskSizeGb = value
@@ -183,6 +198,7 @@ public struct PrivatePoolV1Config: Codable, Equatable, GoogleWKT._AnyPackable,
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
       try container.encode(self.machineType, forKey: .machineType)
+      try container.encode(self.rankedMachineSeries, forKey: .rankedMachineSeries)
       try container.encode(self.diskSizeGb, forKey: .diskSizeGb)
       try container.encodeIfPresent(
         self.enableNestedVirtualization, forKey: .enableNestedVirtualization)

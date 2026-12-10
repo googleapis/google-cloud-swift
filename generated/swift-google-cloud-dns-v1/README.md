@@ -30,7 +30,6 @@ to learn about this library.
 The following example demonstrates using `DnsKeysClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDNSV1
 
 func sample() async throws {

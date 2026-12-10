@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `CloudShellServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudShellV1
 import GoogleLongRunning
 

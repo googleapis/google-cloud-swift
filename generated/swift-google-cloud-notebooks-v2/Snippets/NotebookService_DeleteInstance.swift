@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudNotebooksV2
 import GoogleCloudLocation
 import GoogleIAMV1

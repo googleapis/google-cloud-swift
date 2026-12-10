@@ -67,9 +67,74 @@ extension Clients {
       request: RunBuildTriggerRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation
 
+    func receiveGitHubDotComWebhook(
+      request: WebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
+    func receiveRegionalWebhook(
+      request: RegionalWebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
+    func receiveWebhook(
+      request: WebhookRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
     func receiveTriggerWebhook(
       request: ReceiveTriggerWebhookRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleCloudBuildV1.ReceiveTriggerWebhookResponse
+
+    func createBitbucketServerConfig(
+      request: CreateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func updateBitbucketServerConfig(
+      request: UpdateBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func getBitbucketServerConfig(
+      request: GetBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.BitbucketServerConfig
+
+    func listBitbucketServerConfigs(
+      request: ListBitbucketServerConfigsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListBitbucketServerConfigsResponse
+
+    func deleteBitbucketServerConfig(
+      request: DeleteBitbucketServerConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func listBitbucketServerRepositories(
+      request: ListBitbucketServerRepositoriesRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListBitbucketServerRepositoriesResponse
+
+    func removeBitbucketServerConnectedRepository(
+      request: RemoveBitbucketServerConnectedRepositoryRequest, options: GoogleGax.RequestOptions
+    ) async throws
+
+    func batchCreateBitbucketServerConnectedRepositories(
+      request: BatchCreateBitbucketServerConnectedRepositoriesRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func createGitHubEnterpriseConfig(
+      request: CreateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func updateGitHubEnterpriseConfig(
+      request: UpdateGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
+
+    func getGitHubEnterpriseConfig(
+      request: GetGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.GitHubEnterpriseConfig
+
+    func listGitHubEnterpriseConfigs(
+      request: ListGithubEnterpriseConfigsRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudBuildV1.ListGithubEnterpriseConfigsResponse
+
+    func deleteGitHubEnterpriseConfig(
+      request: DeleteGitHubEnterpriseConfigRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleLongRunning.Operation
 
     func createWorkerPool(
       request: CreateWorkerPoolRequest, options: GoogleGax.RequestOptions

@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudBigtableAdminV2
 import GoogleIAMV1
 import GoogleLongRunning

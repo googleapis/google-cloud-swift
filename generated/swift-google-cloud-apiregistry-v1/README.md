@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `CloudApiRegistryClient`:
 
 ```swift
-import Foundation
 import GoogleCloudApiRegistryV1
 import GoogleCloudLocation
 

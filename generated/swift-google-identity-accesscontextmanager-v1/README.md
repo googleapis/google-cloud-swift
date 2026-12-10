@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `AccessContextManagerClient`:
 
 ```swift
-import Foundation
 import GoogleIdentityAccessContextManagerV1
 import GoogleIAMV1
 import GoogleLongRunning

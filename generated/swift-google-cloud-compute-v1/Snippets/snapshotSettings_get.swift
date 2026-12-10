@@ -17,7 +17,6 @@
 
 #if SnapshotSettings
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: SnapshotSettingsClient) async throws {

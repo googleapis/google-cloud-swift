@@ -298,6 +298,9 @@ extension StorageClient {
       let object = try await handleObjectResponse(response: queryResponse)
       return (.done(object), nil)
     } else if statusCode == 308 {
+      if hasDisallowedRedirectLocation(httpClient: httpClient, headers: queryResponse.headers) {
+        throw await queryResponse.decodeError()
+      }
       let queryStatus = try parseResumableUploadQueryStatus(from: queryResponse.headers)
       // We need to drain the data in the response to release the underlying resources. We can ignore
       // any errors because the the information we wanted is already captured.
@@ -347,6 +350,9 @@ extension StorageClient {
       let object = try await handleObjectResponse(response: uploadResponse)
       return (.done(object), nil)
     } else if statusCode == 308 {
+      if hasDisallowedRedirectLocation(httpClient: httpClient, headers: uploadResponse.headers) {
+        throw await uploadResponse.decodeError()
+      }
       let chunkEnd = offset + UInt64(data.count)
       let queryStatus = try parseResumableUploadQueryStatus(
         from: uploadResponse.headers,
@@ -358,6 +364,22 @@ extension StorageClient {
           statusCode: statusCode,
           message:
             "Server reported committed offset \(queryStatus.nextOffset) outside chunk range [\(offset), \(chunkEnd)]"
+        )
+      }
+      // Reject a 308 on an empty finalization PUT, a Range-less 308 on a finalizing chunk (which
+      // indicates an RFC 7538 308 Permanent Redirect rather than a partial commit), or a
+      // zero-progress 308 on a non-empty chunk so intermediary 308 responses cannot spin the
+      // upload loop indefinitely.
+      let isRangelessFinalizing308 =
+        totalSize.map {
+          chunkEnd >= $0 && uploadResponse.headers.first(name: "Range") == nil
+        } ?? false
+      if data.isEmpty || isRangelessFinalizing308 || queryStatus.nextOffset == offset {
+        await uploadResponse.drain()
+        throw WriteObjectError.unexpectedServerResponse(
+          statusCode: statusCode,
+          message:
+            "Server returned HTTP 308 without advancing or finalizing upload at offset \(offset)"
         )
       }
       // We need to drain the data in the response to release the underlying resources. We can ignore
@@ -451,7 +473,18 @@ extension StorageClient {
       try source.validate(object: object)
       return (.done(object), nil)
     } else if statusCode == 308 {
+      if hasDisallowedRedirectLocation(httpClient: httpClient, headers: uploadResponse.headers) {
+        throw await uploadResponse.decodeError()
+      }
       let queryStatus = try parseResumableUploadQueryStatus(from: uploadResponse.headers)
+      guard queryStatus.nextOffset > offset && queryStatus.nextOffset <= totalSize else {
+        await uploadResponse.drain()
+        throw WriteObjectError.unexpectedServerResponse(
+          statusCode: statusCode,
+          message:
+            "Server returned HTTP 308 without advancing stream upload (reported offset \(queryStatus.nextOffset), expected (\(offset), \(totalSize)])"
+        )
+      }
       await uploadResponse.drain()
       return (.inprogress(queryStatus.nextOffset), queryStatus.crc32cSeed)
     } else if uploadResponse.isError() {
@@ -1166,6 +1199,27 @@ extension StorageClient {
     )
     request.setBody(stream: streamSource, length: contentLength)
     return request
+  }
+
+  /// Returns `true` if `headers` contains a `Location` header targeting a scheme, host, port, or
+  /// universe domain outside the client's validated endpoint (indicating an RFC 7538 `308 Permanent
+  /// Redirect` rather than a GCS `308 Resume Incomplete` response).
+  fileprivate static func hasDisallowedRedirectLocation(
+    httpClient: GoogleGax._HTTPClient,
+    headers: NIOHTTP1.HTTPHeaders
+  ) -> Bool {
+    guard let location = headers.first(name: "Location") else {
+      return false
+    }
+    do {
+      // Throws unless `location` is an absolute URI matching the client's scheme, port, host, and
+      // universe-domain rules, distinguishing a disallowed redirect from a GCS `308 Resume
+      // Incomplete` that echoes the upload session URI.
+      try httpClient.validateRequestURI(location)
+      return false
+    } catch {
+      return true
+    }
   }
 
   /// Parses the next expected upload byte offset and optional running CRC32C seed from a `308

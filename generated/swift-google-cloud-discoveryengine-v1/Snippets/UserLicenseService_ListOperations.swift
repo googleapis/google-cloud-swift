@@ -17,7 +17,6 @@
 
 #if UserLicenseService
   // snippet.show
-  import Foundation
   import GoogleCloudDiscoveryEngineV1
   import GoogleLongRunning
 

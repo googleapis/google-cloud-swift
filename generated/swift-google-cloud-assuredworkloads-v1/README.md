@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `AssuredWorkloadsServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAssuredWorkloadsV1
 import GoogleLongRunning
 import GoogleWKT

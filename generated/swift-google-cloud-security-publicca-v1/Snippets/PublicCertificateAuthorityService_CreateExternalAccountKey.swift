@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudSecurityPublicCAV1
 
 func sample(client: PublicCertificateAuthorityServiceClient, projectId: String, locationId: String)

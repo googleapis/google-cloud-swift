@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `AMLClient`:
 
 ```swift
-import Foundation
 import GoogleCloudFinancialServicesV1
 import GoogleCloudLocation
 import GoogleLongRunning

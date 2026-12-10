@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudEventarcPublishingV1
 
 func sample() async throws {

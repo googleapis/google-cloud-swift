@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `DatastreamClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDatastreamV1
 import GoogleCloudLocation
 import GoogleLongRunning

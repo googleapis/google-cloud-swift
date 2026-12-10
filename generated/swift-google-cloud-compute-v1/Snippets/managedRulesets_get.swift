@@ -17,7 +17,6 @@
 
 #if ManagedRulesets
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: ManagedRulesetsClient) async throws {

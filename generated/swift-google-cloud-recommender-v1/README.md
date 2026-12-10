@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `RecommenderClient`:
 
 ```swift
-import Foundation
 import GoogleCloudRecommenderV1
 import GoogleWKT
 

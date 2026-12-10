@@ -17,7 +17,6 @@
 
 #if Deployments
   // snippet.show
-  import Foundation
   import GoogleCloudDialogflowCXV3
   import GoogleCloudLocation
   import GoogleLongRunning

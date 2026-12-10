@@ -17,7 +17,6 @@
 
 #if RegionInstanceGroups
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: RegionInstanceGroupsClient) async throws {

@@ -27,6 +27,13 @@ public struct TokenManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
   /// This number will increase when minting and decrease when burning.
   public var issuedTokens: CurrencyValue? = nil
 
+  /// Output only. The ID of the active currency operator for this token
+  /// manager's currency.
+  public var currencyOperatorId: Swift.String = Swift.String()
+
+  /// Output only. The ID of the clearinghouse for this token manager's currency.
+  public var clearinghouseId: Swift.String = Swift.String()
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `TokenManagerDetails`.
@@ -54,10 +61,14 @@ public struct TokenManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
 
     static let issuanceLimit = CodingKeys(stringValue: "issuanceLimit")
     static let issuedTokens = CodingKeys(stringValue: "issuedTokens")
+    static let currencyOperatorId = CodingKeys(stringValue: "currencyOperatorId")
+    static let clearinghouseId = CodingKeys(stringValue: "clearinghouseId")
 
     static let _knownKeys: Set<Swift.String> = [
       "issuanceLimit",
       "issuedTokens",
+      "currencyOperatorId",
+      "clearinghouseId",
     ]
   }
 
@@ -65,6 +76,12 @@ public struct TokenManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     let container = try decoder.container(keyedBy: CodingKeys.self)
     self.issuanceLimit = try container.decodeIfPresent(CurrencyValue.self, forKey: .issuanceLimit)
     self.issuedTokens = try container.decodeIfPresent(CurrencyValue.self, forKey: .issuedTokens)
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .currencyOperatorId) {
+      self.currencyOperatorId = value
+    }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .clearinghouseId) {
+      self.clearinghouseId = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -75,6 +92,8 @@ public struct TokenManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encodeIfPresent(self.issuanceLimit, forKey: .issuanceLimit)
     try container.encodeIfPresent(self.issuedTokens, forKey: .issuedTokens)
+    try container.encode(self.currencyOperatorId, forKey: .currencyOperatorId)
+    try container.encode(self.clearinghouseId, forKey: .clearinghouseId)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `TranscoderServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVideoTranscoderV1
 
 func sample(parent: String, ) async throws {

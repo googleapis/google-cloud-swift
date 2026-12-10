@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `ServiceManagerClient`:
 
 ```swift
-import Foundation
 import GoogleApiServiceManagementV1
 import GoogleApi
 import GoogleIAMV1

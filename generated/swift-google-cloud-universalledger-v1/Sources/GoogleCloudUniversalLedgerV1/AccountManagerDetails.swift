@@ -27,6 +27,10 @@ public struct AccountManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
   /// this account manager.
   public var tokenManagerId: Swift.String = Swift.String()
 
+  /// Output only. The ID of the active currency operator for this account
+  /// manager's currency.
+  public var currencyOperatorId: Swift.String = Swift.String()
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `AccountManagerDetails`.
@@ -54,10 +58,12 @@ public struct AccountManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
 
     static let numAccounts = CodingKeys(stringValue: "numAccounts")
     static let tokenManagerId = CodingKeys(stringValue: "tokenManagerId")
+    static let currencyOperatorId = CodingKeys(stringValue: "currencyOperatorId")
 
     static let _knownKeys: Set<Swift.String> = [
       "numAccounts",
       "tokenManagerId",
+      "currencyOperatorId",
     ]
   }
 
@@ -69,6 +75,9 @@ public struct AccountManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent(Swift.String.self, forKey: .tokenManagerId) {
       self.tokenManagerId = value
     }
+    if let value = try container.decodeIfPresent(Swift.String.self, forKey: .currencyOperatorId) {
+      self.currencyOperatorId = value
+    }
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -79,6 +88,7 @@ public struct AccountManagerDetails: Codable, Equatable, GoogleWKT._AnyPackable,
     var container = encoder.container(keyedBy: CodingKeys.self)
     try container.encode(self.numAccounts, forKey: .numAccounts)
     try container.encode(self.tokenManagerId, forKey: .tokenManagerId)
+    try container.encode(self.currencyOperatorId, forKey: .currencyOperatorId)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudBillingV1
 
 func sample(client: CloudCatalogClient) async throws {

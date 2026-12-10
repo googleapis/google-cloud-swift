@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `DataTransferServiceClient`:
 
 ```swift
-import Foundation
 import GoogleBigQueryDataTransferV1
 import GoogleCloudLocation
 import GoogleWKT

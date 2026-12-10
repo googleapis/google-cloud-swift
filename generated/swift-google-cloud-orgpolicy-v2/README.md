@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `OrgPolicyClient`:
 
 ```swift
-import Foundation
 import GoogleCloudOrgPolicyV2
 import GoogleWKT
 

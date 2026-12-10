@@ -24,7 +24,6 @@ to learn about this library.
 The following example demonstrates using `BinauthzManagementServiceV1Client`:
 
 ```swift
-import Foundation
 import GoogleCloudBinaryAuthorizationV1
 import GoogleIAMV1
 

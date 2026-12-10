@@ -2711,6 +2711,60 @@ extension Clients {
     }
 
     @concurrent
+    public func fetchSharedTemplateRevisionAssessmentReport(
+      request: FetchSharedTemplateRevisionAssessmentReportRequest, options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse
+    {
+      let (path, query, configure) = try {
+        () throws -> (Swift.String, [URLQueryItem], (inout GoogleGax._HTTPClientRequest) -> Void) in
+        if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+          guard
+            let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/spaces/"), .singleWildcard, .literal("/sharedTemplates/"),
+                .singleWildcard, .literal("/revisions/"), .singleWildcard,
+              ],
+              fieldName: "name")
+          else {
+            return nil
+          }
+          let path = "/v1/\(pathVariable0):fetchAssessmentReport"
+          let query = [
+            URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+          ]
+          return (path, query)
+        }() {
+          return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+        }
+        var paths: [GoogleGax.PathMismatch] = []
+        do {
+          var builder = GoogleGax._PathMismatchBuilder()
+          builder.maybeAdd(
+            request.name as Swift.String?,
+            matching: [
+              .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+              .literal("/spaces/"), .singleWildcard, .literal("/sharedTemplates/"), .singleWildcard,
+              .literal("/revisions/"), .singleWildcard,
+            ],
+            fieldName: "name",
+            expecting: "projects/*/locations/*/spaces/*/sharedTemplates/*/revisions/*"
+          )
+          paths.append(builder.build())
+        }
+        throw GoogleGax.RequestError.binding(GoogleGax.BindingError(paths: paths))
+      }()
+      var req = try await self.inner.newRequest(
+        percentEncodedPath: path, query: query, options: options)
+      configure(&req)
+      return try await req.rpc(
+        GoogleCloudDesignCenterV1.FetchSharedTemplateRevisionAssessmentReportResponse.self,
+        timeout: options.attemptTimeout
+      ).get()
+    }
+
+    @concurrent
     public func createCatalogTemplateRevision(
       request: CreateCatalogTemplateRevisionRequest, options: GoogleGax.RequestOptions
     ) async throws -> GoogleLongRunning.Operation {
@@ -2875,6 +2929,61 @@ extension Clients {
       configure(&req)
       return try await req.rpc(
         GoogleCloudDesignCenterV1.ListCatalogTemplateRevisionsResponse.self,
+        timeout: options.attemptTimeout
+      ).get()
+    }
+
+    @concurrent
+    public func fetchCatalogTemplateRevisionAssessmentReport(
+      request: FetchCatalogTemplateRevisionAssessmentReportRequest,
+      options: GoogleGax.RequestOptions
+    ) async throws -> GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse
+    {
+      let (path, query, configure) = try {
+        () throws -> (Swift.String, [URLQueryItem], (inout GoogleGax._HTTPClientRequest) -> Void) in
+        if let candidate = try { () throws -> (Swift.String, [URLQueryItem])? in
+          guard
+            let pathVariable0 = try GoogleGax._RoutingMatcher.pathValue(
+              request.name as Swift.String?,
+              matching: [
+                .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+                .literal("/spaces/"), .singleWildcard, .literal("/catalogs/"), .singleWildcard,
+                .literal("/templates/"), .singleWildcard, .literal("/revisions/"), .singleWildcard,
+              ],
+              fieldName: "name")
+          else {
+            return nil
+          }
+          let path = "/v1/\(pathVariable0):fetchAssessmentReport"
+          let query = [
+            URLQueryItem(name: "$alt", value: "json;enum-encoding=int")
+          ]
+          return (path, query)
+        }() {
+          return (candidate.0, candidate.1, { $0.setMethod(.GET) })
+        }
+        var paths: [GoogleGax.PathMismatch] = []
+        do {
+          var builder = GoogleGax._PathMismatchBuilder()
+          builder.maybeAdd(
+            request.name as Swift.String?,
+            matching: [
+              .literal("projects/"), .singleWildcard, .literal("/locations/"), .singleWildcard,
+              .literal("/spaces/"), .singleWildcard, .literal("/catalogs/"), .singleWildcard,
+              .literal("/templates/"), .singleWildcard, .literal("/revisions/"), .singleWildcard,
+            ],
+            fieldName: "name",
+            expecting: "projects/*/locations/*/spaces/*/catalogs/*/templates/*/revisions/*"
+          )
+          paths.append(builder.build())
+        }
+        throw GoogleGax.RequestError.binding(GoogleGax.BindingError(paths: paths))
+      }()
+      var req = try await self.inner.newRequest(
+        percentEncodedPath: path, query: query, options: options)
+      configure(&req)
+      return try await req.rpc(
+        GoogleCloudDesignCenterV1.FetchCatalogTemplateRevisionAssessmentReportResponse.self,
         timeout: options.attemptTimeout
       ).get()
     }

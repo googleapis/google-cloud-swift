@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `OsConfigServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudOSConfigV1
 import GoogleLongRunning
 import GoogleWKT

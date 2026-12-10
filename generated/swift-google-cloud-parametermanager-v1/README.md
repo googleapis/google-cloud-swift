@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `ParameterManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudParameterManagerV1
 import GoogleCloudLocation
 import GoogleWKT

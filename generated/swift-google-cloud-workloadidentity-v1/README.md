@@ -17,7 +17,6 @@ to learn about this library.
 The following example demonstrates using `WorkloadIdentityClient`:
 
 ```swift
-import Foundation
 import GoogleCloudWorkloadIdentityV1
 import GoogleCloudLocation
 import GoogleLongRunning

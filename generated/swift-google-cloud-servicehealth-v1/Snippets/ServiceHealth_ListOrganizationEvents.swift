@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudServiceHealthV1
 import GoogleCloudLocation
 

@@ -17,7 +17,6 @@
 
 #if Addresses
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample(client: AddressesClient) async throws {

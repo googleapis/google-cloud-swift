@@ -17,7 +17,6 @@
 
 #if HttpsHealthChecks
   // snippet.show
-  import Foundation
   import GoogleCloudComputeV1
 
   func sample() async throws {

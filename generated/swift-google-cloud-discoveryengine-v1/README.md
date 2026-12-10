@@ -45,7 +45,6 @@ to learn about this library.
 The following example demonstrates using `AclConfigServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDiscoveryEngineV1
 import GoogleLongRunning
 

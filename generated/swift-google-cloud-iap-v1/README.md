@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `IdentityAwareProxyAdminServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudIAPV1
 import GoogleIAMV1
 import GoogleWKT

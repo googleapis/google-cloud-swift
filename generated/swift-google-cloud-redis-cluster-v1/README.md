@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `CloudRedisClusterClient`:
 
 ```swift
-import Foundation
 import GoogleCloudRedisClusterV1
 import GoogleCloudLocation
 import GoogleLongRunning

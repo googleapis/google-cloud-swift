@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `VideoIntelligenceServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudVideoIntelligenceV1
 import GoogleLongRunning
 

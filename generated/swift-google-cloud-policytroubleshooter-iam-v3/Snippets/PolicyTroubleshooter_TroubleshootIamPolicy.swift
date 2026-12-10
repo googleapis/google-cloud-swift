@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudPolicyTroubleshooterIAMV3
 
 func sample(client: PolicyTroubleshooterClient) async throws {

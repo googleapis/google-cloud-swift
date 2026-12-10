@@ -129,6 +129,12 @@ import Testing
     "file:///etc/passwd",
     "ftp://storage.googleapis.com",
     "://storage.googleapis.com",
+    "https://[private.googleapis.com]",
+    "https://[]",
+    "[private.googleapis.com]",
+    "[]",
+    "::1",
+    "http://[fe80::1%25eth0]:8080",
   ]) func badEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
@@ -160,6 +166,12 @@ import Testing
     "file:///etc/passwd",
     "ftp://storage.googleapis.com",
     "://storage.googleapis.com",
+    "https://[private.googleapis.com]",
+    "https://[]",
+    "[private.googleapis.com]",
+    "[]",
+    "::1",
+    "http://[fe80::1%25eth0]:8080",
   ]) func badDefaultEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
@@ -219,5 +231,59 @@ import Testing
       )
       c.close()
     }
+  }
+
+  @Test(arguments: [
+    (
+      endpoint: "http://[::1]:8080",
+      wantHost: "::1",
+      wantPort: 8080,
+      wantIsSecure: false,
+      wantAuthority: "[::1]:8080"
+    ),
+    (
+      endpoint: "https://[::1]",
+      wantHost: "::1",
+      wantPort: 443,
+      wantIsSecure: true,
+      wantAuthority: "[::1]"
+    ),
+    (
+      endpoint: "[::1]:8080",
+      wantHost: "::1",
+      wantPort: 8080,
+      wantIsSecure: true,
+      wantAuthority: "[::1]:8080"
+    ),
+    (
+      endpoint: "[::1]",
+      wantHost: "::1",
+      wantPort: 443,
+      wantIsSecure: true,
+      wantAuthority: "[::1]"
+    ),
+  ])
+  func ipv6EndpointsResolveUnbracketedHostAndBracketedAuthority(
+    endpoint: String,
+    wantHost: String,
+    wantPort: Int,
+    wantIsSecure: Bool,
+    wantAuthority: String
+  ) throws {
+    let credentials = try Credentials(configuration: .anonymous)
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+      $0.endpoint = endpoint
+    }
+    let client = try _GRPCClient(
+      from: options,
+      withDefaultEndpoint: "https://example.googleapis.com",
+      environment: [:]
+    )
+    defer { client.close() }
+    #expect(client.endpoint.host == wantHost)
+    #expect(client.endpoint.port == wantPort)
+    #expect(client.endpoint.isSecure == wantIsSecure)
+    #expect(client.endpoint.authority == wantAuthority)
   }
 }

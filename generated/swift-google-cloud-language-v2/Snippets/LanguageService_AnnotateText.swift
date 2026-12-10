@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudLanguageV2
 
 func sample(client: LanguageServiceClient) async throws {

@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `AgentRegistryEndpointClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAgentRegistryEndpointV1
 import GoogleCloudAgentRegistryV1
 

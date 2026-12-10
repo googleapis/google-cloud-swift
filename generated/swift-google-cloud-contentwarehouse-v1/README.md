@@ -22,7 +22,6 @@ to learn about this library.
 The following example demonstrates using `DocumentLinkServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudContentWarehouseV1
 import GoogleLongRunning
 

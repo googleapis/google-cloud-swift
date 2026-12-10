@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `AuditManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAuditManagerV1
 import GoogleCloudLocation
 import GoogleLongRunning

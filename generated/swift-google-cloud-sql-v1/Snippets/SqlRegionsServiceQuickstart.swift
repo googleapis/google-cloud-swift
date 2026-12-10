@@ -17,7 +17,6 @@
 
 #if SqlRegionsService
   // snippet.show
-  import Foundation
   import GoogleCloudSqlV1
 
   func sample() async throws {

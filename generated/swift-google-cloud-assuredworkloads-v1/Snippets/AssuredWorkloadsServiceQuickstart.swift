@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudAssuredWorkloadsV1
 import GoogleLongRunning
 import GoogleWKT

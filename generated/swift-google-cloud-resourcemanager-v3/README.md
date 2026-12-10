@@ -26,7 +26,6 @@ to learn about this library.
 The following example demonstrates using `FoldersClient`:
 
 ```swift
-import Foundation
 import GoogleCloudResourceManagerV3
 import GoogleIAMV1
 import GoogleLongRunning

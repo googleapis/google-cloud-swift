@@ -18,7 +18,6 @@ to learn about this library.
 The following example demonstrates using `NetworkServicesClient`:
 
 ```swift
-import Foundation
 import GoogleCloudNetworkServicesV1
 import GoogleCloudLocation
 import GoogleIAMV1

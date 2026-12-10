@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `DocumentProcessorServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudDocumentAIV1
 import GoogleCloudLocation
 import GoogleLongRunning

@@ -296,51 +296,6 @@
       "Product": "Batch API"
     }
   ],
-  "swift-google-cloud-beyondcorp-appconnections-v1": [
-    {
-      "PkgName": "swift-google-cloud-beyondcorp-appconnections-v1",
-      "Language": "Swift",
-      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-beyondcorp-appconnections-v1/0.7.0/documentation",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnections API"
-    }
-  ],
-  "swift-google-cloud-beyondcorp-appconnectors-v1": [
-    {
-      "PkgName": "swift-google-cloud-beyondcorp-appconnectors-v1",
-      "Language": "Swift",
-      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-beyondcorp-appconnectors-v1/0.7.0/documentation",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppConnectors API"
-    }
-  ],
-  "swift-google-cloud-beyondcorp-appgateways-v1": [
-    {
-      "PkgName": "swift-google-cloud-beyondcorp-appgateways-v1",
-      "Language": "Swift",
-      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-beyondcorp-appgateways-v1/0.7.0/documentation",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp AppGateways API"
-    }
-  ],
-  "swift-google-cloud-beyondcorp-clientconnectorservices-v1": [
-    {
-      "PkgName": "swift-google-cloud-beyondcorp-clientconnectorservices-v1",
-      "Language": "Swift",
-      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-beyondcorp-clientconnectorservices-v1/0.7.0/documentation",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientConnectorServices API"
-    }
-  ],
-  "swift-google-cloud-beyondcorp-clientgateways-v1": [
-    {
-      "PkgName": "swift-google-cloud-beyondcorp-clientgateways-v1",
-      "Language": "Swift",
-      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-beyondcorp-clientgateways-v1/0.7.0/documentation",
-      "APIShortname": "beyondcorp",
-      "Product": "BeyondCorp ClientGateways API"
-    }
-  ],
   "swift-google-cloud-biglake-v1": [
     {
       "PkgName": "swift-google-cloud-biglake-v1",
@@ -447,15 +402,6 @@
       "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-binaryauthorization-v1/0.7.0/documentation",
       "APIShortname": "binaryauthorization",
       "Product": "Binary Authorization API"
-    }
-  ],
-  "swift-google-cloud-blockchainnodeengine-v1": [
-    {
-      "PkgName": "swift-google-cloud-blockchainnodeengine-v1",
-      "Language": "Swift",
-      "DocsURL": "https://swiftpackageindex.com/googleapis/swift-google-cloud-blockchainnodeengine-v1/0.7.0/documentation",
-      "APIShortname": "blockchainnodeengine",
-      "Product": "Blockchain Node Engine API"
     }
   ],
   "swift-google-cloud-certificatemanager-v1": [

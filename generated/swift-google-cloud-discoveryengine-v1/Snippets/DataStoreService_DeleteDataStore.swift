@@ -17,7 +17,6 @@
 
 #if DataStoreService
   // snippet.show
-  import Foundation
   import GoogleCloudDiscoveryEngineV1
   import GoogleIAMV1
   import GoogleLongRunning

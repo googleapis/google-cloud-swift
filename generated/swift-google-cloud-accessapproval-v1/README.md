@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `AccessApprovalClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAccessApprovalV1
 import GoogleWKT
 

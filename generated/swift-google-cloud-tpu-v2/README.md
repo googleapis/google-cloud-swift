@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `TpuClient`:
 
 ```swift
-import Foundation
 import GoogleCloudTpuV2
 import GoogleCloudLocation
 import GoogleLongRunning

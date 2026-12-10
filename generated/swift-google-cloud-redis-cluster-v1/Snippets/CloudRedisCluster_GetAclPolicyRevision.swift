@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudRedisClusterV1
 import GoogleCloudLocation
 import GoogleLongRunning

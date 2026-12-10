@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `EdgeNetworkClient`:
 
 ```swift
-import Foundation
 import GoogleCloudEdgeNetworkV1
 import GoogleCloudLocation
 import GoogleLongRunning

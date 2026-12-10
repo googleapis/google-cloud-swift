@@ -16,7 +16,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleCloudIAPV1
 
 func sample(client: IdentityAwareProxyOAuthServiceClient) async throws {

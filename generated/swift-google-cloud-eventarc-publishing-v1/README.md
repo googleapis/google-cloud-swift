@@ -20,7 +20,6 @@ to learn about this library.
 The following example demonstrates using `PublisherClient`:
 
 ```swift
-import Foundation
 import GoogleCloudEventarcPublishingV1
 
 func sample() async throws {

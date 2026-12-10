@@ -21,7 +21,6 @@ to learn about this library.
 The following example demonstrates using `WorkloadManagerClient`:
 
 ```swift
-import Foundation
 import GoogleCloudWorkloadManagerV1
 import GoogleCloudLocation
 import GoogleLongRunning

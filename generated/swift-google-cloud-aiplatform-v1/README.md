@@ -42,6 +42,7 @@ to learn about this library.
 - `ReasoningEngineExecutionServiceClient`: A service for executing queries on Reasoning Engine. (enabled by the `ReasoningEngineExecutionService` trait)
 - `ReasoningEngineServiceClient`: A service for managing Vertex AI's Reasoning Engines. (enabled by the `ReasoningEngineService` trait)
 - `ScheduleServiceClient`: A service for creating and managing Vertex AI's Schedule resources to periodically launch shceudled runs to make API calls. (enabled by the `ScheduleService` trait)
+- `SemanticGovernancePolicyServiceClient`: Manages SemanticGovernancePolicies. (enabled by the `SemanticGovernancePolicyService` trait)
 - `SessionServiceClient`: The service that manages Vertex Session related resources. (enabled by the `SessionService` trait)
 - `SpecialistPoolServiceClient`: A service for creating and managing Customer SpecialistPools. (enabled by the `SpecialistPoolService` trait)
 - `TensorboardServiceClient`: TensorboardService. (enabled by the `TensorboardService` trait)
@@ -54,7 +55,6 @@ to learn about this library.
 The following example demonstrates using `PredictionServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudAIPlatformV1
 import GoogleApi
 import GoogleCloudLocation
@@ -138,6 +138,7 @@ To enable additional traits alongside the defaults, specify them in `Package.swi
 | `ReasoningEngineExecutionService` | No | `ReasoningEngineExecutionServiceClient` |
 | `ReasoningEngineService` | No | `ReasoningEngineServiceClient` |
 | `ScheduleService` | No | `ScheduleServiceClient` |
+| `SemanticGovernancePolicyService` | No | `SemanticGovernancePolicyServiceClient` |
 | `SessionService` | No | `SessionServiceClient` |
 | `SpecialistPoolService` | No | `SpecialistPoolServiceClient` |
 | `TensorboardService` | No | `TensorboardServiceClient` |

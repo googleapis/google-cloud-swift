@@ -19,7 +19,6 @@ to learn about this library.
 The following example demonstrates using `DashboardsServiceClient`:
 
 ```swift
-import Foundation
 import GoogleCloudMonitoringDashboardV1
 
 func sample(parent: String, ) async throws {
