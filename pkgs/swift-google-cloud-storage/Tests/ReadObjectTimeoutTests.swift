@@ -850,4 +850,78 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
     #expect(mock.attempts.map(\.timeout) == [.seconds(7), .seconds(7)])
     #expect(clock.sleepDurations.withLock { $0 }.isEmpty)
   }
+
+  @Test func realWithTimeLimitClampsReadTimeoutsAndAttributesExpiryWithoutRecycling() async throws {
+    // Subcase 1: Handshake clamping & expiry with real StorageResumePolicy.defaultPolicy.withTimeLimit.
+    let clock1 = TestClock()
+    let mock1 = TimeoutTestHTTPMock { _, _, _, _ in
+      clock1.advance(by: .seconds(4))
+      throw HTTPClientError.deadlineExceeded
+    }
+    let (client1, holder1) = try makeTimeoutTestClient(
+      clock: clock1, attemptTimeout: .seconds(15), mock: mock1)
+    let handle1 = client1.readObject(
+      from: "bucket",
+      object: "obj",
+      options: ReadObjectOptions().with {
+        $0.resumePolicy = StorageResumePolicy<ReadObjectDetails>.defaultPolicy
+          .withTimeLimit(.seconds(4))
+      },
+      attemptTimeout: .seconds(15),
+      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+    )
+
+    let err1 = await expectError(ReadObjectError.self) { try await readAll(handle1) }
+    #expect(mock1.attempts.map(\.timeout) == [.seconds(4)])
+    #expect(holder1.currentGeneration == 0)
+    if case .requestError(.exhausted(.elapsedTime(_, .io(let inner)))) = err1 {
+      #expect((inner as? HTTPClientError) == .deadlineExceeded)
+    } else {
+      Issue.record("Expected pre-body .exhausted(.elapsedTime), got \(String(describing: err1))")
+    }
+
+    // Subcase 2: Mid-stream clamping & expiry with real withTimeLimit.
+    let clock2 = RecordingClock()
+    let mock2 = TimeoutTestHTTPMock { _, _, _, _ in
+      let stream = AsyncThrowingStream<ByteBuffer, any Error> { continuation in
+        continuation.yield(ByteBuffer(string: "hello"))
+      }
+      return HTTPClientResponse(
+        status: .ok, headers: ["Content-Length": "100"], body: .stream(stream))
+    }
+    let (client2, holder2) = try makeTimeoutTestClient(
+      clock: clock2, attemptTimeout: .seconds(15), mock: mock2)
+    let handle2 = client2.readObject(
+      from: "bucket",
+      object: "obj",
+      options: ReadObjectOptions().with {
+        $0.checksums = .off
+        $0.resumePolicy = StorageResumePolicy<ReadObjectDetails>.defaultPolicy
+          .withTimeLimit(.seconds(4))
+      },
+      attemptTimeout: .seconds(15),
+      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+    )
+
+    let firstChunkReceived = WaitSignal()
+    let readTask = Task {
+      for try await _ in handle2.body {
+        firstChunkReceived.fire()
+      }
+    }
+    await firstChunkReceived.wait()
+    await clock2.sleeperWaiting()
+    #expect(clock2.sleepDurations.withLock { $0 } == [.seconds(4), .seconds(4)])
+    clock2.advance(by: .seconds(4))
+
+    let err2 = await expectError(ReadObjectError.self) { try await readTask.value }
+    #expect(holder2.currentGeneration == 0)
+    if case .resumeFailed(let bytes, .exhausted(.elapsedTime)) = err2 {
+      #expect(bytes == 5)
+    } else {
+      Issue.record(
+        "Expected post-header .resumeFailed(bytesReceived: 5, .exhausted), got \(String(describing: err2))"
+      )
+    }
+  }
 }

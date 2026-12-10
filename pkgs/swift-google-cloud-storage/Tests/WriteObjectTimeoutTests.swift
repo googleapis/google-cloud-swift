@@ -1069,4 +1069,56 @@ private func makeWriteTimeoutClient(
     #expect(holder.currentGeneration == 0)
     #expect(onErrorCalls.withLock { $0 } == 0)
   }
+
+  @Test func realWithTimeLimitClampsUploadTimeoutAndAttributesExpiryWithoutRecycling()
+    async throws
+  {
+    let clock = TestClock()
+    let payload = Data(repeating: 0xBB, count: 1024)
+    let bodyStarted = WriteSignal()
+
+    let mock = WriteTimeoutHTTPMock(consumeBody: false) { _, _, request, _ in
+      if let body = request.body {
+        var it = body.makeAsyncIterator()
+        _ = try await it.next()
+        bodyStarted.fire()
+        try await clock.sleep(for: .seconds(999))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+
+    let (client, holder) = try makeWriteTimeoutClient(clock: clock, mock: mock)
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 10 * 1024 * 1024
+      $0.checksums = .off
+      $0.idempotent = true
+      $0.resumePolicy = StorageResumePolicy<WriteObjectDetails>.defaultPolicy
+        .withTimeLimit(.seconds(4))
+    }
+
+    let task = Task {
+      try await client.writeObject(
+        BytesSource(data: payload),
+        to: "bucket",
+        as: "real-time-limit",
+        options: options,
+        attemptTimeout: .seconds(15),
+        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+      )
+    }
+
+    await bodyStarted.wait()
+    await clock.sleeperWaiting(count: 2)
+    clock.advance(by: .seconds(4))
+
+    let err = await expectUploadError { try await task.value }
+    #expect(holder.currentGeneration == 0)
+    #expect(mock.attempts.map(\.timeout) == [.seconds(4)])
+    if case .requestError(.exhausted(.elapsedTime)) = err {
+    } else {
+      Issue.record(
+        "Expected .requestError(.exhausted(.elapsedTime)), got \(String(describing: err))")
+    }
+  }
 }
