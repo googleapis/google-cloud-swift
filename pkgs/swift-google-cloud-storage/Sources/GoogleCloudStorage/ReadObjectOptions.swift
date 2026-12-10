@@ -332,6 +332,26 @@ public struct ReadObjectOptions: Sendable {
   /// [Service Usage Consumer]: https://cloud.google.com/service-usage/docs/access-control
   public var quotaProject: String? = nil
 
+  /// Default progress-based stall timeout for object downloads (`10 MiB/s` over `120` seconds).
+  public static let defaultStallTimeout = TransferStallTimeout()
+
+  /// Overrides the per-attempt timeout for initial and resumed HTTP `GET` handshake requests.
+  ///
+  /// This timeout covers connection setup and waiting for the initial HTTP response headers.
+  /// Once headers arrive, streaming body reads are governed by ``stallTimeout`` instead.
+  ///
+  /// When `nil` (the default), the operation inherits ``StorageClientOptions/readObject``'s
+  /// `attemptTimeout`, and then ``StorageClientOptions/client``'s `attemptTimeout` (which defaults
+  /// to `15` seconds).
+  public var attemptTimeout: Duration? = nil
+
+  /// Overrides the progress-based stall timeout for streaming download payload reads.
+  ///
+  /// When `nil` (the default), the operation inherits ``StorageClientOptions/readObject``'s
+  /// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
+  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this read.
+  public var stallTimeout: TransferStallTimeout? = nil
+
   /// Default configuration options.
   public static var `default`: ReadObjectOptions { ReadObjectOptions() }
 
@@ -360,6 +380,8 @@ extension ReadObjectOptions {
     copy.resumePolicy = self.resumePolicy ?? defaults.resumePolicy
     copy.backoffPolicy = self.backoffPolicy ?? defaults.backoffPolicy
     copy.quotaProject = self.quotaProject ?? defaults.quotaProject
+    copy.attemptTimeout = self.attemptTimeout ?? defaults.attemptTimeout
+    copy.stallTimeout = self.stallTimeout ?? defaults.stallTimeout ?? Self.defaultStallTimeout
     return copy
   }
 

@@ -54,11 +54,16 @@ import Testing
     #expect(defaultOptions.resumePolicy == nil)
     #expect(defaultOptions.backoffPolicy == nil)
     #expect(defaultOptions.quotaProject == nil)
+    #expect(defaultOptions.attemptTimeout == nil)
+    #expect(defaultOptions.stallTimeout == nil)
+    #expect(ReadObjectOptions.defaultStallTimeout == TransferStallTimeout())
 
     let effectiveOptions = defaultOptions.withDefaults(.default)
     #expect(effectiveOptions.range == .entire)
     #expect(effectiveOptions.enableDecompressiveTranscoding == true)
     #expect(effectiveOptions.checksums == .default)
+    #expect(effectiveOptions.attemptTimeout == nil)
+    #expect(effectiveOptions.stallTimeout == ReadObjectOptions.defaultStallTimeout)
   }
 
   @Test func readObjectOptionsWithBuilder() throws {
@@ -286,6 +291,8 @@ import Testing
       $0.resumePolicy = NeverResume<ReadObjectDetails>()
       $0.backoffPolicy = ExponentialBackoff()
       $0.quotaProject = "default-download-quota"
+      $0.attemptTimeout = .seconds(12)
+      $0.stallTimeout = TransferStallTimeout(minimumRateBytesPerSecond: 1024, timeout: .seconds(30))
     }
 
     let resolved = ReadObjectOptions().withDefaults(defaults)
@@ -299,6 +306,10 @@ import Testing
     #expect(resolved.backoffPolicy is ExponentialBackoff)
     #expect(resolved.quotaProject == "default-download-quota")
     #expect(resolved.requestOptions.quotaProject == "default-download-quota")
+    #expect(resolved.attemptTimeout == .seconds(12))
+    #expect(
+      resolved.stallTimeout
+        == TransferStallTimeout(minimumRateBytesPerSecond: 1024, timeout: .seconds(30)))
   }
 
   @Test func readObjectOptionsWithDefaultsOverridesAllProperties() throws {
@@ -314,6 +325,8 @@ import Testing
       $0.resumePolicy = NeverResume<ReadObjectDetails>()
       $0.backoffPolicy = ExponentialBackoff()
       $0.quotaProject = "default-download-quota"
+      $0.attemptTimeout = .seconds(12)
+      $0.stallTimeout = TransferStallTimeout(minimumRateBytesPerSecond: 1024, timeout: .seconds(30))
     }
 
     let options = ReadObjectOptions().with {
@@ -325,6 +338,8 @@ import Testing
       $0.checksums = .default
       $0.resumePolicy = AlwaysResume<ReadObjectDetails>.unbounded()
       $0.quotaProject = "override-download-quota"
+      $0.attemptTimeout = .seconds(5)
+      $0.stallTimeout = .disabled
     }
 
     let resolved = options.withDefaults(defaults)
@@ -338,5 +353,7 @@ import Testing
     #expect(resolved.backoffPolicy is ExponentialBackoff)
     #expect(resolved.quotaProject == "override-download-quota")
     #expect(resolved.requestOptions.quotaProject == "override-download-quota")
+    #expect(resolved.attemptTimeout == .seconds(5))
+    #expect(resolved.stallTimeout == .disabled)
   }
 }

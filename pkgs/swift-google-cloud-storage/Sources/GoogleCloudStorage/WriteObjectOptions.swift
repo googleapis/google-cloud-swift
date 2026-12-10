@@ -448,6 +448,9 @@ public struct WriteObjectOptions: Sendable {
   /// The default threshold in bytes (8 MB) between simple and resumable uploads.
   public static let defaultResumableUploadThreshold: Int = 8 * 1024 * 1024
 
+  /// Default progress-based stall timeout for object uploads (`10 MiB/s` over `120` seconds).
+  public static let defaultStallTimeout = TransferStallTimeout()
+
   /// The chunk size in bytes for resumable uploads.
   ///
   /// When `nil`, seekable uploads with a known total size stream the full payload in a single PUT request.
@@ -531,6 +534,26 @@ public struct WriteObjectOptions: Sendable {
   /// when `ifGenerationMatch` is present.
   public var idempotent: Bool? = nil
 
+  /// Overrides the per-attempt timeout for upload handshake and control requests.
+  ///
+  /// Applies to resumable session initiation, upload status queries, and zero-byte finalization
+  /// requests. Data-carrying upload requests are governed by ``stallTimeout`` instead.
+  ///
+  /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
+  /// `attemptTimeout`, and then ``StorageClientOptions/client``'s `attemptTimeout` (which defaults
+  /// to `15` seconds).
+  public var attemptTimeout: Duration? = nil
+
+  /// Overrides the progress-based stall timeout for data-carrying upload requests.
+  ///
+  /// Applies to simple multipart uploads, chunked resumable uploads, and streaming resumable
+  /// uploads.
+  ///
+  /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
+  /// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
+  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this write.
+  public var stallTimeout: TransferStallTimeout? = nil
+
   public static var `default`: WriteObjectOptions { WriteObjectOptions() }
 
   public init() {}
@@ -560,6 +583,8 @@ extension WriteObjectOptions {
     copy.backoffPolicy = self.backoffPolicy ?? defaults.backoffPolicy
     copy.quotaProject = self.quotaProject ?? defaults.quotaProject
     copy.idempotent = self.idempotent ?? defaults.idempotent
+    copy.attemptTimeout = self.attemptTimeout ?? defaults.attemptTimeout
+    copy.stallTimeout = self.stallTimeout ?? defaults.stallTimeout ?? Self.defaultStallTimeout
     return copy
   }
 

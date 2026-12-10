@@ -46,16 +46,31 @@ extension StorageClient {
     as objectName: String,
     options: WriteObjectOptions = .default
   ) async throws -> Object {
-    try await writeObject(
-      source, to: bucket, as: objectName, options: options,
-      attemptTimeout: self.options.client.attemptTimeout, stallConfig: TransferStallTimeout())
+    let effectiveOptions = options.withDefaults(self.options.writeObject)
+    let resolvedAttemptTimeout =
+      effectiveOptions.attemptTimeout ?? self.options.client.attemptTimeout
+    let resolvedStallTimeout =
+      effectiveOptions.stallTimeout ?? WriteObjectOptions.defaultStallTimeout
+    return try await writeObjectImpl(
+      source, to: bucket, as: objectName, effectiveOptions: effectiveOptions,
+      attemptTimeout: resolvedAttemptTimeout, stallConfig: resolvedStallTimeout)
   }
 
   func writeObject(
     _ source: some WriteObjectSource, to bucket: String, as objectName: String,
     options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: TransferStallTimeout
   ) async throws -> Object {
-    let effectiveOptions = options.withDefaults(self.options.writeObject)
+    try await writeObjectImpl(
+      source, to: bucket, as: objectName,
+      effectiveOptions: options.withDefaults(self.options.writeObject),
+      attemptTimeout: attemptTimeout, stallConfig: stallConfig)
+  }
+
+  private func writeObjectImpl(
+    _ source: some WriteObjectSource, to bucket: String, as objectName: String,
+    effectiveOptions: WriteObjectOptions, attemptTimeout: Duration?,
+    stallConfig: TransferStallTimeout
+  ) async throws -> Object {
     let timeout = WriteTimeoutContext(
       attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock)
     let resumeLoop = _ResumeLoop(
@@ -131,16 +146,31 @@ extension StorageClient {
     as objectName: String,
     options: WriteObjectOptions = .default
   ) async throws -> Object {
-    try await writeObject(
-      source, to: bucket, as: objectName, options: options,
-      attemptTimeout: self.options.client.attemptTimeout, stallConfig: TransferStallTimeout())
+    let effectiveOptions = options.withDefaults(self.options.writeObject)
+    let resolvedAttemptTimeout =
+      effectiveOptions.attemptTimeout ?? self.options.client.attemptTimeout
+    let resolvedStallTimeout =
+      effectiveOptions.stallTimeout ?? WriteObjectOptions.defaultStallTimeout
+    return try await writeObjectImpl(
+      source, to: bucket, as: objectName, effectiveOptions: effectiveOptions,
+      attemptTimeout: resolvedAttemptTimeout, stallConfig: resolvedStallTimeout)
   }
 
   func writeObject(
     _ source: some SeekableWriteObjectSource, to bucket: String, as objectName: String,
     options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: TransferStallTimeout
   ) async throws -> Object {
-    let effectiveOptions = options.withDefaults(self.options.writeObject)
+    try await writeObjectImpl(
+      source, to: bucket, as: objectName,
+      effectiveOptions: options.withDefaults(self.options.writeObject),
+      attemptTimeout: attemptTimeout, stallConfig: stallConfig)
+  }
+
+  private func writeObjectImpl(
+    _ source: some SeekableWriteObjectSource, to bucket: String, as objectName: String,
+    effectiveOptions: WriteObjectOptions, attemptTimeout: Duration?,
+    stallConfig: TransferStallTimeout
+  ) async throws -> Object {
     let timeout = WriteTimeoutContext(
       attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock)
     let resumeLoop = _ResumeLoop(
@@ -1119,16 +1149,30 @@ extension StorageClient {
     uploadId: String,
     options: WriteObjectOptions = .default
   ) async throws -> Object {
-    try await resumeWriteObject(
-      source, uploadId: uploadId, options: options,
-      attemptTimeout: self.options.client.attemptTimeout, stallConfig: TransferStallTimeout())
+    let effectiveOptions = options.withDefaults(self.options.writeObject)
+    let resolvedAttemptTimeout =
+      effectiveOptions.attemptTimeout ?? self.options.client.attemptTimeout
+    let resolvedStallTimeout =
+      effectiveOptions.stallTimeout ?? WriteObjectOptions.defaultStallTimeout
+    return try await resumeWriteObjectImpl(
+      source, uploadId: uploadId, effectiveOptions: effectiveOptions,
+      attemptTimeout: resolvedAttemptTimeout, stallConfig: resolvedStallTimeout)
   }
 
   func resumeWriteObject(
     _ source: some SeekableWriteObjectSource, uploadId: String,
     options: WriteObjectOptions, attemptTimeout: Duration?, stallConfig: TransferStallTimeout
   ) async throws -> Object {
-    let effectiveOptions = options.withDefaults(self.options.writeObject)
+    try await resumeWriteObjectImpl(
+      source, uploadId: uploadId, effectiveOptions: options.withDefaults(self.options.writeObject),
+      attemptTimeout: attemptTimeout, stallConfig: stallConfig)
+  }
+
+  private func resumeWriteObjectImpl(
+    _ source: some SeekableWriteObjectSource, uploadId: String,
+    effectiveOptions: WriteObjectOptions, attemptTimeout: Duration?,
+    stallConfig: TransferStallTimeout
+  ) async throws -> Object {
     let timeout = WriteTimeoutContext(
       attemptTimeout: attemptTimeout, stallConfig: stallConfig, clock: self.clock)
     let resumeLoop = _ResumeLoop(

@@ -1123,4 +1123,269 @@ private func makeWriteTimeoutClient(
         "Expected .requestError(.exhausted(.elapsedTime)), got \(String(describing: err))")
     }
   }
+
+  struct PublicWriteAttemptPrecedenceCase: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let clientAttemptTimeout: Duration?
+    let writeAttemptTimeout: Duration?
+    let optionAttemptTimeout: Duration?
+    let optionStallTimeout: TransferStallTimeout?
+    let expectedTimeout: Duration
+  }
+
+  @Test(arguments: [
+    PublicWriteAttemptPrecedenceCase(
+      testDescription: "per-request attemptTimeout overrides writeObject and client options",
+      clientAttemptTimeout: .seconds(15),
+      writeAttemptTimeout: .seconds(9),
+      optionAttemptTimeout: .seconds(4),
+      optionStallTimeout: nil,
+      expectedTimeout: .seconds(4)
+    ),
+    PublicWriteAttemptPrecedenceCase(
+      testDescription: "writeObject attemptTimeout overrides client options",
+      clientAttemptTimeout: .seconds(15),
+      writeAttemptTimeout: .seconds(9),
+      optionAttemptTimeout: nil,
+      optionStallTimeout: nil,
+      expectedTimeout: .seconds(9)
+    ),
+    PublicWriteAttemptPrecedenceCase(
+      testDescription: "client attemptTimeout used when writeObject and per-request are nil",
+      clientAttemptTimeout: .seconds(11),
+      writeAttemptTimeout: nil,
+      optionAttemptTimeout: nil,
+      optionStallTimeout: nil,
+      expectedTimeout: .seconds(11)
+    ),
+    PublicWriteAttemptPrecedenceCase(
+      testDescription: "nil attemptTimeout falls back to enabled stallTimeout.timeout",
+      clientAttemptTimeout: nil,
+      writeAttemptTimeout: nil,
+      optionAttemptTimeout: nil,
+      optionStallTimeout: TransferStallTimeout(
+        minimumRateBytesPerSecond: 1024, timeout: .seconds(33)),
+      expectedTimeout: .seconds(33)
+    ),
+    PublicWriteAttemptPrecedenceCase(
+      testDescription: "nil attemptTimeout with disabled stallTimeout uses unboundedExecuteTimeout",
+      clientAttemptTimeout: nil,
+      writeAttemptTimeout: nil,
+      optionAttemptTimeout: nil,
+      optionStallTimeout: .disabled,
+      expectedTimeout: unboundedExecuteTimeout
+    ),
+  ])
+  func publicWriteObjectAttemptTimeoutPrecedence(_ testCase: PublicWriteAttemptPrecedenceCase)
+    async throws
+  {
+    let clock = TestClock()
+    let sessionURL = "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-t1"
+    let payload = Data("hello".utf8)
+    let mock = WriteTimeoutHTTPMock { idx, _, _, _ in
+      if idx == 0 {
+        return HTTPClientResponse(
+          status: .ok, headers: ["Location": sessionURL], body: .bytes(ByteBuffer()))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+    let holder = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clock, makeClient: { mock.makeManagedClient() })
+    let clientOptions = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+        $0.attemptTimeout = testCase.clientAttemptTimeout
+        $0.backoffPolicy = ZeroWriteBackoffPolicy()
+      }
+      $0.writeObject = WriteObjectOptions().with {
+        $0.attemptTimeout = testCase.writeAttemptTimeout
+      }
+    }
+    let client = try StorageClient(clientOptions, mock: holder, clock: clock, environment: [:])
+    let options = WriteObjectOptions().with {
+      $0.resumableUploadThreshold = 0
+      $0.checksums = .off
+      $0.attemptTimeout = testCase.optionAttemptTimeout
+      $0.stallTimeout = testCase.optionStallTimeout
+    }
+
+    let obj = try await client.writeObject(
+      BytesSource(data: payload), to: "bucket", as: "obj", options: options)
+    #expect(obj.size == UInt64(payload.count))
+    #expect(mock.attempts.count == 2)
+    #expect(mock.attempts[0].timeout == testCase.expectedTimeout)
+  }
+
+  @Test func publicResumeWriteObjectInheritsAttemptTimeoutPrecedence() async throws {
+    let clock = TestClock()
+    let sessionURL =
+      "http://mock-storage.local/upload/storage/v1/b/bucket/o?upload_id=sess-resume-t1"
+    let payload = Data("hello".utf8)
+    let mock = WriteTimeoutHTTPMock { idx, _, _, _ in
+      if idx == 0 {
+        return HTTPClientResponse(
+          status: .permanentRedirect,
+          headers: ["Range": "bytes=0-4"],
+          body: .bytes(ByteBuffer())
+        )
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+    let holder = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clock, makeClient: { mock.makeManagedClient() })
+    let clientOptions = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+        $0.attemptTimeout = .seconds(15)
+      }
+      $0.writeObject = WriteObjectOptions().with {
+        $0.attemptTimeout = .seconds(9)
+      }
+    }
+    let client = try StorageClient(clientOptions, mock: holder, clock: clock, environment: [:])
+
+    let obj = try await client.resumeWriteObject(
+      BytesSource(data: payload),
+      uploadId: sessionURL,
+      options: WriteObjectOptions().with {
+        $0.checksums = .off
+        $0.attemptTimeout = .seconds(5)
+      }
+    )
+    #expect(obj.size == UInt64(payload.count))
+    #expect(mock.attempts.map(\.timeout) == [.seconds(5), .seconds(5)])
+  }
+
+  @Test func publicWriteObjectStallTimeoutPrecedenceAndDisabledOptOut() async throws {
+    // Part A: per-request stallTimeout overrides clientOptions.writeObject.stallTimeout.
+    let clockA = TestClock()
+    let payload = Data(repeating: 0x12, count: 1024)
+    let startedA = WriteSignal()
+    let mockA = WriteTimeoutHTTPMock(consumeBody: false) { _, _, request, _ in
+      if let body = request.body {
+        var it = body.makeAsyncIterator()
+        _ = try await it.next()
+        startedA.fire()
+        try await clockA.sleep(for: .seconds(999))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+    let holderA = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clockA, makeClient: { mockA.makeManagedClient() })
+    let clientOptionsA = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+      }
+      $0.writeObject = WriteObjectOptions().with {
+        $0.resumableUploadThreshold = 10 * 1024 * 1024
+        $0.checksums = .off
+        $0.stallTimeout = TransferStallTimeout(
+          minimumRateBytesPerSecond: 1000, timeout: .seconds(20))
+      }
+    }
+    let clientA = try StorageClient(clientOptionsA, mock: holderA, clock: clockA, environment: [:])
+    let taskA = Task {
+      try await clientA.writeObject(
+        BytesSource(data: payload),
+        to: "bucket",
+        as: "obj",
+        options: WriteObjectOptions().with {
+          $0.stallTimeout = TransferStallTimeout(
+            minimumRateBytesPerSecond: 1000, timeout: .seconds(6))
+        }
+      )
+    }
+    await startedA.wait()
+    await clockA.sleeperWaiting(count: 2)
+    clockA.advance(by: .seconds(6))
+    let errA = await expectUploadError { try await taskA.value }
+    if case .requestError(.io(let inner)) = errA {
+      #expect((inner as? TransferStalledError)?.stallTimeout == .seconds(6))
+    } else {
+      Issue.record("Expected 6s stall error, got \(String(describing: errA))")
+    }
+
+    // Part B: clientOptions.writeObject.stallTimeout inherited when per-request is nil.
+    let clockB = TestClock()
+    let startedB = WriteSignal()
+    let mockB = WriteTimeoutHTTPMock(consumeBody: false) { _, _, request, _ in
+      if let body = request.body {
+        var it = body.makeAsyncIterator()
+        _ = try await it.next()
+        startedB.fire()
+        try await clockB.sleep(for: .seconds(999))
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+    let holderB = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clockB, makeClient: { mockB.makeManagedClient() })
+    let clientOptionsB = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+      }
+      $0.writeObject = WriteObjectOptions().with {
+        $0.resumableUploadThreshold = 10 * 1024 * 1024
+        $0.checksums = .off
+        $0.stallTimeout = TransferStallTimeout(
+          minimumRateBytesPerSecond: 1000, timeout: .seconds(7))
+      }
+    }
+    let clientB = try StorageClient(clientOptionsB, mock: holderB, clock: clockB, environment: [:])
+    let taskB = Task {
+      try await clientB.writeObject(
+        BytesSource(data: payload), to: "bucket", as: "obj", options: WriteObjectOptions())
+    }
+    await startedB.wait()
+    await clockB.sleeperWaiting(count: 2)
+    clockB.advance(by: .seconds(7))
+    let errB = await expectUploadError { try await taskB.value }
+    if case .requestError(.io(let inner)) = errB {
+      #expect((inner as? TransferStalledError)?.stallTimeout == .seconds(7))
+    } else {
+      Issue.record("Expected 7s stall error, got \(String(describing: errB))")
+    }
+
+    // Part C: TransferStallTimeout.disabled overrides clientOptions.writeObject.stallTimeout.
+    let clockC = TestClock()
+    let mockC = WriteTimeoutHTTPMock(consumeBody: false) { _, _, request, _ in
+      if let body = request.body {
+        for try await _ in body {
+          clockC.advance(by: .seconds(20))
+        }
+      }
+      return HTTPClientResponse(
+        status: .ok, body: .bytes(ByteBuffer(data: makeObjectJSON(size: payload.count))))
+    }
+    let holderC = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clockC, makeClient: { mockC.makeManagedClient() })
+    let clientOptionsC = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+      }
+      $0.writeObject = WriteObjectOptions().with {
+        $0.resumableUploadThreshold = 10 * 1024 * 1024
+        $0.checksums = .off
+        $0.stallTimeout = TransferStallTimeout(
+          minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+      }
+    }
+    let clientC = try StorageClient(clientOptionsC, mock: holderC, clock: clockC, environment: [:])
+    let objC = try await clientC.writeObject(
+      BytesSource(data: payload),
+      to: "bucket",
+      as: "obj",
+      options: WriteObjectOptions().with { $0.stallTimeout = .disabled }
+    )
+    #expect(objC.size == UInt64(payload.count))
+    #expect(holderC.currentGeneration == 0)
+  }
 }

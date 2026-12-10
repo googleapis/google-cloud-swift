@@ -924,4 +924,221 @@ private func readAll(_ handle: any ReadObjectHandleProtocol) async throws -> Dat
       )
     }
   }
+
+  struct PublicAttemptPrecedenceCase: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let clientAttemptTimeout: Duration?
+    let readAttemptTimeout: Duration?
+    let optionAttemptTimeout: Duration?
+    let optionStallTimeout: TransferStallTimeout?
+    let expectedTimeout: Duration
+  }
+
+  @Test(arguments: [
+    PublicAttemptPrecedenceCase(
+      testDescription: "per-request attemptTimeout overrides readObject and client options",
+      clientAttemptTimeout: .seconds(15),
+      readAttemptTimeout: .seconds(9),
+      optionAttemptTimeout: .seconds(4),
+      optionStallTimeout: nil,
+      expectedTimeout: .seconds(4)
+    ),
+    PublicAttemptPrecedenceCase(
+      testDescription: "readObject attemptTimeout overrides client options",
+      clientAttemptTimeout: .seconds(15),
+      readAttemptTimeout: .seconds(9),
+      optionAttemptTimeout: nil,
+      optionStallTimeout: nil,
+      expectedTimeout: .seconds(9)
+    ),
+    PublicAttemptPrecedenceCase(
+      testDescription: "client attemptTimeout used when readObject and per-request are nil",
+      clientAttemptTimeout: .seconds(11),
+      readAttemptTimeout: nil,
+      optionAttemptTimeout: nil,
+      optionStallTimeout: nil,
+      expectedTimeout: .seconds(11)
+    ),
+    PublicAttemptPrecedenceCase(
+      testDescription: "nil attemptTimeout falls back to enabled stallTimeout.timeout",
+      clientAttemptTimeout: nil,
+      readAttemptTimeout: nil,
+      optionAttemptTimeout: nil,
+      optionStallTimeout: TransferStallTimeout(
+        minimumRateBytesPerSecond: 1024, timeout: .seconds(33)),
+      expectedTimeout: .seconds(33)
+    ),
+    PublicAttemptPrecedenceCase(
+      testDescription: "nil attemptTimeout with disabled stallTimeout uses unboundedExecuteTimeout",
+      clientAttemptTimeout: nil,
+      readAttemptTimeout: nil,
+      optionAttemptTimeout: nil,
+      optionStallTimeout: .disabled,
+      expectedTimeout: unboundedExecuteTimeout
+    ),
+  ])
+  func publicReadObjectAttemptTimeoutPrecedence(_ testCase: PublicAttemptPrecedenceCase)
+    async throws
+  {
+    let clock = TestClock()
+    let payload = Data("ok".utf8)
+    let mock = TimeoutTestHTTPMock { _, _, _, _ in
+      HTTPClientResponse(
+        status: .ok,
+        headers: [
+          "Content-Length": "\(payload.count)",
+          "x-goog-hash": "crc32c=\(crc32cBase64String(for: payload))",
+        ],
+        body: .bytes(ByteBuffer(data: payload))
+      )
+    }
+    let holder = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clock, makeClient: { mock.makeManagedClient() })
+    let clientOptions = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+        $0.attemptTimeout = testCase.clientAttemptTimeout
+        $0.backoffPolicy = ZeroBackoffPolicy()
+      }
+      $0.readObject = ReadObjectOptions().with {
+        $0.attemptTimeout = testCase.readAttemptTimeout
+      }
+    }
+    let client = try StorageClient(clientOptions, mock: holder, clock: clock, environment: [:])
+    let options = ReadObjectOptions().with {
+      $0.attemptTimeout = testCase.optionAttemptTimeout
+      $0.stallTimeout = testCase.optionStallTimeout
+    }
+
+    let data = try await readAll(client.readObject(from: "bucket", object: "obj", options: options))
+    #expect(data == payload)
+    #expect(mock.attempts.map(\.timeout) == [testCase.expectedTimeout])
+  }
+
+  @Test func publicReadObjectStallTimeoutPrecedenceAndDisabledOptOut() async throws {
+    // Part A: per-request stallTimeout overrides clientOptions.readObject.stallTimeout.
+    let clockA = RecordingClock()
+    let mockA = TimeoutTestHTTPMock { _, _, _, _ in
+      let stream = AsyncThrowingStream<ByteBuffer, any Error> { _ in }
+      return HTTPClientResponse(
+        status: .ok, headers: ["Content-Length": "100"], body: .stream(stream))
+    }
+    let holderA = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clockA, makeClient: { mockA.makeManagedClient() })
+    let clientOptionsA = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+        $0.backoffPolicy = ZeroBackoffPolicy()
+      }
+      $0.readObject = ReadObjectOptions().with {
+        $0.stallTimeout = TransferStallTimeout(
+          minimumRateBytesPerSecond: 1000, timeout: .seconds(20))
+      }
+    }
+    let clientA = try StorageClient(clientOptionsA, mock: holderA, clock: clockA, environment: [:])
+    let handleA = clientA.readObject(
+      from: "bucket",
+      object: "obj",
+      options: ReadObjectOptions().with {
+        $0.checksums = .off
+        $0.resumePolicy = NeverResume()
+        $0.stallTimeout = TransferStallTimeout(
+          minimumRateBytesPerSecond: 1000, timeout: .seconds(6))
+      }
+    )
+
+    let taskA = Task { try await readAll(handleA) }
+    await clockA.sleeperWaiting()
+    #expect(clockA.sleepDurations.withLock { $0 } == [.seconds(6)])
+    clockA.advance(by: .seconds(6))
+    let errA = await expectError(ReadObjectError.self) { try await taskA.value }
+    if case .resumeFailed(_, .io(let inner)) = errA {
+      #expect((inner as? TransferStalledError)?.stallTimeout == .seconds(6))
+    } else {
+      Issue.record("Expected 6s stall error, got \(String(describing: errA))")
+    }
+
+    // Part B: clientOptions.readObject.stallTimeout inherited when per-request is nil.
+    let clockB = RecordingClock()
+    let mockB = TimeoutTestHTTPMock { _, _, _, _ in
+      let stream = AsyncThrowingStream<ByteBuffer, any Error> { _ in }
+      return HTTPClientResponse(
+        status: .ok, headers: ["Content-Length": "100"], body: .stream(stream))
+    }
+    let holderB = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: clockB, makeClient: { mockB.makeManagedClient() })
+    let clientOptionsB = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+        $0.backoffPolicy = ZeroBackoffPolicy()
+      }
+      $0.readObject = ReadObjectOptions().with {
+        $0.stallTimeout = TransferStallTimeout(
+          minimumRateBytesPerSecond: 1000, timeout: .seconds(7))
+      }
+    }
+    let clientB = try StorageClient(clientOptionsB, mock: holderB, clock: clockB, environment: [:])
+    let handleB = clientB.readObject(
+      from: "bucket",
+      object: "obj",
+      options: ReadObjectOptions().with {
+        $0.checksums = .off
+        $0.resumePolicy = NeverResume()
+      }
+    )
+
+    let taskB = Task { try await readAll(handleB) }
+    await clockB.sleeperWaiting()
+    #expect(clockB.sleepDurations.withLock { $0 } == [.seconds(7)])
+    clockB.advance(by: .seconds(7))
+    let errB = await expectError(ReadObjectError.self) { try await taskB.value }
+    if case .resumeFailed(_, .io(let inner)) = errB {
+      #expect((inner as? TransferStalledError)?.stallTimeout == .seconds(7))
+    } else {
+      Issue.record("Expected 7s stall error, got \(String(describing: errB))")
+    }
+
+    // Part C: TransferStallTimeout.disabled overrides clientOptions.readObject.stallTimeout.
+    let clockC = RecordingClock()
+    let steppedClockC = SteppedNowClock()
+    let slowPayload = Data("0123456789".utf8)
+    let seqC = SteppedPullSequence(
+      steps: [.init(advanceBy: .seconds(60), data: slowPayload)], clock: steppedClockC)
+    let mockC = TimeoutTestHTTPMock { _, _, _, _ in
+      HTTPClientResponse(
+        status: .ok,
+        headers: [
+          "Content-Length": "\(slowPayload.count)",
+          "x-goog-hash": "crc32c=\(crc32cBase64String(for: slowPayload))",
+        ],
+        body: .stream(seqC)
+      )
+    }
+    let holderC = StorageHTTPClientHolder(
+      recycleCooldown: .zero, clock: steppedClockC, makeClient: { mockC.makeManagedClient() })
+    let clientOptionsC = StorageClientOptions().with {
+      $0.client = .init().with {
+        $0.endpoint = "http://mock-storage.local"
+        $0.credentials = try! Credentials(configuration: .anonymous)
+      }
+      $0.readObject = ReadObjectOptions().with {
+        $0.stallTimeout = TransferStallTimeout(
+          minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+      }
+    }
+    let clientC = try StorageClient(
+      clientOptionsC, mock: holderC, clock: steppedClockC, environment: [:])
+    let dataC = try await readAll(
+      clientC.readObject(
+        from: "bucket",
+        object: "obj",
+        options: ReadObjectOptions().with { $0.stallTimeout = .disabled }
+      ))
+    #expect(dataC == slowPayload)
+    #expect(holderC.currentGeneration == 0)
+    #expect(clockC.sleepDurations.withLock { $0 }.isEmpty)
+  }
 }
