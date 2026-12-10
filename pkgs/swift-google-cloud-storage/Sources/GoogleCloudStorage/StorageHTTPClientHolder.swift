@@ -12,38 +12,162 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import class AsyncHTTPClient.HTTPClient
-import struct AsyncHTTPClient.HTTPClientRequest
-import struct AsyncHTTPClient.HTTPClientResponse
+import AsyncHTTPClient
 @_spi(GoogleCloudInternal) import GoogleGax
+import struct NIOCore.ByteBuffer
 import struct NIOCore.TimeAmount
+import Synchronization
 
-/// Owns a dedicated `AsyncHTTPClient.HTTPClient` instance (and its underlying connection pool) on
-/// the shared `HTTPClient.defaultEventLoopGroup`, shutting it down asynchronously on `deinit`.
-///
-/// Automatic HTTP 3xx redirect following is explicitly disabled (`redirectConfiguration: .disallow`)
-/// so unvalidated cross-origin redirects or scheme downgrades cannot forward sensitive headers
-/// (such as CSEK `x-goog-encryption-key` or `x-goog-api-key`) or upload payloads, and so Cloud
-/// Storage `308 Resume Incomplete` responses—even when echoing a `Location` header—are delivered
-/// directly to `StorageClient` rather than interpreted as RFC 7538 `308 Permanent Redirect`.
-final class StorageHTTPClientHolder: _HTTPClientProtocol, Sendable {
-  let inner = AsyncHTTPClient.HTTPClient(
-    configuration: .init(redirectConfiguration: .disallow)
-  )
+/// Owns a single `AsyncHTTPClient.HTTPClient` (or test mock), shutting it down on `deinit`
+/// after all active response streams have finished draining.
+final class ManagedHTTPClient: Sendable {
+  private enum Backend: Sendable {
+    case live(AsyncHTTPClient.HTTPClient)
+    case mock(any _HTTPClientProtocol, onShutdown: @Sendable () -> Void)
+  }
+
+  private let backend: Backend
+
+  init() {
+    // Keep the default `.system` DNS resolver: `.randomized` eagerly instantiates
+    // `NIORandomizedDNSResolver`/`GetaddrinfoResolver` promises that leak and fatal-error on
+    // IP-literal endpoints in `async-http-client` 1.36.0 / `swift-nio` 2.101.0.
+    let config = AsyncHTTPClient.HTTPClient.Configuration(redirectConfiguration: .disallow)
+    self.backend = .live(AsyncHTTPClient.HTTPClient(configuration: config))
+  }
+
+  init(client: any _HTTPClientProtocol, onShutdown: @escaping @Sendable () -> Void) {
+    self.backend = .mock(client, onShutdown: onShutdown)
+  }
 
   deinit {
-    let copy = self.inner
-    Task {
-      do {
-        try await copy.shutdown()
-      } catch {
-        // Ignore shutdown failures during deinitialization.
-      }
+    switch backend {
+    case .live(let client):
+      Task { try? await client.shutdown() }
+    case .mock(_, let onShutdown):
+      onShutdown()
     }
   }
 
   @concurrent
   func execute(request: HTTPClientRequest, timeout: Duration) async throws -> HTTPClientResponse {
-    try await self.inner.execute(request, timeout: .init(timeout), logger: nil)
+    switch backend {
+    case .live(let client):
+      return try await client.execute(request, timeout: .init(timeout), logger: nil)
+    case .mock(let client, _):
+      return try await client.execute(request: request, timeout: timeout)
+    }
+  }
+}
+
+private final class ClientRetainer: Sendable {
+  private let client: Mutex<ManagedHTTPClient?>
+
+  init(_ client: ManagedHTTPClient) { self.client = Mutex(client) }
+
+  func release() {
+    let released = client.withLock { slot -> ManagedHTTPClient? in
+      let current = slot
+      slot = nil
+      return current
+    }
+    _ = released
+  }
+}
+
+private struct RetainingResponseBody: AsyncSequence, Sendable {
+  typealias Element = ByteBuffer
+
+  let body: HTTPClientResponse.Body
+  let retainer: ClientRetainer
+
+  struct AsyncIterator: AsyncIteratorProtocol {
+    var iterator: HTTPClientResponse.Body.AsyncIterator
+    let retainer: ClientRetainer
+
+    @concurrent
+    mutating func next() async throws -> ByteBuffer? {
+      do {
+        let chunk = try await iterator.next()
+        if chunk == nil { retainer.release() }
+        return chunk
+      } catch {
+        retainer.release()
+        throw error
+      }
+    }
+  }
+
+  func makeAsyncIterator() -> AsyncIterator {
+    AsyncIterator(iterator: body.makeAsyncIterator(), retainer: retainer)
+  }
+}
+
+/// Owns a connection-pool slot backed by a recyclable `ManagedHTTPClient`.
+///
+/// Automatic HTTP 3xx redirect following is disabled (`redirectConfiguration: .disallow`) so
+/// sensitive headers and `308 Resume Incomplete` responses stay on the intended origin.
+final class StorageHTTPClientHolder: _HTTPClientProtocol, Sendable {
+  private struct State: Sendable {
+    var generation: UInt64 = 0
+    var client: ManagedHTTPClient
+    var lastRecycledAt: ContinuousClock.Instant? = nil
+  }
+
+  private let state: Mutex<State>
+  private let makeClient: @Sendable () -> ManagedHTTPClient
+  private let recycleCooldown: Duration
+  private let clock: any StorageClock
+
+  convenience init() {
+    self.init(makeClient: { ManagedHTTPClient() })
+  }
+
+  init(
+    recycleCooldown: Duration = .seconds(5),
+    clock: any StorageClock = SystemStorageClock(),
+    makeClient: @escaping @Sendable () -> ManagedHTTPClient
+  ) {
+    self.makeClient = makeClient
+    self.recycleCooldown = recycleCooldown
+    self.clock = clock
+    self.state = Mutex(State(client: makeClient()))
+  }
+
+  var currentGeneration: UInt64 {
+    state.withLock { $0.generation }
+  }
+
+  @concurrent
+  func execute(request: HTTPClientRequest, timeout: Duration) async throws -> HTTPClientResponse {
+    let (generation, client) = state.withLock { ($0.generation, $0.client) }
+    StorageAttemptContext.current?.register { [weak self] in
+      self?.recycleIfCurrent(generation: generation)
+    }
+    let response = try await client.execute(request: request, timeout: timeout)
+    let retainer = ClientRetainer(client)
+    return HTTPClientResponse(
+      version: response.version,
+      status: response.status,
+      headers: response.headers,
+      body: .stream(RetainingResponseBody(body: response.body, retainer: retainer)),
+      history: response.history
+    )
+  }
+
+  func recycleIfCurrent(generation: UInt64) {
+    let now = clock.now()
+    let oldClient: ManagedHTTPClient? = state.withLock { state in
+      guard state.generation == generation else { return nil }
+      if let lastRecycledAt = state.lastRecycledAt, now < lastRecycledAt + recycleCooldown {
+        return nil
+      }
+      let old = state.client
+      state.client = makeClient()
+      state.generation &+= 1
+      state.lastRecycledAt = now
+      return old
+    }
+    _ = oldClient
   }
 }
