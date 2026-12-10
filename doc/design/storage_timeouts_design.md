@@ -112,7 +112,7 @@ sequenceDiagram
     Old-->>Old: Shutdown in deinit
 ```
 
-Replacing the slot swaps in a new `HTTPClient` configured with randomized DNS resolution (so Linux hosts pick a fresh address record on reconnect) while leaving the old `HTTPClient` alive through reference counting on active response bodies. Healthy sibling streams keep draining on the old client until their last response body closes, at which point `deinit` shuts it down cleanly. Checking the generation tag and enforcing a 5-second per-slot cooldown prevents a burst of concurrent stalls or a local network drop from triggering a connection-creation storm. Task cancellations, global operation time limits, and normal HTTP error responses never recycle slots.
+Replacing the slot swaps in a new `HTTPClient` (opening a fresh TCP connection and DNS lookup) while leaving the old `HTTPClient` alive through reference counting on active response bodies. Healthy sibling streams keep draining on the old client until their last response body closes, at which point `deinit` shuts it down cleanly. Checking the generation tag and enforcing a 5-second per-slot cooldown prevents a burst of concurrent stalls or a local network drop from triggering a connection-creation storm. Task cancellations, global operation time limits, and normal HTTP error responses never recycle slots.
 
 ### Retries, Errors, and Simple-Upload Safety
 

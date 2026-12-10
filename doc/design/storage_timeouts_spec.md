@@ -486,7 +486,7 @@ Refactor `pkgs/swift-google-cloud-storage/Sources/GoogleCloudStorage/StorageHTTP
 
 1. `ManagedHTTPClient` (internal `final class`) MUST own a single `AsyncHTTPClient.HTTPClient` configured with:
    - `redirectConfiguration: .disallow` (preserving existing security invariant for CSEK/API keys and HTTP `308 Resume Incomplete`), and
-   - `dnsResolver: .randomized` (so new TCP connections on Linux/POSIX `MultiThreadedEventLoopGroup` shuffle `getaddrinfo` records rather than reconnecting to the same VIP; safe no-op on Apple `NIOTSEventLoopGroup`).
+   - the default `.system` DNS resolver (`dnsResolver: .randomized` MUST NOT be enabled with `async-http-client` `1.36.0` / `swift-nio` `2.101.0` because `NIORandomizedDNSResolver` eagerly allocates `GetaddrinfoResolver` `EventLoopPromise`s that leak and fatal-error when connecting to IP-literal endpoints; swapping in a fresh `HTTPClient` still opens a new TCP socket / 5-tuple and performs a fresh `getaddrinfo` lookup).
 2. `ManagedHTTPClient.deinit` MUST trigger `copy.shutdown()` asynchronously in a detached `Task` (matching existing behavior).
 3. `StorageHTTPClientHolder` MUST store mutable state inside `Synchronization.Mutex<State>`:
    - `generation: UInt64` (starts at `0`)
