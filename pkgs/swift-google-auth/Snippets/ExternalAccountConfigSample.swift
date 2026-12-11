@@ -125,6 +125,29 @@ func configureExternalAccountCredentials(
     $0.quotaProjectID = "my-billing-project"
   }
   _ = try Credentials(configuration: .externalAccount(jsonConfig))
+
+  // AWS Workload Identity Federation (aws1) with IMDSv2 session token support:
+  if let regionURL = URL(
+    string: "http://169.254.169.254/latest/meta-data/placement/availability-zone"
+  ),
+    let credsURL = URL(
+      string: "http://169.254.169.254/latest/meta-data/iam/security-credentials"
+    ),
+    let imdsv2URL = URL(string: "http://169.254.169.254/latest/api/token")
+  {
+    let awsConfig = ExternalAccountConfig(
+      credentialSource: .aws(
+        .init().with {
+          $0.regionURL = regionURL
+          $0.securityCredentialsURL = credsURL
+          $0.imdsv2SessionTokenURL = imdsv2URL
+        }
+      ),
+      audience: audience,
+      subjectTokenType: .aws4Request
+    )
+    _ = try Credentials(configuration: .externalAccount(awsConfig))
+  }
 }
 // snippet.hide
 

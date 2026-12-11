@@ -222,4 +222,28 @@ import Testing
     #expect(creds.accessTokenProvider != nil)
     #expect(try await creds.universeDomain() == customUniverse)
   }
+
+  @Test func configuresAWSCredentialSourceAndAWS4RequestTokenType() async throws {
+    #expect(
+      ExternalAccountConfig.SubjectTokenType.aws4Request.rawValue
+        == "urn:ietf:params:aws:token-type:aws4_request"
+    )
+    let imdsv2URL = try #require(URL(string: "http://169.254.169.254/latest/api/token"))
+    let awsSource = ExternalAccountConfig.AWSCredentialSource().with {
+      $0.imdsv2SessionTokenURL = imdsv2URL
+    }
+    #expect(awsSource.environmentID == "aws1")
+    #expect(awsSource.imdsv2SessionTokenURL == imdsv2URL)
+
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/aws"
+    let config = ExternalAccountConfig(
+      credentialSource: .aws(awsSource),
+      audience: audience,
+      subjectTokenType: .aws4Request
+    )
+    let creds = try Credentials(configuration: .externalAccount(config))
+    #expect(creds.accessTokenProvider != nil)
+    #expect(try await creds.universeDomain() == Credentials.defaultUniverseDomain)
+  }
 }

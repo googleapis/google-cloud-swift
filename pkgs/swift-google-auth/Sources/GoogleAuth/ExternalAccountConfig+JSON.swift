@@ -141,6 +141,43 @@ extension ExternalAccountConfig {
     _ source: ExternalAccountData.CredentialSourceData
   ) throws -> CredentialSource {
     if let environmentID = nonEmpty(source.environmentID) {
+      if environmentID == "aws1" {
+        var awsSource = AWSCredentialSource()
+        awsSource.environmentID = environmentID
+        if let rawTemplate = nonEmpty(source.regionalCredVerificationURL) {
+          let sampleURL = rawTemplate.replacingOccurrences(of: "{region}", with: "us-east-1")
+          _ = try AuthServiceEndpoint.fixed(
+            sampleURL,
+            settingName: "regional_cred_verification_url"
+          ).resolve()
+          awsSource.regionalCredVerificationURLTemplate = rawTemplate
+        }
+        if let rawRegionURL = nonEmpty(source.regionURL) {
+          awsSource.regionURL = try parseOptionalExternalHTTPURL(
+            rawRegionURL,
+            settingName: "credential_source region_url"
+          )
+        }
+        if let rawCredsURL = nonEmpty(source.url) {
+          awsSource.securityCredentialsURL = try parseOptionalExternalHTTPURL(
+            rawCredsURL,
+            settingName: "credential_source url"
+          )
+        }
+        if let rawIMDSv2URL = nonEmpty(source.imdsv2SessionTokenURL) {
+          awsSource.imdsv2SessionTokenURL = try parseOptionalExternalHTTPURL(
+            rawIMDSv2URL,
+            settingName: "credential_source imdsv2_session_token_url"
+          )
+        }
+        return .aws(awsSource)
+      }
+      if environmentID.hasPrefix("aws"), environmentID.count > 3 {
+        throw CredentialsError.notSupported(
+          "Unsupported AWS external_account environment_id '\(environmentID)'; "
+            + "upgrade swift-google-auth to a newer version"
+        )
+      }
       throw CredentialsError.notSupported(
         "Unsupported external_account credential_source environment_id: '\(environmentID)'"
       )
@@ -184,6 +221,19 @@ extension ExternalAccountConfig {
     }
     throw CredentialsError.parseError(
       "Missing supported source in external_account credential_source"
+    )
+  }
+
+  private static func parseOptionalExternalHTTPURL(
+    _ rawURL: String,
+    settingName: String
+  ) throws -> URL {
+    guard let parsedURL = URL(string: rawURL) else {
+      throw CredentialsError.parseError("Invalid \(settingName): '\(rawURL)'")
+    }
+    return try URLSubjectTokenProvider.validateExternalHTTPURL(
+      parsedURL,
+      settingName: settingName
     )
   }
 
