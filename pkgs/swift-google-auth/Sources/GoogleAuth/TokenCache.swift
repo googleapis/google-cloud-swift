@@ -104,9 +104,14 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     }
   }
 
+  private struct CachedEntry: Sendable {
+    let token: AccessToken
+    let entityTag: EntityTag
+  }
+
   private let provider: any TokenProvider
-  private var cachedToken: AccessToken?
-  private var activeRefreshTask: Task<AccessToken, any Error>?
+  private var cachedEntry: CachedEntry?
+  private var activeRefreshTask: Task<CachedEntry, any Error>?
   private var backgroundTask: Task<Void, Never>?
   private var backgroundTaskID: UInt64 = 0
   private let clock: C
@@ -187,7 +192,26 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
   /// If missing/expired, awaits the active refresh task (sharing it concurrently to prevent thundering herds)
   /// and lazily starts the proactive background refresh loop.
   func token() async throws -> AccessToken {
-    if let cached = self.cachedToken, !self.isExpired(cached) {
+    try await self.cachedEntryValue().token
+  }
+
+  /// Retrieves a valid token along with its ``EntityTag``, returning ``CacheableResource/notModified``
+  /// when the currently cached token matches `entityTag`.
+  ///
+  /// - Parameter entityTag: The tag returned by a previous call, or `nil` to unconditionally fetch
+  ///   the current token and its tag.
+  /// - Returns: ``CacheableResource/notModified`` if the cached token is valid and matches
+  ///   `entityTag`, or ``CacheableResource/new(entityTag:value:)`` otherwise.
+  func token(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AccessToken> {
+    let entry = try await self.cachedEntryValue()
+    if let entityTag, entry.entityTag == entityTag {
+      return .notModified
+    }
+    return .new(entityTag: entry.entityTag, value: entry.token)
+  }
+
+  private func cachedEntryValue() async throws -> CachedEntry {
+    if let cached = self.cachedEntry, !self.isExpired(cached.token) {
       return cached
     }
 
@@ -198,19 +222,19 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     let task = self.triggerRefresh()
 
     do {
-      let token = try await task.value
+      let entry = try await task.value
       // Multiple concurrent callers (or the background loop) may await the same `task`.
       // Because actor execution is reentrant across `await`, only the first waiter to resume
       // while `self.activeRefreshTask == task` should update state and start the background loop.
       if self.activeRefreshTask == task {
-        self.updateCache(with: token)
-        if let expirationDate = token.expirationDate {
+        self.updateCache(with: entry)
+        if let expirationDate = entry.token.expirationDate {
           self.startBackgroundRefreshIfNeeded(
             initialSleep: self.refreshSleepDuration(for: expirationDate)
           )
         }
       }
-      return token
+      return entry
     } catch {
       // Guard on `self.activeRefreshTask == task` so a later-resuming waiter from a failed attempt
       // does not clear a newer `activeRefreshTask` started after the first waiter resumed.
@@ -290,20 +314,21 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     return Duration.seconds(timeUntilExpiry) <= self.normalRefreshSlack
   }
 
-  private func triggerRefresh() -> Task<AccessToken, any Error> {
+  private func triggerRefresh() -> Task<CachedEntry, any Error> {
     if let task = self.activeRefreshTask {
       return task
     }
 
     let task = Task {
-      return try await self.provider.fetchToken()
+      let token = try await self.provider.fetchToken()
+      return CachedEntry(token: token, entityTag: EntityTag())
     }
     self.activeRefreshTask = task
     return task
   }
 
-  private func updateCache(with token: AccessToken) {
-    self.cachedToken = token
+  private func updateCache(with entry: CachedEntry) {
+    self.cachedEntry = entry
     self.activeRefreshTask = nil
   }
 
@@ -360,8 +385,8 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     }
 
     // If we already have a valid, non-stale token, sleep until scheduled refresh
-    if let cached = self.cachedToken, !self.isStale(cached) {
-      guard let expirationDate = cached.expirationDate else {
+    if let cached = self.cachedEntry, !self.isStale(cached.token) {
+      guard let expirationDate = cached.token.expirationDate else {
         return self.terminateBackgroundRefresh(taskID: taskID)
       }
       let sleepDuration = self.refreshSleepDuration(for: expirationDate)
@@ -373,12 +398,12 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     let task = self.triggerRefresh()
 
     do {
-      let token = try await task.value
+      let entry = try await task.value
       if self.activeRefreshTask == task {
-        self.updateCache(with: token)
+        self.updateCache(with: entry)
       }
 
-      guard let expirationDate = token.expirationDate else {
+      guard let expirationDate = entry.token.expirationDate else {
         return self.terminateBackgroundRefresh(taskID: taskID)
       }
       return .sleep(self.refreshSleepDuration(for: expirationDate))

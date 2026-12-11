@@ -15,15 +15,25 @@
 public import Foundation
 @_spi(GoogleCloudInternal) public import GoogleAuth
 @_spi(GoogleCloudInternal) public import Logging
+import NIOHTTP1
+import Synchronization
 
 /// Implements a HTTP-only client for the Swift SDK client libraries.
 @_spi(GoogleCloudInternal) public final class _HTTPClient: Sendable {
+  private struct CachedAuthHeaders: Sendable {
+    let entityTag: EntityTag
+    let authHeaders: AuthHeaders
+    let baseHeaders: NIOHTTP1.HTTPHeaders
+  }
+
   let endpoint: _ResolvedEndpoint
   let credentials: any CredentialsProtocol
   let logger: Logger?
   let quotaProject: String?
   let inner: any _HTTPClientProtocol
   public let clientHeader: _ApiClientHeader
+  private let apiClientHeaderValue: String
+  private let cachedAuthHeaders = Mutex<CachedAuthHeaders?>(nil)
 
   public convenience init(
     from: ClientOptions,
@@ -130,34 +140,78 @@ public import Foundation
     var header = clientHeader
     header.setToken(.rest, version: gaxVersion())
     self.clientHeader = header
+    self.apiClientHeaderValue = header.build()
   }
 
-  private func configureHeaders(
-    on request: inout _HTTPClientRequest,
+  private func buildCachedAuthHeaders(
+    entityTag: EntityTag,
+    authHeaders: AuthHeaders
+  ) -> CachedAuthHeaders {
+    var baseHeaders = NIOHTTP1.HTTPHeaders()
+    for (key, value) in authHeaders {
+      baseHeaders.add(name: key, value: value)
+    }
+    if let quotaProject = self.quotaProject {
+      baseHeaders.replaceOrAdd(name: _HeaderNames.userProject, value: quotaProject)
+    }
+    baseHeaders.replaceOrAdd(name: _HeaderNames.host, value: self.endpoint.authority)
+    baseHeaders.replaceOrAdd(name: _HeaderNames.apiClient, value: self.apiClientHeaderValue)
+    return CachedAuthHeaders(
+      entityTag: entityTag,
+      authHeaders: authHeaders,
+      baseHeaders: baseHeaders
+    )
+  }
+
+  private func makeHeaders(
     options: RequestOptions,
     hostHeader: String? = nil
-  ) async throws {
-    let authHeaders: AuthHeaders
+  ) async throws -> NIOHTTP1.HTTPHeaders {
+    let resolved: CachedAuthHeaders
     do {
       try await self.credentials._validateUniverseDomain(self.endpoint.universeDomain)
-      authHeaders = try await self.credentials.headers()
+      let cached = self.cachedAuthHeaders.withLock { $0 }
+      switch try await self.credentials.headers(ifNoneMatch: cached?.entityTag) {
+      case .notModified:
+        guard let cached else {
+          throw CredentialsError._unexpectedNotModified()
+        }
+        resolved = cached
+      case let .new(entityTag, authHeaders):
+        let updated = self.buildCachedAuthHeaders(
+          entityTag: entityTag,
+          authHeaders: authHeaders
+        )
+        self.cachedAuthHeaders.withLock { state in
+          if state?.entityTag == cached?.entityTag {
+            state = updated
+          }
+        }
+        resolved = updated
+      }
     } catch is CancellationError {
       throw CancellationError()
     } catch {
       throw RequestError.io(error)
     }
-    let customHeaders = _sanitizeCustomHeaders(options.headers, excluding: authHeaders)
-    for (key, value) in customHeaders {
-      request.addHeader(name: key, value: value)
+
+    var headers = resolved.baseHeaders
+    if !options.headers.isEmpty {
+      let customHeaders = _sanitizeCustomHeaders(
+        options.headers,
+        excluding: resolved.authHeaders
+      )
+      for (key, value) in customHeaders {
+        headers.add(name: key, value: value)
+      }
     }
-    for (key, value) in authHeaders {
-      request.addHeader(name: key, value: value)
+    if let requestQuotaProject = options.quotaProject {
+      headers.replaceOrAdd(name: _HeaderNames.userProject, value: requestQuotaProject)
     }
-    if let effectiveQuotaProject = options.quotaProject ?? self.quotaProject {
-      request.setHeader(name: _HeaderNames.userProject, value: effectiveQuotaProject)
+    if let hostHeader {
+      headers.replaceOrAdd(name: _HeaderNames.host, value: hostHeader)
     }
-    request.setHeader(name: _HeaderNames.host, value: hostHeader ?? self.endpoint.authority)
-    request.setHeader(name: _HeaderNames.apiClient, value: self.clientHeader.build())
+    return headers
   }
 
   /// Validates that an absolute session `uri` is compatible with the client's configured endpoint
@@ -177,9 +231,8 @@ public import Foundation
     var components = self.endpoint.baseURL
     components.path = path
     components.encodeQuery(query)
-    var request = _HTTPClientRequest(self.inner, url: components)
-    try await self.configureHeaders(on: &request, options: options)
-    return request
+    let headers = try await self.makeHeaders(options: options)
+    return _HTTPClientRequest(self.inner, url: components, headers: headers)
   }
 
   public func newRequest(
@@ -192,9 +245,8 @@ public import Foundation
     var components = self.endpoint.baseURL
     components.encodeQuery(query)
     components.percentEncodedPath = percentEncodedPath
-    var request = _HTTPClientRequest(self.inner, url: components)
-    try await self.configureHeaders(on: &request, options: options)
-    return request
+    let headers = try await self.makeHeaders(options: options)
+    return _HTTPClientRequest(self.inner, url: components, headers: headers)
   }
 
   /// Creates a new authenticated request for an absolute session `uri`, validating its scheme,
@@ -208,13 +260,11 @@ public import Foundation
     options: RequestOptions = .init()
   ) async throws -> _HTTPClientRequest {
     let resolved = try self.endpoint.resolveRequestURI(uri)
-    var request = _HTTPClientRequest(self.inner, url: resolved.components)
-    try await self.configureHeaders(
-      on: &request,
+    let headers = try await self.makeHeaders(
       options: options,
       hostHeader: resolved.hostHeader
     )
-    return request
+    return _HTTPClientRequest(self.inner, url: resolved.components, headers: headers)
   }
 }
 

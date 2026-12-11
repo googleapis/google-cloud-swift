@@ -280,20 +280,19 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     return try await cache.token()
   }
 
-  /// Returns authorization headers containing the federated access token.
+  /// Returns authorization headers containing the federated access token, or `.notModified` when
+  /// the cached token matches `entityTag`.
   ///
   /// Includes `Authorization: <token_type> <access_token>` and, if configured,
   /// `x-goog-user-project: <workforcePoolUserProject>`.
   ///
-  /// - Returns: The HTTP header fields to apply to the request.
+  /// - Parameter entityTag: The tag returned by a previous call, or `nil` to unconditionally fetch headers.
+  /// - Returns: A cacheable resource containing the HTTP header fields or `.notModified`.
   /// - Throws: `CredentialsError.cannotFetchToken` if token resolution fails.
-  func headers() async throws -> AuthHeaders {
-    let token = try await cache.token()
-    var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
-    if let project = workforcePoolUserProject {
-      headers.append(name: "x-goog-user-project", value: project)
-    }
-    return headers
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    try await cache.token(ifNoneMatch: entityTag).makeAuthHeaders(
+      quotaProjectID: workforcePoolUserProject
+    )
   }
 
   func universeDomain() async throws -> _UniverseDomain {

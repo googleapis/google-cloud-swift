@@ -108,7 +108,10 @@ across requests:
 
 - **Token Caching**: Each ``Credentials`` instance maintains an in-memory token cache and a
   proactive background refresh task. Reusing a single instance allows subsequent RPCs to reuse
-  cached access tokens without additional token exchange round-trips.
+  cached access tokens without additional token exchange round-trips. Transport clients that
+  derive format-specific header objects from ``AuthHeaders`` can pass the previous ``EntityTag``
+  to ``Credentials/headers(ifNoneMatch:)`` and reuse their converted headers whenever
+  ``CacheableResource/notModified`` is returned.
 - **Filesystem I/O During ADC Resolution**: Resolving `.adc()` in ``Credentials/init(configuration:)``
   performs synchronous filesystem I/O to read and validate local credential files (such as
   `GOOGLE_APPLICATION_CREDENTIALS` or the well-known `gcloud` credentials file, which are assumed

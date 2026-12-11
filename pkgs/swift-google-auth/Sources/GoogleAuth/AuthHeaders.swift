@@ -29,6 +29,10 @@
 /// }
 /// ```
 ///
+/// Transport clients that convert `AuthHeaders` into another representation can pass an
+/// ``EntityTag`` to ``Credentials/headers(ifNoneMatch:)`` and receive
+/// ``CacheableResource/notModified`` when the underlying credentials have not changed.
+///
 /// Two collections are equal when they hold the same fields in the same order, comparing names
 /// and values exactly. Equality is case-sensitive even though HTTP field names are not, because
 /// the value carries the exact bytes that will be written to the wire. Use ``subscript(_:)``,

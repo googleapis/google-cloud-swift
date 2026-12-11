@@ -27,19 +27,24 @@
 struct APIKeyCredentials: CredentialsProvider, Sendable, CustomStringConvertible,
   CustomDebugStringConvertible
 {
-  private let apiKey: String
+  private let authHeaders: AuthHeaders
+  private let entityTag: EntityTag
 
   /// Initializes credentials with the provided API key.
   ///
   /// - Parameter apiKey: The Google Cloud API key.
   init(apiKey: String) {
-    self.apiKey = apiKey
+    self.authHeaders = [("x-goog-api-key", apiKey)]
+    self.entityTag = EntityTag()
   }
 
   // MARK: - CredentialsProvider
 
-  func headers() async throws -> AuthHeaders {
-    return [("x-goog-api-key", self.apiKey)]
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    if let entityTag, entityTag == self.entityTag {
+      return .notModified
+    }
+    return .new(entityTag: self.entityTag, value: self.authHeaders)
   }
 
   // MARK: - CustomStringConvertible & CustomDebugStringConvertible
