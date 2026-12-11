@@ -32,12 +32,17 @@ public enum CredentialsConfiguration: Sendable {
   /// [Application Default Credentials (ADC)](https://cloud.google.com/docs/authentication/application-default-credentials)
   /// is the recommended authentication strategy for Google Cloud applications. ADC automatically discovers
   /// credentials from the execution environment in a standard precedence order:
-  /// 1. The file pointed to by the `GOOGLE_APPLICATION_CREDENTIALS` environment variable (service account or user key).
+  /// 1. The file pointed to by the `GOOGLE_APPLICATION_CREDENTIALS` environment variable (service
+  ///    account, authorized user, impersonated service account, or external account configuration).
   /// 2. Well-known user credentials file created by `gcloud auth application-default login` on developer workstations.
   /// 3. The link-local [Metadata Server](https://cloud.google.com/compute/docs/metadata/overview) (MDS) on
   ///    Google Cloud runtime environments (Google Compute Engine, GKE, Cloud Run). Setting `NO_GCE_CHECK` to
   ///    `"true"` or `"1"` (case-insensitive) skips probing the metadata server and throws
   ///    ``CredentialsError/credentialsNotFound(_:)`` immediately if no local credentials were found.
+  ///
+  /// > Important: If your application accepts credential configuration files from untrusted external
+  /// > sources, validate them before passing them to ADC. See
+  /// > [Validate credential configurations from external sources](https://cloud.google.com/docs/authentication/external/externally-sourced-credentials).
   ///
   /// When resolving `.adc()`, ``Credentials/init(configuration:)`` performs synchronous filesystem I/O to read and parse
   /// local credential files (assuming small JSON configuration files). Avoid resolving `.adc()` repeatedly on the
@@ -283,10 +288,12 @@ public struct Credentials: Sendable {
   /// Internal test initializer for injecting a mock `AuthHTTPClient` into external account credentials.
   init(
     externalAccount config: ExternalAccountConfig,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
     httpClient: AuthHTTPClient
   ) throws {
     self.credentialsProvider = try Self.resolveExternalAccountProvider(
       config: config,
+      environment: environment,
       httpClient: httpClient
     )
   }
@@ -392,7 +399,7 @@ public struct Credentials: Sendable {
         scopes: config.scopes
       )
     case let .externalAccount(config):
-      return try resolveExternalAccountProvider(config: config)
+      return try resolveExternalAccountProvider(config: config, environment: environment)
     case let .apiKey(apiKey):
       return APIKeyCredentials(apiKey: apiKey)
     case let .impersonatedServiceAccount(config):
@@ -420,19 +427,12 @@ public struct Credentials: Sendable {
 
   private static func resolveExternalAccountProvider(
     config: ExternalAccountConfig,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
     httpClient: AuthHTTPClient = AuthHTTPClient()
   ) throws -> ExternalAccountCredentials {
     try ExternalAccountCredentials(
-      credentialSource: config.credentialSource,
-      audience: config.audience,
-      subjectTokenType: config.subjectTokenType,
-      tokenURL: config.tokenURL,
-      clientAuthentication: config.clientAuthentication,
-      quotaProjectID: config.quotaProjectID,
-      workforcePoolUserProject: config.workforcePoolUserProject,
-      serviceAccountImpersonation: config.serviceAccountImpersonation,
-      scopes: config.scopes,
-      universeDomain: config.universeDomain,
+      config: config,
+      environment: environment,
       httpClient: httpClient
     )
   }

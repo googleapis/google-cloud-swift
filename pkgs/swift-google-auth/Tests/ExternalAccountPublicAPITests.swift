@@ -194,4 +194,32 @@ import Testing
     #expect(urlCreds.accessTokenProvider != nil)
     #expect(try await urlCreds.universeDomain() == Credentials.defaultUniverseDomain)
   }
+
+  @Test func initializesExternalAccountConfigFromJSONAndAllowsOverrides() async throws {
+    let customUniverse = "apis-tpclp.goog"
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "//iam.\(customUniverse)/projects/123/locations/global/workloadIdentityPools/p/providers/id",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "universe_domain": "\(customUniverse)",
+        "quota_project_id": "json-quota",
+        "credential_source": {
+          "file": "/var/run/secrets/tokens/gcp-ksa"
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8)).with {
+      $0.quotaProjectID = "override-quota"
+      $0.scopes = ["https://www.googleapis.com/auth/devstorage.read_only"]
+    }
+    #expect(config.quotaProjectID == "override-quota")
+    #expect(config.universeDomain == customUniverse)
+    #expect(config.tokenURL == nil)
+
+    let creds = try Credentials(configuration: .externalAccount(config))
+    #expect(creds.accessTokenProvider != nil)
+    #expect(try await creds.universeDomain() == customUniverse)
+  }
 }

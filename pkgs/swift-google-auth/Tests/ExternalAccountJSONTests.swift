@@ -1,0 +1,383 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import AsyncHTTPClient
+import Foundation
+import GoogleWKT
+import NIOCore
+import NIOFoundationCompat
+import NIOHTTP1
+import Testing
+@_spi(GoogleCloudInternal) @testable import GoogleAuth
+
+@Suite struct ExternalAccountJSONTests {
+  private static let workloadAudience =
+    "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/id"
+  private static let workforceAudience =
+    "//iam.googleapis.com/locations/global/workforcePools/wpool/providers/wprov"
+  private static let impersonationURL =
+    "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/"
+    + "sa@proj.iam.gserviceaccount.com:generateAccessToken"
+
+  @Test("Parses full file-sourced external_account JSON payload")
+  func parsesFullFileSourcedJSON() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workforceAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:id_token",
+        "token_url": "https://sts.us-central1.rep.googleapis.com/v1/token",
+        "quota_project_id": "billing-proj",
+        "workforce_pool_user_project": "workforce-proj",
+        "client_id": "oauth-client-id",
+        "client_secret": "oauth-client-secret",
+        "service_account_impersonation_url": "\(Self.impersonationURL)",
+        "service_account_impersonation": {
+          "token_lifetime_seconds": 1800
+        },
+        "universe_domain": "apis-tpclp.goog",
+        "credential_source": {
+          "file": "/var/run/secrets/tokens/gcp-ksa",
+          "format": {
+            "type": "json",
+            "subject_token_field_name": "id_token"
+          }
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    #expect(config.audience == Self.workforceAudience)
+    #expect(config.subjectTokenType == .idToken)
+    #expect(
+      config.tokenURL?.absoluteString == "https://sts.us-central1.rep.googleapis.com/v1/token"
+    )
+    #expect(config.quotaProjectID == "billing-proj")
+    #expect(config.workforcePoolUserProject == "workforce-proj")
+    #expect(
+      config.clientAuthentication
+        == ClientAuthentication(clientID: "oauth-client-id", clientSecret: "oauth-client-secret")
+    )
+    #expect(config.universeDomain == "apis-tpclp.goog")
+
+    let expectedImpURL = try #require(URL(string: Self.impersonationURL))
+    #expect(
+      config.serviceAccountImpersonation
+        == ExternalAccountConfig.ServiceAccountImpersonation(url: expectedImpURL).with {
+          $0.lifetime = .seconds(1800)
+        }
+    )
+
+    if case let .file(fileSource) = config.credentialSource {
+      #expect(fileSource.path == "/var/run/secrets/tokens/gcp-ksa")
+      #expect(fileSource.format == .json(subjectTokenFieldName: "id_token"))
+    } else {
+      Issue.record("Expected .file credential source")
+    }
+  }
+
+  @Test("Parses URL-sourced external_account JSON with headers and omitted token_url")
+  func parsesURLSourcedJSONWithOmittedTokenURL() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "token_url": "",
+        "client_id": "public-client-id",
+        "service_account_impersonation": {
+          "token_lifetime_seconds": 900
+        },
+        "credential_source": {
+          "url": "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01",
+          "headers": {
+            "Metadata": "True"
+          },
+          "format": {
+            "type": "JSON",
+            "subject_token_field_name": "access_token"
+          }
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    #expect(config.tokenURL == nil)
+    #expect(config.serviceAccountImpersonation == nil)
+    #expect(
+      config.clientAuthentication == ClientAuthentication(clientID: "public-client-id")
+    )
+    if case let .url(urlSource) = config.credentialSource {
+      #expect(
+        urlSource.url.absoluteString
+          == "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01"
+      )
+      #expect(urlSource.headers == ["Metadata": "True"])
+      #expect(urlSource.format == .json(subjectTokenFieldName: "access_token"))
+    } else {
+      Issue.record("Expected .url credential source")
+    }
+  }
+
+  @Test("Prefers file over url when both are present in credential_source per AIP-4117")
+  func fileTakesPrecedenceOverURLInJSON() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "credential_source": {
+          "file": "/tmp/preferred-token",
+          "url": "https://idp.example.com/token",
+          "format": {}
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    if case let .file(fileSource) = config.credentialSource {
+      #expect(fileSource.path == "/tmp/preferred-token")
+      #expect(fileSource.format == .text)
+    } else {
+      Issue.record("Expected .file to take precedence over .url")
+    }
+  }
+
+  @Test("Preserves explicit token_url verbatim even with custom universe_domain")
+  func explicitTokenURLInJSONIsPreservedVerbatim() async throws {
+    let fileURL = FileManager.default.temporaryDirectory
+      .appendingPathComponent("swift-google-auth-json-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    try Data("json-file-subject-token\n".utf8).write(to: fileURL)
+
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "token_url": "https://sts.googleapis.com/v1/token",
+        "universe_domain": "apis-tpclp.goog",
+        "quota_project_id": "json-quota",
+        "credential_source": {
+          "file": "\(fileURL.path)"
+        }
+      }
+      """
+
+    let stsResponse = TokenResponse(
+      accessToken: "mock-fixed-sts-token",
+      tokenType: "Bearer",
+      expiresIn: 3600,
+      issuedTokenType: "urn:ietf:params:oauth:token-type:access_token",
+      refreshBy: nil
+    )
+    let encoder = JSONEncoder()
+    encoder.keyEncodingStrategy = .convertToSnakeCase
+    let stsData = try encoder.encode(stsResponse)
+
+    let mock = MockHTTPClient([
+      { request in
+        // Explicit token_url from JSON must be sent verbatim without universe substitution.
+        #expect(request.url == "https://sts.googleapis.com/v1/token")
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Content-Type", "application/json")]),
+          body: .bytes(.init(data: stsData))
+        )
+      }
+    ])
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    let creds = try Credentials(externalAccount: config, httpClient: AuthHTTPClient(mock: mock))
+    #expect(try await creds.universeDomain() == "apis-tpclp.goog")
+    let headers = try await creds.headers()
+    #expect(headers["Authorization"] == "Bearer mock-fixed-sts-token")
+    #expect(headers["x-goog-user-project"] == "json-quota")
+  }
+
+  @Test("Omitted token_url in JSON derives STS URL from universe_domain")
+  func omittedTokenURLDerivesSTSFromUniverseDomain() async throws {
+    let fileURL = FileManager.default.temporaryDirectory
+      .appendingPathComponent("swift-google-auth-ud-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    try Data("custom-universe-token\n".utf8).write(to: fileURL)
+
+    let customUniverse = "apis-tpclp.goog"
+    let fixedImpURL =
+      "https://iamcredentials.\(customUniverse)/v1/projects/-/serviceAccounts/"
+      + "sa@proj.iam.gserviceaccount.com:generateAccessToken"
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "//iam.\(customUniverse)/projects/123/locations/global/workloadIdentityPools/p/providers/id",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "universe_domain": "\(customUniverse)",
+        "quota_project_id": "custom-quota",
+        "service_account_impersonation_url": "\(fixedImpURL)",
+        "credential_source": {
+          "file": "\(fileURL.path)"
+        }
+      }
+      """
+
+    let stsResponse = TokenResponse(
+      accessToken: "mock-ud-sts-token",
+      tokenType: "Bearer",
+      expiresIn: 3600,
+      issuedTokenType: "urn:ietf:params:oauth:token-type:access_token",
+      refreshBy: nil
+    )
+    let iamResponse = IAMGenerateAccessTokenResponse(
+      accessToken: "mock-ud-iam-token",
+      expireTime: try #require(WKTTimestamp(rfc3339: "2099-01-01T01:00:00Z"))
+    )
+    let encoder = JSONEncoder()
+    encoder.keyEncodingStrategy = .convertToSnakeCase
+    let stsData = try encoder.encode(stsResponse)
+    let iamData = try encoder.encode(iamResponse)
+
+    let mock = MockHTTPClient([
+      { request in
+        #expect(request.url == "https://sts.\(customUniverse)/v1/token")
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Content-Type", "application/json")]),
+          body: .bytes(.init(data: stsData))
+        )
+      },
+      { request in
+        #expect(request.url == fixedImpURL)
+        #expect(request.headers["Authorization"] == ["Bearer mock-ud-sts-token"])
+        #expect(request.headers["x-goog-user-project"].isEmpty)
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Content-Type", "application/json")]),
+          body: .bytes(.init(data: iamData))
+        )
+      },
+    ])
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    let creds = try Credentials(externalAccount: config, httpClient: AuthHTTPClient(mock: mock))
+    let headers = try await creds.headers()
+    #expect(headers["Authorization"] == "Bearer mock-ud-iam-token")
+    #expect(headers["x-goog-user-project"] == "custom-quota")
+    #expect(try await creds.universeDomain() == customUniverse)
+  }
+
+  @Test(
+    "Rejects unsupported external_account credential sources with notSupported",
+    arguments: [
+      #"{"environment_id":"aws1","region_url":"http://169.254.169.254/latest/meta-data/placement/availability-zone"}"#,
+      #"{"environment_id":"aws2"}"#,
+      #"{"executable":{"command":"/usr/bin/get-token"}}"#,
+      #"{"certificate":{"use_default_certificate_config":true}}"#,
+    ]
+  )
+  func rejectsUnsupportedCredentialSources(sourceJSON: String) {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "credential_source": \(sourceJSON)
+      }
+      """
+
+    let error = #expect(throws: CredentialsError.self) {
+      _ = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    }
+    guard case .notSupported = error else {
+      Issue.record("Expected CredentialsError.notSupported, got \(String(describing: error))")
+      return
+    }
+  }
+
+  @Test(
+    "Rejects malformed or invalid external_account JSON payloads with parseError",
+    arguments: [
+      "not-valid-json",
+      #"{"type":"service_account","audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"","subject_token_type":"t","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t"}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","token_url":"http://sts.googleapis.com/v1/token","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","client_secret":"orphan-secret","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/id","subject_token_type":"t","workforce_pool_user_project":"proj","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","service_account_impersonation_url":"http://iamcredentials.googleapis.com/v1/sa:generateAccessToken","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","service_account_impersonation_url":"https://iamcredentials.googleapis.com/","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/sa:generateAccessToken?foo=bar","credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/sa:generateAccessToken","service_account_impersonation":{"token_lifetime_seconds":0},"credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","service_account_impersonation_url":"https://iamcredentials.googleapis.com/v1/sa:generateAccessToken","service_account_impersonation":{"token_lifetime_seconds":43201},"credential_source":{"file":"/tmp/t"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"url":"file:///etc/passwd"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t","format":{"type":"json"}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t","format":{"type":"xml"}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"url":"https://idp.example.com/tok","headers":{"Authorization":"Bearer bad\r\nX-Evil: 1"}}}"#,
+    ]
+  )
+  func rejectsInvalidExternalAccountJSON(rawJSON: String) {
+    let error = #expect(throws: CredentialsError.self) {
+      _ = try ExternalAccountConfig(configurationJSON: Data(rawJSON.utf8))
+    }
+    guard case .parseError = error else {
+      Issue.record("Expected CredentialsError.parseError, got \(String(describing: error))")
+      return
+    }
+  }
+
+  @Test("ExternalAccountData and ExternalAccountCredentials redact secrets and environment")
+  func redactsSecretsAndEnvironmentVariables() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workforceAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "client_id": "visible-client-id",
+        "client_secret": "super-secret-json-client-secret",
+        "credential_source": {
+          "url": "https://idp.example.com/token",
+          "headers": {
+            "Authorization": "Bearer super-secret-json-header"
+          }
+        }
+      }
+      """
+
+    let decoded = try JSONDecoder().decode(ExternalAccountData.self, from: Data(json.utf8))
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    let creds = try Credentials(
+      configuration: .externalAccount(config),
+      environment: ["AWS_SECRET_ACCESS_KEY": "super-secret-process-env-value"]
+    )
+
+    let outputs = [
+      String(describing: decoded),
+      String(reflecting: decoded),
+      String(describing: creds),
+      String(reflecting: creds),
+    ]
+    for output in outputs {
+      #expect(!output.contains("super-secret-json-client-secret"))
+      #expect(!output.contains("super-secret-json-header"))
+      #expect(!output.contains("super-secret-process-env-value"))
+      #expect(output.contains("visible-client-id"))
+      #expect(output.contains("[redacted]"))
+    }
+  }
+}

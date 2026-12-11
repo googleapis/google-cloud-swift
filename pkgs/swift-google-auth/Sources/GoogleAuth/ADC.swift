@@ -27,6 +27,7 @@ enum ADC: Sendable {
     CredentialParserRegistry.shared.register(parser: ServiceAccountParser.self)
     CredentialParserRegistry.shared.register(parser: UserCredentialsParser.self)
     CredentialParserRegistry.shared.register(parser: ImpersonatedServiceAccountParser.self)
+    CredentialParserRegistry.shared.register(parser: ExternalAccountParser.self)
     return true
   }()
 
