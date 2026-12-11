@@ -80,6 +80,9 @@ public struct ExternalAccountConfig: Sendable {
 
     /// The subject token is an AWS Signature Version 4 signed `GetCallerIdentity` request.
     case aws(AWSCredentialSource)
+
+    /// The subject token is produced by executing an external command (Pluggable Auth).
+    case executable(ExecutableCredentialSource)
   }
 
   /// The source type for external credentials.
@@ -403,6 +406,51 @@ extension ExternalAccountConfig {
     @inlinable
     public func with(_ configure: (inout AWSCredentialSource) throws -> Void) rethrows
       -> AWSCredentialSource
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+  }
+
+  /// Configuration for executable-sourced (Pluggable Auth) credentials.
+  ///
+  /// Executes an external command that writes an [AIP-4117](https://google.aip.dev/auth/4117)
+  /// version 1 JSON subject token response to stdout (or caches it in ``outputFile``).
+  ///
+  /// As a security safeguard, running executable commands requires setting the
+  /// `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES` environment variable to `"1"`.
+  public struct ExecutableCredentialSource: Sendable, Equatable, Hashable {
+    /// Default execution timeout (30 seconds).
+    public static let defaultTimeout: Duration = .seconds(30)
+
+    /// Minimum allowed execution timeout (5 seconds).
+    public static let minimumTimeout: Duration = .seconds(5)
+
+    /// Maximum allowed execution timeout (120 seconds).
+    public static let maximumTimeout: Duration = .seconds(120)
+
+    /// The command line to execute (split into executable and arguments without invoking a shell).
+    public let command: String
+
+    /// Maximum time to wait for the command to finish (defaults to ``defaultTimeout``; must be
+    /// between ``minimumTimeout`` and ``maximumTimeout``).
+    public var timeout: Duration = defaultTimeout
+
+    /// Optional filesystem path where the executable writes cached v1 JSON responses.
+    public var outputFile: String? = nil
+
+    /// Initializes an executable-sourced credential configuration.
+    ///
+    /// - Parameter command: The command line to execute.
+    public init(command: String) {
+      self.command = command
+    }
+
+    /// Configures optional properties of `ExecutableCredentialSource` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout ExecutableCredentialSource) throws -> Void) rethrows
+      -> ExecutableCredentialSource
     {
       var copy = self
       try configure(&copy)

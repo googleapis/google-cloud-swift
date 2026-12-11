@@ -321,12 +321,58 @@ import Testing
     )
   }
 
+  @Test("Parses executable external_account JSON into ExecutableCredentialSource")
+  func parsesExecutableExternalAccountJSON() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "credential_source": {
+          "executable": {
+            "command": "/usr/local/bin/get-token --env prod",
+            "timeout_millis": 15000,
+            "output_file": "/tmp/cached-token.json"
+          }
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    guard case let .executable(execSource) = config.credentialSource else {
+      Issue.record("Expected .executable credential source")
+      return
+    }
+    #expect(execSource.command == "/usr/local/bin/get-token --env prod")
+    #expect(execSource.timeout == .milliseconds(15_000))
+    #expect(execSource.outputFile == "/tmp/cached-token.json")
+
+    let defaultTimeoutJSON = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "credential_source": {
+          "executable": {
+            "command": "/usr/local/bin/get-token"
+          }
+        }
+      }
+      """
+    let defaultConfig = try ExternalAccountConfig(configurationJSON: Data(defaultTimeoutJSON.utf8))
+    guard case let .executable(defaultExec) = defaultConfig.credentialSource else {
+      Issue.record("Expected .executable credential source")
+      return
+    }
+    #expect(defaultExec.timeout == ExternalAccountConfig.ExecutableCredentialSource.defaultTimeout)
+    #expect(defaultExec.outputFile == nil)
+  }
+
   @Test(
     "Rejects unsupported external_account credential sources with notSupported",
     arguments: [
       #"{"environment_id":"aws2"}"#,
       #"{"environment_id":"azure1"}"#,
-      #"{"executable":{"command":"/usr/bin/get-token"}}"#,
       #"{"certificate":{"use_default_certificate_config":true}}"#,
     ]
   )
@@ -373,6 +419,10 @@ import Testing
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"url":"https://idp.example.com/tok","headers":{"Authorization":"Bearer bad\r\nX-Evil: 1"}}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"environment_id":"aws1","regional_cred_verification_url":"http://sts.{region}.amazonaws.com"}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"environment_id":"aws1","region_url":"file:///etc/passwd"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{"command":"/bin/true","timeout_millis":4999}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{"command":"/bin/true","timeout_millis":120001}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{"command":"/bin/echo 'unterminated"}}}"#,
     ]
   )
   func rejectsInvalidExternalAccountJSON(rawJSON: String) {

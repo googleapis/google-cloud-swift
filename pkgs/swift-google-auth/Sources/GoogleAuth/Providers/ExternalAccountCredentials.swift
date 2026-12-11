@@ -340,6 +340,14 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
         retryConfiguration: retryConfiguration,
         httpClient: httpClient
       )
+    case let .executable(executableSource):
+      subjectTokenProvider = try ExecutableSubjectTokenProvider(
+        source: executableSource,
+        audience: audience,
+        subjectTokenType: subjectTokenType,
+        serviceAccountImpersonation: serviceAccountImpersonation,
+        environment: environment
+      )
     }
 
     // Validate required configuration fields are not empty

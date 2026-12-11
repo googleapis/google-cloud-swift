@@ -182,9 +182,29 @@ extension ExternalAccountConfig {
         "Unsupported external_account credential_source environment_id: '\(environmentID)'"
       )
     }
-    if source.executable != nil {
-      throw CredentialsError.notSupported(
-        "Executable external_account credential sources are not yet supported"
+    if let executableInfo = source.executable {
+      guard let command = nonEmpty(executableInfo.command) else {
+        throw CredentialsError.parseError(
+          "Missing or empty 'command' in external_account credential_source.executable"
+        )
+      }
+      _ = try CommandLineParser.split(command)
+      let timeout: Duration
+      if let timeoutMillis = executableInfo.timeoutMillis {
+        guard (5_000...120_000).contains(timeoutMillis) else {
+          throw CredentialsError.parseError(
+            "Executable timeout_millis must be between 5000 and 120000 milliseconds"
+          )
+        }
+        timeout = .milliseconds(timeoutMillis)
+      } else {
+        timeout = ExecutableCredentialSource.defaultTimeout
+      }
+      return .executable(
+        ExecutableCredentialSource(command: command).with {
+          $0.timeout = timeout
+          $0.outputFile = nonEmpty(executableInfo.outputFile)
+        }
       )
     }
     if source.certificate != nil {
