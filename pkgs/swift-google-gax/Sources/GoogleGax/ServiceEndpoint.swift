@@ -82,7 +82,9 @@ public struct _ServiceEndpoint: Sendable, Equatable {
     guard !universeDomain.rawValue.isEmpty else {
       throw ClientError.invalidEndpoint("The universe_domain cannot be empty")
     }
-    if let override = parsedOverride, !universeDomain.isDefault {
+    if let override = parsedOverride,
+      universeDomain.rawValue.lowercased() != _UniverseDomain.defaultRawValue
+    {
       let overrideHostLower = override.host.lowercased()
       if overrideHostLower == "private.\(_UniverseDomain.defaultRawValue)"
         || overrideHostLower == "restricted.\(_UniverseDomain.defaultRawValue)"
