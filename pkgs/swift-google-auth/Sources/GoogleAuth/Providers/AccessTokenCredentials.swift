@@ -12,14 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
+import Synchronization
 
 /// An authentication provider backed by an ``AccessTokenProvider``.
-struct AccessTokenCredentials: CredentialsProvider, AccessTokenProvider, Sendable,
+final class AccessTokenCredentials: CredentialsProvider, AccessTokenProvider, Sendable,
   CustomStringConvertible,
   CustomDebugStringConvertible
 {
   private let provider: any AccessTokenProvider
+  private let lastTaggedToken = Mutex<(token: AccessToken, entityTag: EntityTag)?>(nil)
   let quotaProjectID: String?
   let universeDomain: _UniverseDomain
 
@@ -44,13 +45,24 @@ struct AccessTokenCredentials: CredentialsProvider, AccessTokenProvider, Sendabl
     }
   }
 
-  func headers() async throws -> AuthHeaders {
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
     let validToken = try await self.accessToken()
+    let resolvedTag = self.lastTaggedToken.withLock { state -> EntityTag in
+      if let existing = state, existing.token == validToken {
+        return existing.entityTag
+      }
+      let newTag = EntityTag()
+      state = (token: validToken, entityTag: newTag)
+      return newTag
+    }
+    if let entityTag, entityTag == resolvedTag {
+      return .notModified
+    }
     var headers: AuthHeaders = [("Authorization", "\(validToken.tokenType) \(validToken.token)")]
     if let quotaProjectID = self.quotaProjectID {
       headers.append(name: "x-goog-user-project", value: quotaProjectID)
     }
-    return headers
+    return .new(entityTag: resolvedTag, value: headers)
   }
 
   func universeDomain() async throws -> _UniverseDomain {

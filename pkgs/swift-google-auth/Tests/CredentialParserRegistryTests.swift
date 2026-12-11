@@ -19,8 +19,8 @@ import Testing
 @_spi(GoogleCloudInternal) @testable import GoogleAuth
 
 struct MockCredentialsProvider: CredentialsProvider {
-  func headers() async throws -> AuthHeaders {
-    return [("Authorization", "Bearer mock")]
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    return .new(entityTag: EntityTag(), value: [("Authorization", "Bearer mock")])
   }
 }
 

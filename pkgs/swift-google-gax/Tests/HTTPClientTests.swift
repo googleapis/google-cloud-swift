@@ -1806,6 +1806,252 @@ import NIOHTTP1
     }
   }
 
+  @Test func authHeadersEntityTagCacheHitAndRefresh() async throws {
+    final class SpyCacheableCredentials: CredentialsProtocol, Sendable {
+      struct State {
+        var currentTag: EntityTag
+        var currentHeaders: AuthHeaders
+        var receivedTags: [EntityTag?] = []
+        var notModifiedCount = 0
+        var newCount = 0
+      }
+
+      let state: Mutex<State>
+
+      init(tag: EntityTag, headers: AuthHeaders) {
+        self.state = Mutex(State(currentTag: tag, currentHeaders: headers))
+      }
+
+      func rotate(tag: EntityTag, headers: AuthHeaders) {
+        self.state.withLock {
+          $0.currentTag = tag
+          $0.currentHeaders = headers
+        }
+      }
+
+      func headers() async throws -> AuthHeaders {
+        Issue.record("HTTPClient should call headers(ifNoneMatch:), not headers()")
+        return []
+      }
+
+      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+      {
+        self.state.withLock { state in
+          state.receivedTags.append(entityTag)
+          if let entityTag, entityTag == state.currentTag {
+            state.notModifiedCount += 1
+            return .notModified
+          }
+          state.newCount += 1
+          return .new(entityTag: state.currentTag, value: state.currentHeaders)
+        }
+      }
+    }
+
+    let tag1 = EntityTag()
+    let tag2 = EntityTag()
+    let spy = SpyCacheableCredentials(
+      tag: tag1,
+      headers: [
+        ("Authorization", "Bearer token-1"),
+        ("x-goog-user-project", "cred-quota-project"),
+        ("x-custom-auth", "auth-secret"),
+      ]
+    )
+    let mock = MockHTTPClient { _, _ in
+      HTTPClientResponse(version: .http1_1, status: .ok)
+    }
+    let client = try _HTTPClient(
+      mock,
+      endpoint: "https://example.googleapis.com",
+      credentials: spy,
+      defaultEndpoint: "https://example.googleapis.com"
+    )
+
+    // 1. Initial call passes nil tag and populates cached NIOHTTP1.HTTPHeaders.
+    let req1 = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(req1.headers["Authorization"] == ["Bearer token-1"])
+    #expect(req1.headers["x-goog-user-project"] == ["cred-quota-project"])
+    #expect(req1.headers["x-custom-auth"] == ["auth-secret"])
+    #expect(req1.headers["Host"] == ["example.googleapis.com"])
+    #expect(req1.headers["x-goog-api-client"] == [client.clientHeader.build()])
+
+    // 2. Second call passes tag1 and reuses cached headers on .notModified.
+    let req2 = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(req2.headers["Authorization"] == ["Bearer token-1"])
+    #expect(req2.headers["x-goog-user-project"] == ["cred-quota-project"])
+
+    // 3. Per-request overrides (custom headers, quotaProject, hostHeader) on cache hit
+    //    must not mutate cached baseHeaders and must still sanitize auth headers.
+    let overrideOptions = RequestOptions().with {
+      $0.quotaProject = "request-quota-project"
+      $0.headers["x-custom-auth"] = "spoofed-auth"
+      $0.headers["authorization"] = "Bearer spoofed"
+      $0.headers["x-legitimate"] = "ok"
+    }
+    let req3 = try await client.newRequest(
+      uri: "https://example.us-central1.rep.googleapis.com/upload/v1/items?id=1",
+      options: overrideOptions
+    )
+    #expect(req3.headers["Authorization"] == ["Bearer token-1"])
+    #expect(req3.headers["x-custom-auth"] == ["auth-secret"])
+    #expect(req3.headers["x-legitimate"] == ["ok"])
+    #expect(req3.headers["x-goog-user-project"] == ["request-quota-project"])
+    #expect(req3.headers["Host"] == ["example.us-central1.rep.googleapis.com"])
+
+    // 4. Subsequent default request still observes unmodified cached baseHeaders.
+    let req4 = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(req4.headers["x-goog-user-project"] == ["cred-quota-project"])
+    #expect(req4.headers["Host"] == ["example.googleapis.com"])
+    #expect(req4.headers["x-legitimate"].isEmpty)
+
+    // 5. Token rotation advances EntityTag and refreshes cached headers.
+    spy.rotate(
+      tag: tag2,
+      headers: [
+        ("Authorization", "Bearer token-2"),
+        ("x-goog-user-project", "cred-quota-project-2"),
+      ]
+    )
+    let req5 = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(req5.headers["Authorization"] == ["Bearer token-2"])
+    #expect(req5.headers["x-goog-user-project"] == ["cred-quota-project-2"])
+    #expect(req5.headers["x-custom-auth"].isEmpty)
+
+    // 6. Next call passes tag2 and hits .notModified again.
+    let req6 = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(req6.headers["Authorization"] == ["Bearer token-2"])
+
+    let snapshot = spy.state.withLock { $0 }
+    #expect(snapshot.receivedTags == [nil, tag1, tag1, tag1, tag1, tag2])
+    #expect(snapshot.newCount == 2)
+    #expect(snapshot.notModifiedCount == 4)
+  }
+
+  @Test func authHeadersCacheDoesNotReturnStaleHeadersOnTransientErrorAndRecovers() async throws {
+    final class FlakyRotatingCredentials: CredentialsProtocol, Sendable {
+      let step = Mutex(0)
+      let tag1 = EntityTag()
+      let tag2 = EntityTag()
+
+      func headers() async throws -> AuthHeaders {
+        Issue.record("Expected headers(ifNoneMatch:)")
+        return []
+      }
+
+      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+      {
+        let current = self.step.withLock { count -> Int in
+          count += 1
+          return count
+        }
+        switch current {
+        case 1:
+          return .new(entityTag: tag1, value: [("Authorization", "Bearer token-1")])
+        case 2:
+          throw try await makeTransientCredentialsError()
+        default:
+          #expect(entityTag == tag1)
+          return .new(entityTag: tag2, value: [("Authorization", "Bearer token-2")])
+        }
+      }
+    }
+
+    let mock = MockHTTPClient { _, _ in
+      HTTPClientResponse(version: .http1_1, status: .ok)
+    }
+    let client = try _HTTPClient(
+      mock,
+      endpoint: "https://example.googleapis.com",
+      credentials: FlakyRotatingCredentials()
+    )
+
+    let first = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(first.headers["Authorization"] == ["Bearer token-1"])
+
+    await #expect(throws: RequestError.self) {
+      _ = try await client.newRequest(path: "/v1/items", query: [])
+    }
+
+    let recovered = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(recovered.headers["Authorization"] == ["Bearer token-2"])
+  }
+
+  @Test func unexpectedNotModifiedOnEmptyCacheIsPermanentError() async throws {
+    struct BrokenCacheCredentials: CredentialsProtocol {
+      func headers() async throws -> AuthHeaders { [] }
+      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+      {
+        .notModified
+      }
+    }
+
+    let mock = MockHTTPClient { _, _ in
+      Issue.record("HTTP request must not be sent")
+      return HTTPClientResponse(version: .http1_1, status: .ok)
+    }
+    let client = try _HTTPClient(
+      mock,
+      endpoint: "https://example.googleapis.com",
+      credentials: BrokenCacheCredentials()
+    )
+    let retryLoop = _RetryLoop(
+      options: RequestOptions(),
+      withDefault: ClientOptions().with { $0.retryThrottler = CircuitBreaker() },
+      idempotent: true
+    )
+    var attempts = 0
+    let error = await #expect(throws: RequestError.self) {
+      try await retryLoop.run(
+        inner: { _ in
+          attempts += 1
+          _ = try await client.newRequest(path: "/v1/items", query: [])
+        },
+        sleep: { _ in
+          Issue.record("Unexpected .notModified must not be retried")
+        }
+      )
+    }
+    #expect(attempts == 1)
+    #expect(error?._isPermanentIOError == true)
+  }
+
+  @Test func realGoogleAuthCredentialsRotateThroughHTTPClientCache() async throws {
+    final class RotatingProvider: AccessTokenProvider, Sendable {
+      let tokens: Mutex<[AccessToken]>
+      init(_ tokens: [AccessToken]) {
+        self.tokens = Mutex(tokens)
+      }
+      func accessToken() async throws -> AccessToken {
+        self.tokens.withLock { $0.removeFirst() }
+      }
+    }
+
+    let provider = RotatingProvider([
+      AccessToken(token: "real-token-1"),
+      AccessToken(token: "real-token-1"),
+      AccessToken(token: "real-token-2"),
+    ])
+    let credentials = try Credentials(
+      configuration: .accessToken(AccessTokenConfig(provider: provider))
+    )
+    let mock = MockHTTPClient { _, _ in
+      HTTPClientResponse(version: .http1_1, status: .ok)
+    }
+    let client = try _HTTPClient(
+      mock,
+      endpoint: "https://example.googleapis.com",
+      credentials: credentials
+    )
+
+    let req1 = try await client.newRequest(path: "/v1/items", query: [])
+    let req2 = try await client.newRequest(path: "/v1/items", query: [])
+    let req3 = try await client.newRequest(path: "/v1/items", query: [])
+    #expect(req1.headers["Authorization"] == ["Bearer real-token-1"])
+    #expect(req2.headers["Authorization"] == ["Bearer real-token-1"])
+    #expect(req3.headers["Authorization"] == ["Bearer real-token-2"])
+  }
+
   /// A test response type.
   struct ResponseType: Codable, Equatable, Sendable {
     public let name: String

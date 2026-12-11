@@ -171,6 +171,16 @@ public enum CredentialsConfiguration: Sendable {
 /// Internal protocol implemented by concrete credential backends (e.g. Service Accounts, User Accounts,
 /// MDS, API Keys, External Accounts). Conforming types are thread-safe and can be mocked for unit testing.
 protocol CredentialsProvider: Sendable {
+  /// Asynchronously retrieves the request headers required to authenticate a request,
+  /// returning ``CacheableResource/notModified`` when the underlying credentials have not
+  /// changed since `entityTag` was issued.
+  ///
+  /// - Parameter entityTag: The tag returned by a previous call, or `nil` to unconditionally
+  ///   return the current headers with their entity tag.
+  /// - Returns: ``CacheableResource/notModified`` if unchanged, or
+  ///   ``CacheableResource/new(entityTag:value:)`` with the current headers.
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+
   /// Asynchronously retrieves the request headers required to authenticate a request.
   ///
   /// - Returns: The HTTP header fields to apply to the request.
@@ -189,6 +199,15 @@ protocol CredentialsProvider: Sendable {
 }
 
 extension CredentialsProvider {
+  func headers() async throws -> AuthHeaders {
+    switch try await self.headers(ifNoneMatch: nil) {
+    case .new(_, let headers):
+      return headers
+    case .notModified:
+      throw CredentialsError._unexpectedNotModified()
+    }
+  }
+
   func universeDomain() async throws -> _UniverseDomain {
     return .default
   }
@@ -280,6 +299,11 @@ public struct Credentials: Sendable {
     )
   }
 
+  /// Internal initializer for injecting a custom `CredentialsProvider` in unit tests.
+  init(credentialsProvider: any CredentialsProvider) {
+    self.credentialsProvider = credentialsProvider
+  }
+
   /// Internal test initializer for injecting a mock `AuthHTTPClient` into external account credentials.
   init(
     externalAccount config: ExternalAccountConfig,
@@ -314,9 +338,50 @@ public struct Credentials: Sendable {
   /// Returns cached headers if valid, or waits for an active refresh if the token is missing or expired.
   ///
   /// - Returns: The HTTP header fields to apply to the request.
-  /// - Throws: A `CredentialsError` if token resolution fails.
+  /// - Throws: A ``CredentialsError`` if token resolution fails, or `CancellationError` if the
+  ///   current task is cancelled.
   public func headers() async throws -> AuthHeaders {
     return try await self.credentialsProvider.headers()
+  }
+
+  /// Asynchronously retrieves the request headers required to authenticate a request, skipping
+  /// header construction when the underlying credentials match `entityTag`.
+  ///
+  /// Callers that convert ``AuthHeaders`` into transport-specific header structures can pass the
+  /// ``EntityTag`` returned by a previous call. When the cached credentials have not changed,
+  /// this method returns ``CacheableResource/notModified`` so callers can reuse their derived
+  /// headers without re-encoding them.
+  ///
+  /// ```swift
+  /// var cachedTag: EntityTag?
+  /// var cachedHeaders: AuthHeaders = []
+  ///
+  /// switch try await credentials.headers(ifNoneMatch: cachedTag) {
+  /// case .notModified:
+  ///   break
+  /// case let .new(entityTag, headers):
+  ///   cachedTag = entityTag
+  ///   cachedHeaders = headers
+  /// @unknown default:
+  ///   break
+  /// }
+  /// ```
+  ///
+  /// - Parameter entityTag: The ``EntityTag`` returned by a previous call, or `nil` to
+  ///   unconditionally retrieve the current headers and their ``EntityTag``.
+  /// - Returns: ``CacheableResource/notModified`` if the underlying authentication data has not
+  ///   changed since `entityTag` was issued, or ``CacheableResource/new(entityTag:value:)`` with
+  ///   updated headers and a new ``EntityTag``.
+  /// - Throws: A ``CredentialsError`` if token resolution fails, or `CancellationError` if the
+  ///   current task is cancelled.
+  public func headers(ifNoneMatch entityTag: EntityTag?) async throws
+    -> CacheableResource<AuthHeaders>
+  {
+    let result = try await self.credentialsProvider.headers(ifNoneMatch: entityTag)
+    if entityTag == nil, case .notModified = result {
+      throw CredentialsError._unexpectedNotModified()
+    }
+    return result
   }
 
   /// Asynchronously retrieves the Google Cloud universe domain associated with these credentials.

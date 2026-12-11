@@ -26,8 +26,8 @@ private struct StaticSourceCredentials: CredentialsProvider {
   let authHeaders: AuthHeaders
   var customUniverseDomain: String = _UniverseDomain.defaultRawValue
 
-  func headers() async throws -> AuthHeaders {
-    authHeaders
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    .new(entityTag: EntityTag(), value: authHeaders)
   }
 
   func universeDomain() async throws -> _UniverseDomain {
@@ -38,7 +38,7 @@ private struct StaticSourceCredentials: CredentialsProvider {
 private struct FailingSourceCredentials: CredentialsProvider {
   struct SourceError: Error {}
 
-  func headers() async throws -> AuthHeaders {
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
     throw SourceError()
   }
 }
@@ -605,9 +605,11 @@ private struct FailingSourceCredentials: CredentialsProvider {
       func universeDomain() async throws -> _UniverseDomain {
         .default
       }
-      func headers() async throws -> AuthHeaders {
+      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+      {
         Issue.record("sourceCredentials.headers() must not be called on universe domain mismatch")
-        return [("Authorization", "Bearer secret-source-token")]
+        return .new(
+          entityTag: EntityTag(), value: [("Authorization", "Bearer secret-source-token")])
       }
     }
 

@@ -65,10 +65,14 @@ enum _RequestBody: Sendable {
   // expectation is that any RPC that takes this long or longer should be an LRO.
   static let defaultTimeout: Duration = .seconds(60)
 
-  init(_ client: any _HTTPClientProtocol, url: URLComponents) {
+  init(
+    _ client: any _HTTPClientProtocol,
+    url: URLComponents,
+    headers: NIOHTTP1.HTTPHeaders = NIOHTTP1.HTTPHeaders()
+  ) {
     self.client = client
     self.components = url
-    self.headers = NIOHTTP1.HTTPHeaders()
+    self.headers = headers
   }
 
   public mutating func setMethod(_ method: Method) {

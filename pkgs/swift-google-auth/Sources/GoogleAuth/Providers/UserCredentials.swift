@@ -154,13 +154,10 @@ struct UserCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
     return try await cache.token()
   }
 
-  func headers() async throws -> AuthHeaders {
-    let token = try await cache.token()
-    var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
-    if let quotaProjectID = quotaProjectID {
-      headers.append(name: "x-goog-user-project", value: quotaProjectID)
-    }
-    return headers
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    try await cache.token(ifNoneMatch: entityTag).makeAuthHeaders(
+      quotaProjectID: quotaProjectID
+    )
   }
 }
 
