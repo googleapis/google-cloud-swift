@@ -349,9 +349,10 @@ public struct ReadObjectOptions: Sendable {
   ///
   /// When `nil` (the default), the operation inherits ``StorageClientOptions/readObject``'s
   /// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
-  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this read.
+  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this read. See
+  /// <doc:ConfiguringTimeoutsAndResumption>:
   ///
-  /// @Snippet(path: "ConfigureTimeouts")
+  /// @Snippet(path: "ConfigureTimeouts", slice: "perOperation")
   public var stallTimeout: TransferStallTimeout? = nil
 
   /// Default configuration options.

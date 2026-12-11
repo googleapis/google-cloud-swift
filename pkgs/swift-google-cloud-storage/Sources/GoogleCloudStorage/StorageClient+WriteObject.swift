@@ -27,6 +27,13 @@ package enum ResumableUploadStatus: Sendable {
 }
 
 extension StorageClient {
+  fileprivate struct WriteTimeoutContext: Sendable {
+    let attemptTimeout: Duration?
+    let stallConfig: TransferStallTimeout
+    let clock: any StorageClock
+    let logger: Logger?
+  }
+
   /// Core write method accepting any write object source.
   ///
   /// - Parameters:
@@ -35,13 +42,6 @@ extension StorageClient {
   ///   - objectName: The destination GCS object name.
   ///   - options: Configuration options for the write operation.
   /// - Returns: The created `Object`.
-  fileprivate struct WriteTimeoutContext: Sendable {
-    let attemptTimeout: Duration?
-    let stallConfig: TransferStallTimeout
-    let clock: any StorageClock
-    let logger: Logger?
-  }
-
   public func writeObject(
     _ source: some WriteObjectSource,
     to bucket: String,

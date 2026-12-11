@@ -253,7 +253,7 @@ When the underlying ``WriteObjectSource`` or ``SeekableWriteObjectSource`` throw
 
 ## Handling Stalls and Timeouts
 
-``StorageClient`` applies three complementary timeout layers to data-plane transfers:
+``StorageClient`` applies three complementary timeout layers to data-plane transfers (see <doc:ConfiguringTimeoutsAndResumption> for tuning options and examples):
 
 1. **Handshake timeout (`attemptTimeout`)**: Bounds initial and resumed `GET` headers, resumable session creation, upload status queries, and empty finalization requests. Defaults to `15` seconds via ``StorageClientOptions/client`` and can be overridden per operation with ``ReadObjectOptions/attemptTimeout`` or ``WriteObjectOptions/attemptTimeout``.
 2. **Progress-based stall timeout (`stallTimeout`)**: Monitors active network I/O rates via ``TransferStallTimeout`` (defaulting to `10 MiB/s` over a `120`-second grace window). Local file/stream reads (`WriteObjectSource`) and application pauses between download chunks are never charged to the stall detector. When a stall fires, ``StorageClient`` recycles the affected connection slot and resumes idempotent transfers on a fresh connection.
@@ -263,15 +263,21 @@ When the underlying ``WriteObjectSource`` or ``SeekableWriteObjectSource`` throw
 
 When a transfer exhausts its ``ResumePolicy`` due to stalls (or when a non-idempotent simple upload stalls), ``TransferStalledError`` is surfaced inside `GoogleGax.RequestError.io(_:)`:
 
-- For downloads: match ``ReadObjectError/resumeFailed(bytesReceived:underlyingError:)`` (or ``ReadObjectError/requestError(_:)``).
-- For uploads: match ``WriteObjectError/requestError(_:)``.
+- **Direct error (``StopOnConsecutiveErrors``, ``LimitedTotalResumes``, or non-idempotent simple upload)**: ``TransferStalledError`` appears directly in `GoogleGax.RequestError.io(_:)` inside ``ReadObjectError/resumeFailed(bytesReceived:underlyingError:)``, ``ReadObjectError/requestError(_:)``, or ``WriteObjectError/requestError(_:)``.
+- **With ``ResumePolicy/withTimeLimit(_:)``**: When a stall triggers after or at the wall-clock deadline, `GoogleGax.LimitedElapsedTime` wraps the underlying `.io(TransferStalledError)` inside `GoogleGax.RequestError.exhausted(.elapsedTime(maximumDuration:underlyingError:))`.
+
+@Snippet(path: "ConfigureTimeouts", slice: "errorHandling")
 
 On constrained or high-latency networks where `10 MiB/s` is too aggressive, lower ``TransferStallTimeout/minimumRateBytesPerSecond``, increase ``TransferStallTimeout/timeout``, or pass ``TransferStallTimeout/disabled`` via ``ReadObjectOptions/stallTimeout`` or ``WriteObjectOptions/stallTimeout``.
 
 ### Simple-Upload `ifGenerationMatch == 0` Race Caveat
 
-Single-shot multipart uploads (payloads smaller than ``WriteObjectOptions/resumableUploadThreshold``) lack server-side deadline clamping. If a stalled simple upload using `ifGenerationMatch = 0` commits on the server after the client aborts and retries (receiving `412 Precondition Failed`), and a concurrent delete removes that object before another retry, a retry could unexpectedly recreate the object. Workloads sensitive to this race can set ``WriteObjectOptions/resumableUploadThreshold`` to `0` so all uploads use resumable upload sessions, which preempt prior attempts.
+Single-shot multipart uploads (payloads smaller than ``WriteObjectOptions/resumableUploadThreshold``) lack server-side deadline clamping. If a stalled simple upload using `ifGenerationMatch = 0` commits on the server after the client aborts and retries (receiving `412 Precondition Failed`), and a concurrent delete removes that object before another retry, a retry could unexpectedly recreate the object. Workloads sensitive to this race can set ``WriteObjectOptions/resumableUploadThreshold`` to `0` so all uploads use resumable upload sessions, which preempt prior attempts:
+
+@Snippet(path: "ConfigureTimeouts", slice: "forceResumable")
 
 ### Observability
 
-Configure `StorageClientOptions.client.logger` (`Logging.Logger`) at `.debug` level to inspect stall detections (with `phase`, `bytesTransferred`, `elapsed`, `minimumRateBytesPerSecond`, and `stallTimeout`) and connection-slot recycling events (`oldGeneration`, `newGeneration`, and `cooldownSuppressed`).
+Configure `StorageClientOptions.client.logger` (`Logging.Logger`) at `.debug` level to inspect stall detections (with `phase`, `bytesTransferred`, `elapsed`, `minimumRateBytesPerSecond`, and `stallTimeout`) and connection-slot recycling events (`oldGeneration`, `newGeneration`, `cooldownSuppressed`, and `cooldownRemaining`):
+
+@Snippet(path: "ConfigureTimeouts", slice: "debugLogging")
