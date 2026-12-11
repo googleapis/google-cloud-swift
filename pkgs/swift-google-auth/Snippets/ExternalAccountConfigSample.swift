@@ -78,6 +78,18 @@ func configureExternalAccountCredentials(
     }
   }
   _ = try Credentials(configuration: .externalAccount(impersonatedConfig))
+
+  // File-sourced credentials (for example, a Kubernetes projected service account token):
+  let fileConfig = ExternalAccountConfig(
+    credentialSource: .file(
+      .init(path: "/var/run/secrets/tokens/gcp-ksa").with {
+        $0.format = .text
+      }
+    ),
+    audience: audience,
+    subjectTokenType: .jwt
+  )
+  _ = try Credentials(configuration: .externalAccount(fileConfig))
 }
 // snippet.hide
 

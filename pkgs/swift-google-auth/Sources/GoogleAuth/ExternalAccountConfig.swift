@@ -75,6 +75,9 @@ public struct ExternalAccountConfig: Sendable {
     /// The subject token is resolved programmatically via a custom callback.
     case programmatic(subjectTokenProvider: any SubjectTokenProvider)
 
+    /// The subject token is read from a local file on each refresh.
+    case file(FileCredentialSource)
+
     /// A textual representation of the credential source with sensitive values redacted.
     public var description: String {
       debugDescription
@@ -85,6 +88,8 @@ public struct ExternalAccountConfig: Sendable {
       switch self {
       case .programmatic:
         return "CredentialSource.programmatic(subjectTokenProvider: [redacted])"
+      case .file(let source):
+        return "CredentialSource.file(\(String(reflecting: source)))"
       }
     }
   }
@@ -112,6 +117,7 @@ public struct ExternalAccountConfig: Sendable {
   /// Standard values defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) include:
   /// - `.idToken`: An OIDC ID token (`urn:ietf:params:oauth:token-type:id_token`).
   /// - `.jwt`: A generic JSON Web Token (`urn:ietf:params:oauth:token-type:jwt`).
+  /// - `.saml2`: A SAML 2.0 assertion (`urn:ietf:params:oauth:token-type:saml2`).
   public var subjectTokenType: SubjectTokenType
 
   /// Optional Security Token Service (STS) token exchange endpoint override.
@@ -257,6 +263,48 @@ extension ExternalAccountConfig {
     }
   }
 
+  /// Specifies how a subject token is extracted from a credential source file.
+  ///
+  /// - Note: As Google Cloud APIs and client libraries evolve, new cases may be added to this
+  ///   enumeration in minor or patch releases. Always handle unexpected cases using an
+  ///   `@unknown default:` clause in `switch` statements.
+  public enum CredentialSourceFormat: Sendable, Hashable {
+    /// Plain-text UTF-8 subject token (leading and trailing whitespace and newlines trimmed).
+    case text
+
+    /// JSON object containing the subject token string under `subjectTokenFieldName`.
+    case json(subjectTokenFieldName: String)
+  }
+
+  /// Configuration for reading a third-party subject token from a local file on each refresh.
+  ///
+  /// Common in Kubernetes Workload Identity Federation (projected service account tokens) and
+  /// CI/CD runners where an external agent rotates a token file on disk.
+  public struct FileCredentialSource: Sendable, Hashable {
+    /// The filesystem path to the file containing the subject token.
+    public var path: String
+
+    /// The format used to extract the subject token from the file contents (defaults to `.text`).
+    public var format: CredentialSourceFormat = .text
+
+    /// Initializes a file-sourced credential configuration.
+    ///
+    /// - Parameter path: The filesystem path to the file containing the subject token.
+    public init(path: String) {
+      self.path = path
+    }
+
+    /// Configures optional properties of `FileCredentialSource` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout FileCredentialSource) throws -> Void) rethrows
+      -> FileCredentialSource
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+  }
+
   /// Represents the type of subject token being exchanged with Google Cloud STS.
   ///
   /// Standard values are defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
@@ -294,4 +342,7 @@ extension ExternalAccountConfig.SubjectTokenType {
 
   /// A JSON Web Token as defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
   public static let jwt: Self = "urn:ietf:params:oauth:token-type:jwt"
+
+  /// A SAML 2.0 assertion as defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
+  public static let saml2: Self = "urn:ietf:params:oauth:token-type:saml2"
 }

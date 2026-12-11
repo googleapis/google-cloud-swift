@@ -402,13 +402,13 @@ For `format` on `.file` and `.url`: omitted or empty `type` defaults to `"text"`
 Shared internal parser for `.file` and `.url`:
 - `validate(_ format:)` MUST reject `.json(subjectTokenFieldName: "")` eagerly at initialization with `CredentialsError.parseError`.
 - `.text`: Decode UTF-8, trim `.whitespacesAndNewlines`, and throw `CredentialsError.parseError` if empty or invalid UTF-8.
-- `.json(subjectTokenFieldName:)`: Decode payload as `GoogleWKT.WKTStruct`, look up `subjectTokenFieldName`, verify the value is `.string(let token)` with `!token.isEmpty`, and throw `CredentialsError.parseError` otherwise. Error messages MUST NOT interpolate raw file contents or HTTP response bodies.
+- `.json(subjectTokenFieldName:)`: Decode payload as `GoogleWKT.WKTStruct`, look up `subjectTokenFieldName`, verify the value is `.string(let token)` with `!token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty` (returning non-empty token strings verbatim), and throw `CredentialsError.parseError` otherwise. Error messages MUST NOT interpolate raw file contents or HTTP response bodies.
 
 ### 6.2 `FileSubjectTokenProvider`
 
 1. MUST reject empty `path` and invalid `format` eagerly at initialization with `CredentialsError.parseError`.
 2. MUST re-read the file from disk on every `subjectToken()` call so rotated projected tokens are picked up on refresh.
-3. MUST read at most `maxFileSize` (default `AuthHTTPClient.maxResponseSize`, `1 MB`); files exceeding `maxFileSize` MUST fail with permanent `CredentialsError.parseError` without reading unbounded memory.
+3. MUST read at most `maxFileSize` (default `FileSubjectTokenProvider.defaultMaxFileSize`, `1 MB`); files exceeding `maxFileSize` MUST fail with permanent `CredentialsError.parseError` without reading unbounded memory.
 4. Missing, unreadable, or I/O-failing files MUST throw permanent `CredentialsError.cannotLoadFile`.
 
 ### 6.3 `URLSubjectTokenProvider`
