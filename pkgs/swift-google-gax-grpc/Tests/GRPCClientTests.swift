@@ -330,4 +330,22 @@ import Testing
     #expect(client.endpoint.isSecure == wantIsSecure)
     #expect(client.endpoint.authority == wantAuthority)
   }
+
+  @Test func customEndpointIgnoresBasePathPrefix() throws {
+    let credentials = try Credentials(configuration: .anonymous)
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+      $0.endpoint = "https://proxy.example.com:8443/prefix/"
+    }
+    let client = try _GRPCClient(
+      from: options,
+      withDefaultEndpoint: "https://example.googleapis.com",
+      environment: [:]
+    )
+    defer { client.close() }
+    #expect(client.endpoint.host == "proxy.example.com")
+    #expect(client.endpoint.port == 8443)
+    #expect(client.endpoint.isSecure == true)
+    #expect(client.endpoint.authority == "proxy.example.com:8443")
+  }
 }

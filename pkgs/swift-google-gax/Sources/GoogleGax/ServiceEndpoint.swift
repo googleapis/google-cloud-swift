@@ -22,7 +22,7 @@ public struct _ServiceEndpoint: Sendable, Equatable {
     /// A universe-parameterized Google Cloud service origin (`https://<service>.<universeDomain>`).
     case service(String)
 
-    /// A fixed default origin (for example, `https://localhost:7469` for Showcase or a local test
+    /// A fixed default endpoint (for example, `https://localhost:7469` for Showcase or a local test
     /// server) that never undergoes universe-domain substitution.
     case fixed(FixedEndpoint)
   }
@@ -47,9 +47,9 @@ public struct _ServiceEndpoint: Sendable, Equatable {
   /// Compatibility adapter for generated clients that still supply a legacy default endpoint string
   /// (such as `"https://secretmanager.googleapis.com"` or `"https://localhost:7469"`).
   ///
-  /// Single-label `https://<service>.googleapis.com` defaults on port 443 map to a service
-  /// template; all other valid origins (including `http://`, custom ports, `localhost`, and
-  /// multi-label hosts) map to a fixed default.
+  /// Single-label `https://<service>.googleapis.com` defaults on port 443 with no non-root path
+  /// prefix map to a service template; all other valid endpoints (including `http://`, custom
+  /// ports, `localhost`, multi-label hosts, and non-root path prefixes) map to a fixed default.
   public static func parseLegacy(
     _ rawDefaultEndpoint: String,
     allowsBareHost: Bool = false
@@ -59,6 +59,7 @@ public struct _ServiceEndpoint: Sendable, Equatable {
     let defaultSuffix = ".\(_UniverseDomain.defaultRawValue)"
     if parsed.isSecure,
       parsed.port == 443,
+      !parsed.hasBasePath,
       hostLower.hasSuffix(defaultSuffix)
     {
       let candidate = hostLower.dropLast(defaultSuffix.count)
