@@ -83,4 +83,66 @@ import Testing
     #expect(credentials.accessTokenProvider != nil)
     #expect(try await credentials.universeDomain() == customUniverse)
   }
+
+  @Test func configuresServiceAccountImpersonationAndQuotaProject() async throws {
+    let mock = MockSubjectTokenProvider(token: "decorated-subject-token")
+    let customUniverse = "apis-tpclp.goog"
+
+    let principalImpersonation = ExternalAccountConfig.ServiceAccountImpersonation(
+      targetPrincipal: "workload-sa@my-project.iam.gserviceaccount.com"
+    ).with {
+      $0.delegates = ["delegate@my-project.iam.gserviceaccount.com"]
+      $0.lifetime = .seconds(1800)
+    }
+
+    switch principalImpersonation.target {
+    case .principal(let principal):
+      #expect(principal == "workload-sa@my-project.iam.gserviceaccount.com")
+    case .url:
+      Issue.record("Expected principal target")
+    @unknown default:
+      Issue.record("Unexpected target case")
+    }
+    #expect(principalImpersonation.delegates == ["delegate@my-project.iam.gserviceaccount.com"])
+    #expect(principalImpersonation.lifetime == .seconds(1800))
+
+    let principalConfig = ExternalAccountConfig(
+      credentialSource: .programmatic(subjectTokenProvider: mock),
+      audience:
+        "//iam.\(customUniverse)/projects/123/locations/global/workloadIdentityPools/pool/providers/prov",
+      subjectTokenType: .idToken
+    ).with {
+      $0.quotaProjectID = "billing-project"
+      $0.universeDomain = customUniverse
+      $0.serviceAccountImpersonation = principalImpersonation
+    }
+    #expect(principalConfig.quotaProjectID == "billing-project")
+    #expect(principalConfig.serviceAccountImpersonation == principalImpersonation)
+
+    let principalCreds = try Credentials(configuration: .externalAccount(principalConfig))
+    #expect(principalCreds.accessTokenProvider != nil)
+    #expect(try await principalCreds.universeDomain() == customUniverse)
+
+    let fixedURL = try #require(
+      URL(
+        string:
+          "https://iamcredentials.\(customUniverse)/v1/projects/-/serviceAccounts/workload-sa@my-project.iam.gserviceaccount.com:generateAccessToken"
+      )
+    )
+    let urlImpersonation = ExternalAccountConfig.ServiceAccountImpersonation(url: fixedURL)
+    switch urlImpersonation.target {
+    case .url(let url):
+      #expect(url == fixedURL)
+    case .principal:
+      Issue.record("Expected url target")
+    @unknown default:
+      Issue.record("Unexpected target case")
+    }
+    let urlConfig = principalConfig.with {
+      $0.serviceAccountImpersonation = urlImpersonation
+    }
+    let urlCreds = try Credentials(configuration: .externalAccount(urlConfig))
+    #expect(urlCreds.accessTokenProvider != nil)
+    #expect(try await urlCreds.universeDomain() == customUniverse)
+  }
 }

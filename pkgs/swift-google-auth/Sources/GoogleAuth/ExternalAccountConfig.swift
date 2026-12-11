@@ -111,13 +111,30 @@ public struct ExternalAccountConfig: Sendable {
   /// Optional OAuth client credentials used for client authentication via HTTP Basic Auth.
   public var clientAuthentication: ClientAuthentication? = nil
 
-  /// Optional user project ID used to assert billing and quota constraints (`x-goog-user-project`).
+  /// Optional Google Cloud project ID used for billing and quota attribution (`x-goog-user-project`).
+  ///
+  /// When non-empty, attached as the `x-goog-user-project` HTTP header on outgoing Google Cloud
+  /// API requests for both workload and workforce identity pools, whether direct or impersonated.
+  /// Never sent in STS `options` or on the intermediate STS-to-IAM impersonation request.
+  public var quotaProjectID: String? = nil
+
+  /// Optional user project ID passed to the Security Token Service (`options={"userProject": ...}`)
+  /// during workforce identity pool token exchange.
   ///
   /// This parameter is only allowed when exchanging tokens for a workforce identity pool
   /// (`//iam.<universeDomain>/locations/<location>/workforcePools/<pool>/providers/<provider>`).
-  /// Setting a non-empty value for a non-workforce pool will result in a validation error. When
-  /// `nil` or empty, no user project is sent.
+  /// Setting a non-empty value for a non-workforce pool results in a validation error. When
+  /// ``clientAuthentication`` is configured, or when this value is `nil` or empty, no `userProject`
+  /// option is sent to STS. This value is never emitted as an `x-goog-user-project` HTTP header;
+  /// set ``quotaProjectID`` to attribute outgoing API requests to a billing/quota project.
   public var workforcePoolUserProject: String? = nil
+
+  /// Optional service account impersonation configuration applied after STS token exchange.
+  ///
+  /// When set, the federated STS token (requested with `https://www.googleapis.com/auth/iam`) is
+  /// exchanged via the IAM Credentials API (`:generateAccessToken`) for short-lived access tokens
+  /// acting as the target service account with the configured ``scopes``.
+  public var serviceAccountImpersonation: ServiceAccountImpersonation? = nil
 
   /// Scopes requested for the exchanged token.
   public var scopes: [String] = [defaultScope]
@@ -161,6 +178,79 @@ public struct ExternalAccountConfig: Sendable {
 }
 
 extension ExternalAccountConfig {
+  /// Configuration for impersonating a Google Cloud service account after STS token exchange.
+  ///
+  /// In [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation)
+  /// and [Workforce Identity Federation](https://cloud.google.com/iam/docs/workforce-identity-federation),
+  /// the federated STS access token can be exchanged via the IAM Service Account Credentials API
+  /// (`projects/-/serviceAccounts/{principal}:generateAccessToken`) to obtain short-lived access
+  /// tokens for a target service account ([AIP-4117](https://google.aip.dev/auth/4117)).
+  public struct ServiceAccountImpersonation: Sendable, Equatable, Hashable {
+    /// Identifies the target of the service account impersonation request.
+    ///
+    /// - Note: As Google Cloud APIs and client libraries evolve, new cases may be added to this
+    ///   enumeration in minor or patch releases. Always handle unexpected cases using an
+    ///   `@unknown default:` clause in `switch` statements.
+    public enum Target: Sendable, Equatable, Hashable {
+      /// Target service account email or resource name (`projects/{project}/serviceAccounts/{principal}`).
+      ///
+      /// Calls `https://iamcredentials.<universeDomain>/v1/<resourceName>:generateAccessToken`
+      /// using the enclosing ``ExternalAccountConfig/universeDomain`` (defaulting to
+      /// `googleapis.com`).
+      case principal(String)
+
+      /// Explicit fixed `https` IAM Credentials `:generateAccessToken` endpoint URL override.
+      ///
+      /// Must be a valid `https` URL with a non-root path and no userinfo, query, or fragment.
+      /// Used verbatim without universe-domain substitution or `Host` header rewriting.
+      case url(URL)
+    }
+
+    /// The target service account principal or explicit IAM Credentials endpoint URL.
+    public let target: Target
+
+    /// Optional ordered sequence of service account email addresses or resource names in a
+    /// delegation chain.
+    ///
+    /// Each service account in the chain must be granted `roles/iam.serviceAccountTokenCreator`
+    /// on the next service account in the chain, with the final delegate granted token creator
+    /// access on the target service account.
+    public var delegates: [String] = []
+
+    /// Desired lifetime duration of the impersonated access token (defaults to 3600 seconds / 1 hour).
+    ///
+    /// Must be between 1 second and 43,200 seconds (12 hours). Lifetimes above 1 hour require an
+    /// organization policy allowing `constraints/iam.allowServiceAccountCredentialLifetimeExtension`.
+    public var lifetime: Duration = .seconds(3600)
+
+    /// Initializes a service account impersonation configuration targeting a service account
+    /// email address or resource name.
+    ///
+    /// - Parameter targetPrincipal: The email address or resource name
+    ///   (`projects/{project}/serviceAccounts/{email_or_unique_id}`) of the target service account.
+    public init(targetPrincipal: String) {
+      self.target = .principal(targetPrincipal)
+    }
+
+    /// Initializes a service account impersonation configuration targeting an explicit
+    /// IAM Credentials `:generateAccessToken` endpoint URL.
+    ///
+    /// - Parameter url: The fixed `https` IAM Credentials `:generateAccessToken` endpoint URL.
+    public init(url: URL) {
+      self.target = .url(url)
+    }
+
+    /// Configures optional properties of `ServiceAccountImpersonation` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout ServiceAccountImpersonation) throws -> Void) rethrows
+      -> ServiceAccountImpersonation
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+  }
+
   /// Represents the type of subject token being exchanged with Google Cloud STS.
   ///
   /// Standard values are defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
