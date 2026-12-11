@@ -44,7 +44,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   /// The optional list of OAuth 2.0 scopes requested for the federated access token.
   private let scopes: [String]
 
-  /// The client project ID required for billing and quota attribution when using workforce pools.
+  /// Optional user project ID passed to STS (`options={"userProject": ...}`) for workforce pools.
   private let workforcePoolUserProject: String?
 
   /// Optional client credentials for authenticating with confidential workforce identity pools.
@@ -61,7 +61,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   ///   - subjectTokenType: STS token type identifier URI.
   ///   - audience: STS audience resource name.
   ///   - scopes: Requested OAuth 2.0 scopes.
-  ///   - workforcePoolUserProject: Quota/billing project ID for workforce pools.
+  ///   - workforcePoolUserProject: Optional user project ID passed to STS (`options={"userProject": ...}`) for workforce pools.
   ///   - clientAuthentication: Optional client credentials for workforce pool authentication.
   ///   - retryConfiguration: Optional retry configuration.
   ///   - httpClient: HTTP client instance.
@@ -144,6 +144,23 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   }
 }
 
+/// Internal `CredentialsProvider` wrapping a cached STS token for chaining into
+/// `ImpersonatedCredentials`. Emits only `Authorization` (never `x-goog-user-project`) on the
+/// intermediate STS-to-IAM `:generateAccessToken` request.
+private struct STSCredentialsProvider: CredentialsProvider, Sendable {
+  let cache: TokenCache<ContinuousClock>
+  let resolvedUniverseDomain: _UniverseDomain
+
+  func headers() async throws -> AuthHeaders {
+    let token = try await cache.token()
+    return [("Authorization", "\(token.tokenType) \(token.token)")]
+  }
+
+  func universeDomain() async throws -> _UniverseDomain {
+    resolvedUniverseDomain
+  }
+}
+
 /// Credentials backing [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation)
 /// and [Workforce Identity Federation](https://cloud.google.com/iam/docs/workforce-identity-federation).
 ///
@@ -156,14 +173,36 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
 /// 2. The token is sent to the Google Cloud Security Token Service (STS) endpoint via
 ///    [RFC 8693 Token Exchange](https://datatracker.ietf.org/doc/html/rfc8693) to obtain a short-lived
 ///    Google Cloud federated access token.
-/// 3. If accessing workforce pools, `workforcePoolUserProject` specifies the Google Cloud project used
-///    for quota and billing attribution.
+/// 3. If `serviceAccountImpersonation` is configured, the federated STS token (requested with the
+///    IAM scope) is chained into `ImpersonatedCredentials` (`:generateAccessToken`) to mint
+///    short-lived access tokens acting as the target service account.
+/// 4. If accessing workforce pools without client authentication, `workforcePoolUserProject` is
+///    passed to STS in `options={"userProject": ...}`. Outgoing API billing/quota attribution
+///    (`x-goog-user-project`) is controlled independently by `quotaProjectID`.
 ///
 /// - SeeAlso: [Workforce Identity Federation Documentation](https://cloud.google.com/iam/docs/workforce-identity-federation)
 /// - SeeAlso: [AIP-4117: Workforce and Workload Identity Federation](https://google.aip.dev/auth/4117)
-struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
-  /// The token cache handling proactive refresh and jittered expiration management.
-  private let cache: TokenCache<ContinuousClock>
+struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sendable,
+  CustomStringConvertible, CustomDebugStringConvertible
+{
+  /// The OAuth 2.0 scope requested on the STS token exchange when chaining into IAM service
+  /// account impersonation.
+  static let iamScope = "https://www.googleapis.com/auth/iam"
+
+  /// Either fetches tokens directly from STS, or uses STS tokens to impersonate a service account.
+  ///
+  /// Using an enum keeps the two modes mutually exclusive so callers can't accidentally return an
+  /// intermediate IAM-scoped STS token when impersonation is configured.
+  private enum Backend: Sendable {
+    case direct(TokenCache<ContinuousClock>)
+    case impersonated(ImpersonatedCredentials)
+  }
+
+  /// Active token-acquisition backend (direct STS or chained IAM service account impersonation).
+  private let backend: Backend
+
+  /// Redacted textual description of the underlying subject token provider.
+  private let redactedSubjectTokenProviderDescription: String
 
   /// The supplier providing third-party subject tokens.
   let subjectTokenProvider: any SubjectTokenProvider
@@ -181,10 +220,16 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   /// Optional client credentials for workforce identity pool authentication.
   let clientAuthentication: ClientAuthentication?
 
-  /// The project ID to attribute quota and billing to when accessing workforce pools.
+  /// Optional Google Cloud project ID sent via `x-goog-user-project` on outgoing API requests.
+  let quotaProjectID: String?
+
+  /// Optional user project ID passed to STS (`options={"userProject": ...}`) for workforce pools.
   let workforcePoolUserProject: String?
 
-  /// The requested OAuth 2.0 scopes.
+  /// Optional service account impersonation configuration applied after STS token exchange.
+  let serviceAccountImpersonation: ExternalAccountConfig.ServiceAccountImpersonation?
+
+  /// The requested OAuth 2.0 scopes for the final access token.
   let scopes: [String]
 
   /// The target Google Cloud universe domain.
@@ -198,7 +243,9 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   ///   - subjectTokenType: The STS token type URI.
   ///   - tokenURL: Optional STS token endpoint URL override. When `nil`, derives `https://sts.<universeDomain>/v1/token`.
   ///   - clientAuthentication: Optional client credentials for workforce pool authentication.
-  ///   - workforcePoolUserProject: Optional quota project for workforce identity pools.
+  ///   - quotaProjectID: Optional billing/quota project ID attached as `x-goog-user-project`.
+  ///   - workforcePoolUserProject: Optional user project passed to STS for workforce identity pools.
+  ///   - serviceAccountImpersonation: Optional service account impersonation configuration.
   ///   - scopes: Array of requested OAuth 2.0 scopes.
   ///   - universeDomain: Target universe domain.
   ///   - retryConfiguration: Optional retry policy configuration.
@@ -210,7 +257,9 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     subjectTokenType: ExternalAccountConfig.SubjectTokenType,
     tokenURL: URL? = nil,
     clientAuthentication: ClientAuthentication? = nil,
+    quotaProjectID: String? = nil,
     workforcePoolUserProject: String? = nil,
+    serviceAccountImpersonation: ExternalAccountConfig.ServiceAccountImpersonation? = nil,
     scopes: [String] = [],
     universeDomain: String? = nil,
     retryConfiguration: RetryConfiguration? = nil,
@@ -228,7 +277,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       throw CredentialsError.parseError("subjectTokenType parameter must not be empty")
     }
 
-    // Billing constraints validation: workforce pool user project should only be set for workforce pools.
+    // Workforce pool validation: workforcePoolUserProject is only valid for workforce pool audiences.
     let effectiveWorkforcePoolUserProject = nonEmpty(workforcePoolUserProject)
     if effectiveWorkforcePoolUserProject != nil {
       guard isValidWorkforcePoolAudience(audience) else {
@@ -237,6 +286,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       }
     }
 
+    let effectiveQuotaProjectID = nonEmpty(quotaProjectID)
     let effectiveScopes = scopes.isEmpty ? [ExternalAccountConfig.defaultScope] : scopes
     let effectiveUniverse = _UniverseDomain.resolveAuth(configured: universeDomain)
     let endpoint: AuthServiceEndpoint
@@ -247,57 +297,127 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     }
     let resolvedTokenURL = try endpoint.resolve(universeDomain: effectiveUniverse)
 
-    self.subjectTokenProvider = subjectTokenProvider
-    self.audience = audience
-    self.subjectTokenType = subjectTokenType
-    self.endpoint = endpoint
-    self.workforcePoolUserProject = effectiveWorkforcePoolUserProject
-    self.clientAuthentication = clientAuthentication
-    self.scopes = effectiveScopes
-    self.universeDomain = effectiveUniverse
-
-    let provider = ExternalAccountTokenProvider(
+    let stsScopes = serviceAccountImpersonation != nil ? [Self.iamScope] : effectiveScopes
+    let stsProvider = ExternalAccountTokenProvider(
       subjectTokenProvider: subjectTokenProvider,
       tokenURL: resolvedTokenURL,
       subjectTokenType: subjectTokenType,
       audience: audience,
-      scopes: effectiveScopes,
+      scopes: stsScopes,
       workforcePoolUserProject: effectiveWorkforcePoolUserProject,
       clientAuthentication: clientAuthentication,
       retryConfiguration: retryConfiguration,
       httpClient: httpClient
     )
-
-    self.cache = TokenCache(
-      provider: provider,
+    let stsCache = TokenCache(
+      provider: stsProvider,
       clock: ContinuousClock(),
       isRetryable: AuthHTTPError.isRetryable,
       shouldCachePermanentError: AuthHTTPError.shouldCachePermanentError
     )
+
+    let backend: Backend
+    if let impersonation = serviceAccountImpersonation {
+      let stsSource = STSCredentialsProvider(
+        cache: stsCache,
+        resolvedUniverseDomain: effectiveUniverse
+      )
+      let effectiveRetryConfig = retryConfiguration ?? .defaultConfiguration
+      let impersonated: ImpersonatedCredentials
+      switch impersonation.target {
+      case let .principal(targetPrincipal):
+        impersonated = try ImpersonatedCredentials(
+          sourceCredentials: stsSource,
+          targetPrincipal: targetPrincipal,
+          delegates: impersonation.delegates,
+          scopes: effectiveScopes,
+          lifetime: impersonation.lifetime,
+          quotaProjectID: effectiveQuotaProjectID,
+          universeDomain: effectiveUniverse.rawValue,
+          httpClient: httpClient,
+          retryConfiguration: effectiveRetryConfig
+        )
+      case let .url(url):
+        impersonated = try ImpersonatedCredentials(
+          sourceCredentials: stsSource,
+          impersonationURLString: url.absoluteString,
+          delegates: impersonation.delegates,
+          scopes: effectiveScopes,
+          lifetime: impersonation.lifetime,
+          quotaProjectID: effectiveQuotaProjectID,
+          universeDomain: effectiveUniverse.rawValue,
+          httpClient: httpClient,
+          retryConfiguration: effectiveRetryConfig
+        )
+      }
+      backend = .impersonated(impersonated)
+    } else {
+      backend = .direct(stsCache)
+    }
+
+    self.subjectTokenProvider = subjectTokenProvider
+    self.redactedSubjectTokenProviderDescription = "[redacted]"
+    self.audience = audience
+    self.subjectTokenType = subjectTokenType
+    self.endpoint = endpoint
+    self.quotaProjectID = effectiveQuotaProjectID
+    self.workforcePoolUserProject = effectiveWorkforcePoolUserProject
+    self.serviceAccountImpersonation = serviceAccountImpersonation
+    self.clientAuthentication = clientAuthentication
+    self.scopes = effectiveScopes
+    self.universeDomain = effectiveUniverse
+    self.backend = backend
   }
 
   func accessToken() async throws -> AccessToken {
-    return try await cache.token()
+    switch backend {
+    case let .direct(cache):
+      return try await cache.token()
+    case let .impersonated(impersonated):
+      return try await impersonated.accessToken()
+    }
   }
 
-  /// Returns authorization headers containing the federated access token.
+  /// Returns authorization headers containing the federated (or impersonated) access token.
   ///
   /// Includes `Authorization: <token_type> <access_token>` and, if configured,
-  /// `x-goog-user-project: <workforcePoolUserProject>`.
+  /// `x-goog-user-project: <quotaProjectID>`.
   ///
   /// - Returns: The HTTP header fields to apply to the request.
   /// - Throws: `CredentialsError.cannotFetchToken` if token resolution fails.
   func headers() async throws -> AuthHeaders {
-    let token = try await cache.token()
-    var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
-    if let project = workforcePoolUserProject {
-      headers.append(name: "x-goog-user-project", value: project)
+    switch backend {
+    case let .direct(cache):
+      let token = try await cache.token()
+      var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
+      if let project = quotaProjectID {
+        headers.append(name: "x-goog-user-project", value: project)
+      }
+      return headers
+    case let .impersonated(impersonated):
+      return try await impersonated.headers()
     }
-    return headers
   }
 
   func universeDomain() async throws -> _UniverseDomain {
     return self.universeDomain
+  }
+
+  var description: String {
+    debugDescription
+  }
+
+  var debugDescription: String {
+    "ExternalAccountCredentials(subjectTokenProvider: \(redactedSubjectTokenProviderDescription), "
+      + "audience: \(String(reflecting: audience)), "
+      + "subjectTokenType: \(String(reflecting: subjectTokenType)), "
+      + "endpoint: \(String(reflecting: endpoint)), "
+      + "clientAuthentication: \(String(reflecting: clientAuthentication)), "
+      + "quotaProjectID: \(String(reflecting: quotaProjectID)), "
+      + "workforcePoolUserProject: \(String(reflecting: workforcePoolUserProject)), "
+      + "serviceAccountImpersonation: \(String(reflecting: serviceAccountImpersonation)), "
+      + "scopes: \(String(reflecting: scopes)), "
+      + "universeDomain: \(String(reflecting: universeDomain)))"
   }
 }
 

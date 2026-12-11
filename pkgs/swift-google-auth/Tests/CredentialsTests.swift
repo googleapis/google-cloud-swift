@@ -642,6 +642,17 @@ import Testing
     )
     #expect(try await extCreds.universeDomain() == "googleapis.com")
 
+    let extImpersonatedConfig = extConfig.with {
+      $0.serviceAccountImpersonation = .init(
+        target: .principal("target@project.iam.gserviceaccount.com")
+      )
+    }
+    let extImpersonatedCreds = try Credentials(
+      configuration: .externalAccount(extImpersonatedConfig),
+      environment: customEnv
+    )
+    #expect(try await extImpersonatedCreds.universeDomain() == "googleapis.com")
+
     let tokenCreds = try Credentials(
       configuration: .accessToken(AccessTokenConfig(token: "mock-token.gdu")),
       environment: customEnv

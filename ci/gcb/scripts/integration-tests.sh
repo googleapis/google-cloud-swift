@@ -36,6 +36,7 @@ export GOOGLE_CLOUD_SWIFT_TEST_STORAGE_KMS_RING=us-central1
 # Workload Identity Federation (BYOID) integration test configuration
 export EXTERNAL_ACCOUNT_PROJECT="rust-external-account-joonix"
 export EXTERNAL_ACCOUNT_SERVICE_ACCOUNT_EMAIL="testsa@${EXTERNAL_ACCOUNT_PROJECT}.iam.gserviceaccount.com"
+export EXTERNAL_ACCOUNT_IMPERSONATION_TARGET_EMAIL="impersonation-target@${EXTERNAL_ACCOUNT_PROJECT}.iam.gserviceaccount.com"
 # The STS audience URI is constructed as:
 #   //iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/${LOCATION}/workloadIdentityPools/${POOL_ID}/providers/${PROVIDER_ID}
 # where:

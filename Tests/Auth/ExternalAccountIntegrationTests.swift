@@ -14,6 +14,8 @@
 
 import Foundation
 import GoogleAuth
+import GoogleCloudTestHelpers
+@_spi(GoogleCloudInternal) import GoogleGax
 import GoogleIAMCredentialsV1
 import Testing
 
@@ -25,68 +27,237 @@ private struct StaticSubjectTokenProvider: SubjectTokenProvider {
   }
 }
 
+private struct BigQueryDatasetList: Decodable, Sendable {
+  let kind: String
+}
+
+private func externalAccountProject(env: [String: String]) -> String? {
+  if let project = env["EXTERNAL_ACCOUNT_PROJECT"], !project.isEmpty {
+    return project
+  }
+  if let project = env["GOOGLE_CLOUD_PROJECT"], !project.isEmpty {
+    return project
+  }
+  return nil
+}
+
+private func impersonationTargetEmail(env: [String: String]) -> String? {
+  if let target = env["EXTERNAL_ACCOUNT_IMPERSONATION_TARGET_EMAIL"], !target.isEmpty {
+    return target
+  }
+  if let project = externalAccountProject(env: env) {
+    return "impersonation-target@\(project).iam.gserviceaccount.com"
+  }
+  return nil
+}
+
+private func impersonationURL(for targetEmail: String) -> URL {
+  URL(
+    string:
+      "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/\(targetEmail):generateAccessToken"
+  )!
+}
+
 private func googleOIDCIntegrationEnabled() -> Bool {
   let env = ProcessInfo.processInfo.environment
-  return env["GOOGLE_CLOUD_PROJECT"] != nil
-    && env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"] != nil
-    && (env["EXTERNAL_ACCOUNT_SERVICE_ACCOUNT_EMAIL"] != nil
-      || env["EXTERNAL_ACCOUNT_SUBJECT_TOKEN"] != nil)
+  return externalAccountProject(env: env) != nil
+    && !(env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"] ?? "").isEmpty
+    && (!(env["EXTERNAL_ACCOUNT_SERVICE_ACCOUNT_EMAIL"] ?? "").isEmpty
+      || !(env["EXTERNAL_ACCOUNT_SUBJECT_TOKEN"] ?? "").isEmpty)
 }
 
 private func appleIDIntegrationEnabled() -> Bool {
   let env = ProcessInfo.processInfo.environment
-  return env["GOOGLE_CLOUD_PROJECT"] != nil
-    && env["APPLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"] != nil
-    && env["APPLE_ID_TOKEN"] != nil
+  return externalAccountProject(env: env) != nil
+    && !(env["APPLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"] ?? "").isEmpty
+    && !(env["APPLE_ID_TOKEN"] ?? "").isEmpty
 }
 
 @Suite("External Account (BYOID) Integration Tests")
 struct ExternalAccountIntegrationTests {
+  private func fetchGoogleOIDCSubjectToken(
+    env: [String: String],
+    audience: String
+  ) async throws -> String {
+    if let staticToken = env["EXTERNAL_ACCOUNT_SUBJECT_TOKEN"], !staticToken.isEmpty {
+      return staticToken
+    }
+    let saEmail = env["EXTERNAL_ACCOUNT_SERVICE_ACCOUNT_EMAIL"]!
+    let iamClient = try IAMCredentialsClient(testClientOptions)
+    let response = try await iamClient.generateIdToken(
+      request: GenerateIdTokenRequest().with {
+        $0.name = "projects/-/serviceAccounts/\(saEmail)"
+        $0.audience = audience
+        $0.includeEmail = true
+      },
+      options: testRetryOptions
+    )
+    return response.token
+  }
+
+  private func verifyAccessTokenHeaders(
+    _ credentials: Credentials,
+    expectedQuotaProject: String? = nil
+  ) async throws {
+    let headers = try await credentials.headers()
+    let authHeader = headers.first(where: { $0.0.lowercased() == "authorization" })
+    #expect(authHeader != nil)
+    #expect(authHeader?.1.hasPrefix("Bearer ya29.") == true)
+
+    let quotaHeader = headers.first(where: { $0.0.lowercased() == "x-goog-user-project" })
+    #expect(quotaHeader?.1 == expectedQuotaProject)
+  }
+
+  // Uses BigQuery's `datasets.list` REST API (matching `google-cloud-rust`) because the shared
+  // external-account test project does not have a billing account attached, and BigQuery metadata
+  // listing works without billing. Going through `GoogleGax._HTTPClient` exercises end-to-end
+  // universe-domain validation, header attachment, and live server-side token verification without
+  // requiring a generated BigQuery v2 client.
+  private func verifyBigQueryDatasetsAccess(
+    _ credentials: Credentials,
+    project: String
+  ) async throws {
+    let options = testClientOptions.with {
+      $0.credentials = credentials
+      $0.universeDomain = Credentials.defaultUniverseDomain
+    }
+    let client = try _HTTPClient(
+      from: options,
+      withDefaultEndpoint: "https://bigquery.googleapis.com"
+    )
+    let loop = _RetryLoop(options: testRetryOptions, withDefault: options, idempotent: true)
+    let raw = try await loop.run { timeout in
+      let request = try await client.newRequest(
+        path: "/bigquery/v2/projects/\(project)/datasets",
+        query: []
+      )
+      return try await request.rpcRaw(timeout: timeout ?? .seconds(15)).get()
+    }
+    let list = try JSONDecoder().decode(BigQueryDatasetList.self, from: raw.data)
+    #expect(list.kind == "bigquery#datasetList")
+  }
+
   @Test(
-    "Exchanges Google OIDC token via STS and verifies access token",
+    "Exchanges Google OIDC token via STS and verifies BigQuery API access",
     .enabled(if: googleOIDCIntegrationEnabled())
   )
   func testGoogleOIDCWorkloadIdentityFederation() async throws {
     let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
     let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
-
-    let idToken: String
-    if let staticToken = env["EXTERNAL_ACCOUNT_SUBJECT_TOKEN"], !staticToken.isEmpty {
-      idToken = staticToken
-    } else {
-      let saEmail = env["EXTERNAL_ACCOUNT_SERVICE_ACCOUNT_EMAIL"]!
-      let iamClient = try IAMCredentialsClient()
-      let response = try await iamClient.generateIdToken(
-        request: GenerateIdTokenRequest().with {
-          $0.name = "projects/-/serviceAccounts/\(saEmail)"
-          $0.audience = audience
-          $0.includeEmail = true
-        }
-      )
-      idToken = response.token
-    }
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
 
     let config = ExternalAccountConfig(
       credentialSource: .programmatic(
         subjectTokenProvider: StaticSubjectTokenProvider(token: idToken)
       ),
       audience: audience,
-      subjectTokenType: "urn:ietf:params:oauth:token-type:id_token"
+      subjectTokenType: .idToken
     )
     let credentials = try Credentials(configuration: .externalAccount(config))
 
-    let headers = try await credentials.headers()
-    let authHeader = headers.first(where: { $0.0.lowercased() == "authorization" })
-    #expect(authHeader != nil)
-    #expect(authHeader?.1.hasPrefix("Bearer ya29.") == true)
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
   }
 
   @Test(
-    "Exchanges Apple ID token via STS and verifies access token",
+    "Exchanges Google OIDC token with service account impersonation by principal",
+    .enabled(if: googleOIDCIntegrationEnabled())
+  )
+  func testGoogleOIDCImpersonationByPrincipal() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let config = ExternalAccountConfig(
+      credentialSource: .programmatic(
+        subjectTokenProvider: StaticSubjectTokenProvider(token: idToken)
+      ),
+      audience: audience,
+      subjectTokenType: .idToken
+    ).with {
+      $0.serviceAccountImpersonation = .init(target: .principal(targetEmail))
+    }
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Exchanges Google OIDC token with service account impersonation by URL and custom lifetime",
+    .enabled(if: googleOIDCIntegrationEnabled())
+  )
+  func testGoogleOIDCImpersonationByURLWithCustomLifetime() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let config = ExternalAccountConfig(
+      credentialSource: .programmatic(
+        subjectTokenProvider: StaticSubjectTokenProvider(token: idToken)
+      ),
+      audience: audience,
+      subjectTokenType: .idToken
+    ).with {
+      $0.serviceAccountImpersonation = .init(target: .url(impersonationURL(for: targetEmail))).with
+      {
+        $0.lifetime = .seconds(600)
+      }
+    }
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials)
+    let tokenProvider = try #require(credentials.accessTokenProvider)
+    let token = try await tokenProvider.accessToken()
+    #expect(token.token.hasPrefix("ya29."))
+    let expirationDate = try #require(token.expirationDate)
+    let remaining = expirationDate.timeIntervalSinceNow
+    #expect(remaining > 0 && remaining <= 660)
+
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Attaches x-goog-user-project header from quotaProjectID without leaking it to IAM",
+    .enabled(if: googleOIDCIntegrationEnabled()),
+    arguments: [false, true]
+  )
+  func testGoogleOIDCQuotaProjectHeader(withImpersonation: Bool) async throws {
+    let env = ProcessInfo.processInfo.environment
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+    let quotaProject = "swift-sdk-test-quota-project"
+
+    let config = ExternalAccountConfig(
+      credentialSource: .programmatic(
+        subjectTokenProvider: StaticSubjectTokenProvider(token: idToken)
+      ),
+      audience: audience,
+      subjectTokenType: .idToken
+    ).with {
+      $0.quotaProjectID = quotaProject
+      if withImpersonation {
+        $0.serviceAccountImpersonation = .init(target: .principal(targetEmail))
+      }
+    }
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials, expectedQuotaProject: quotaProject)
+  }
+
+  @Test(
+    "Exchanges Apple ID token via STS and verifies BigQuery API access",
     .enabled(if: appleIDIntegrationEnabled())
   )
   func testAppleIDWorkloadIdentityFederation() async throws {
     let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
     let audience = env["APPLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
     let idToken = env["APPLE_ID_TOKEN"]!
 
@@ -95,13 +266,11 @@ struct ExternalAccountIntegrationTests {
         subjectTokenProvider: StaticSubjectTokenProvider(token: idToken)
       ),
       audience: audience,
-      subjectTokenType: "urn:ietf:params:oauth:token-type:id_token"
+      subjectTokenType: .idToken
     )
     let credentials = try Credentials(configuration: .externalAccount(config))
 
-    let headers = try await credentials.headers()
-    let authHeader = headers.first(where: { $0.0.lowercased() == "authorization" })
-    #expect(authHeader != nil)
-    #expect(authHeader?.1.hasPrefix("Bearer ya29.") == true)
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
   }
 }
