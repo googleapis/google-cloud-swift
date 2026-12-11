@@ -71,6 +71,12 @@ public struct ExternalAccountConfig: Sendable {
   public enum CredentialSource: Sendable {
     /// The subject token is resolved programmatically via a custom callback.
     case programmatic(subjectTokenProvider: any SubjectTokenProvider)
+
+    /// The subject token is read from a local file on each refresh.
+    case file(FileCredentialSource)
+
+    /// The subject token is fetched via HTTP `GET` from a configured endpoint on each refresh.
+    case url(URLCredentialSource)
   }
 
   /// The source type for external credentials.
@@ -96,6 +102,7 @@ public struct ExternalAccountConfig: Sendable {
   /// Standard values defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693) include:
   /// - `.idToken`: An OIDC ID token (`urn:ietf:params:oauth:token-type:id_token`).
   /// - `.jwt`: A generic JSON Web Token (`urn:ietf:params:oauth:token-type:jwt`).
+  /// - `.saml2`: A SAML 2.0 assertion (`urn:ietf:params:oauth:token-type:saml2`).
   public let subjectTokenType: SubjectTokenType
 
   /// Optional Security Token Service (STS) token exchange endpoint override.
@@ -251,6 +258,109 @@ extension ExternalAccountConfig {
     }
   }
 
+  /// Specifies how a subject token is extracted from a file or HTTP response body.
+  ///
+  /// - Note: As Google Cloud APIs and client libraries evolve, new cases may be added to this
+  ///   enumeration in minor or patch releases. Always handle unexpected cases using an
+  ///   `@unknown default:` clause in `switch` statements.
+  public enum CredentialSourceFormat: Sendable, Equatable, Hashable {
+    /// Plain-text UTF-8 subject token (leading and trailing whitespace and newlines trimmed).
+    case text
+
+    /// JSON object containing the subject token string under `subjectTokenFieldName`.
+    case json(subjectTokenFieldName: String)
+  }
+
+  /// Configuration for reading a third-party subject token from a local file on each refresh.
+  ///
+  /// Common in Kubernetes Workload Identity Federation (projected service account tokens) and
+  /// CI/CD runners where an external agent rotates a token file on disk.
+  public struct FileCredentialSource: Sendable, Equatable, Hashable {
+    /// The filesystem path to the file containing the subject token.
+    public let path: String
+
+    /// The format used to extract the subject token from the file contents (defaults to `.text`).
+    public var format: CredentialSourceFormat = .text
+
+    /// Initializes a file-sourced credential configuration.
+    ///
+    /// - Parameter path: The filesystem path to the file containing the subject token.
+    public init(path: String) {
+      self.path = path
+    }
+
+    /// Configures optional properties of `FileCredentialSource` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout FileCredentialSource) throws -> Void) rethrows
+      -> FileCredentialSource
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+  }
+
+  /// Configuration for fetching a third-party subject token via HTTP `GET`.
+  ///
+  /// Common in Azure Instance Metadata Service (IMDS) and GitHub Actions OIDC flows. Both
+  /// `description` and `debugDescription` redact header values so bearer tokens or authorization
+  /// secrets in ``headers`` are never leaked into logs.
+  public struct URLCredentialSource: Sendable, Equatable, Hashable,
+    CustomStringConvertible, CustomDebugStringConvertible
+  {
+    /// The `http` or `https` endpoint URL from which to fetch the subject token.
+    public let url: URL
+
+    /// Optional HTTP headers attached to the subject token `GET` request (for example,
+    /// `["Metadata": "True"]` for Azure IMDS or `["Authorization": "Bearer ..."]` for GitHub
+    /// Actions OIDC).
+    public var headers: [String: String] = [:]
+
+    /// The format used to extract the subject token from the HTTP response body
+    /// (defaults to `.text`).
+    public var format: CredentialSourceFormat = .text
+
+    /// Initializes a URL-sourced credential configuration.
+    ///
+    /// - Parameter url: The `http` or `https` endpoint URL supplying the subject token.
+    public init(url: URL) {
+      self.url = url
+    }
+
+    /// Configures optional properties of `URLCredentialSource` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout URLCredentialSource) throws -> Void) rethrows
+      -> URLCredentialSource
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+
+    /// A textual representation of the URL credential source with header values redacted.
+    ///
+    /// Both `description` and `debugDescription` are explicitly implemented to prevent Swift's
+    /// default struct mirror reflection from leaking bearer tokens or secrets in ``headers``.
+    public var description: String {
+      debugDescription
+    }
+
+    /// A debug textual representation of the URL credential source with header values redacted.
+    public var debugDescription: String {
+      let headersDesc: String
+      if headers.isEmpty {
+        headersDesc = "[:]"
+      } else {
+        let pairs = headers.keys.sorted().map {
+          "\(String(reflecting: $0)): \"[redacted]\""
+        }.joined(separator: ", ")
+        headersDesc = "[\(pairs)]"
+      }
+      return "URLCredentialSource(url: \(String(reflecting: url.absoluteString)), "
+        + "headers: \(headersDesc), format: \(String(reflecting: format)))"
+    }
+  }
+
   /// Represents the type of subject token being exchanged with Google Cloud STS.
   ///
   /// Standard values are defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
@@ -288,4 +398,7 @@ extension ExternalAccountConfig.SubjectTokenType {
 
   /// A JSON Web Token as defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
   public static let jwt: Self = "urn:ietf:params:oauth:token-type:jwt"
+
+  /// A SAML 2.0 assertion as defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
+  public static let saml2: Self = "urn:ietf:params:oauth:token-type:saml2"
 }

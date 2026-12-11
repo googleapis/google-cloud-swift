@@ -1,0 +1,87 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import Foundation
+
+/// A `SubjectTokenProvider` that reads a fresh third-party subject token from a local file on
+/// every token acquisition attempt.
+///
+/// Re-reading on each call ensures rotated credentials (such as Kubernetes projected service
+/// account tokens) are picked up automatically when STS tokens refresh.
+struct FileSubjectTokenProvider: SubjectTokenProvider, Sendable {
+  /// The filesystem path to the subject token file.
+  let path: String
+
+  /// The format used to extract the subject token from the file contents.
+  let format: ExternalAccountConfig.CredentialSourceFormat
+
+  /// Maximum allowed file size in bytes to guard against unbounded memory allocation.
+  let maxFileSize: Int
+
+  init(
+    path: String,
+    format: ExternalAccountConfig.CredentialSourceFormat = .text,
+    maxFileSize: Int = AuthHTTPClient.maxResponseSize
+  ) throws {
+    guard !path.isEmpty else {
+      throw CredentialsError.parseError("File credential source path must not be empty")
+    }
+    try SubjectTokenFormatParser.validate(format)
+    self.path = path
+    self.format = format
+    self.maxFileSize = maxFileSize
+  }
+
+  func subjectToken() async throws -> String {
+    try Task.checkCancellation()
+    let data = try readBoundedFile()
+    return try SubjectTokenFormatParser.extractToken(from: data, format: format)
+  }
+
+  private func readBoundedFile() throws -> Data {
+    let handle: FileHandle
+    do {
+      handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+    } catch {
+      throw CredentialsError.cannotLoadFile(
+        message: "Could not open subject token file at '\(path)'",
+        underlyingError: error
+      )
+    }
+    defer { try? handle.close() }
+
+    var data = Data()
+    do {
+      while data.count <= maxFileSize {
+        let remaining = (maxFileSize + 1) - data.count
+        guard let chunk = try handle.read(upToCount: remaining), !chunk.isEmpty else {
+          break
+        }
+        data.append(chunk)
+      }
+    } catch {
+      throw CredentialsError.cannotLoadFile(
+        message: "Could not read subject token file at '\(path)'",
+        underlyingError: error
+      )
+    }
+
+    if data.count > maxFileSize {
+      throw CredentialsError.parseError(
+        "Subject token file '\(path)' exceeds maximum allowed size of \(maxFileSize) bytes"
+      )
+    }
+    return data
+  }
+}

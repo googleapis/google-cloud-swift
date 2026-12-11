@@ -256,8 +256,23 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     retryConfiguration: RetryConfiguration? = nil,
     httpClient: AuthHTTPClient = AuthHTTPClient()
   ) throws {
-    guard case let .programmatic(subjectTokenProvider) = credentialSource else {
-      throw CredentialsError.parseError("Unsupported credential source type")
+    let subjectTokenProvider: any SubjectTokenProvider
+    switch credentialSource {
+    case let .programmatic(provider):
+      subjectTokenProvider = provider
+    case let .file(fileSource):
+      subjectTokenProvider = try FileSubjectTokenProvider(
+        path: fileSource.path,
+        format: fileSource.format
+      )
+    case let .url(urlSource):
+      subjectTokenProvider = try URLSubjectTokenProvider(
+        url: urlSource.url,
+        headers: urlSource.headers,
+        format: urlSource.format,
+        retryConfiguration: retryConfiguration,
+        httpClient: httpClient
+      )
     }
 
     // Validate required configuration fields are not empty

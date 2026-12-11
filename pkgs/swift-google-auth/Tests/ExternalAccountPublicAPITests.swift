@@ -145,4 +145,53 @@ import Testing
     #expect(urlCreds.accessTokenProvider != nil)
     #expect(try await urlCreds.universeDomain() == customUniverse)
   }
+
+  @Test func configuresFileAndURLCredentialSourcesAndSAML2TokenType() async throws {
+    #expect(
+      ExternalAccountConfig.SubjectTokenType.saml2.rawValue
+        == "urn:ietf:params:oauth:token-type:saml2"
+    )
+
+    let fileSource = ExternalAccountConfig.FileCredentialSource(
+      path: "/var/run/secrets/tokens/gcp-ksa"
+    ).with {
+      $0.format = .json(subjectTokenFieldName: "id_token")
+    }
+    #expect(fileSource.path == "/var/run/secrets/tokens/gcp-ksa")
+    #expect(fileSource.format == .json(subjectTokenFieldName: "id_token"))
+
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/pool/providers/prov"
+    let fileConfig = ExternalAccountConfig(
+      credentialSource: .file(fileSource),
+      audience: audience,
+      subjectTokenType: .saml2
+    )
+    let fileCreds = try Credentials(configuration: .externalAccount(fileConfig))
+    #expect(fileCreds.accessTokenProvider != nil)
+    #expect(try await fileCreds.universeDomain() == Credentials.defaultUniverseDomain)
+
+    let imdsURL = try #require(
+      URL(string: "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01")
+    )
+    let urlSource = ExternalAccountConfig.URLCredentialSource(url: imdsURL).with {
+      $0.headers = ["Authorization": "Bearer secret-public-api-token", "Metadata": "True"]
+      $0.format = .text
+    }
+    #expect(urlSource.url == imdsURL)
+    #expect(urlSource.headers["Metadata"] == "True")
+    #expect(urlSource.format == .text)
+    #expect(!String(describing: urlSource).contains("secret-public-api-token"))
+    #expect(!String(reflecting: urlSource).contains("secret-public-api-token"))
+    #expect(String(describing: urlSource).contains("[redacted]"))
+
+    let urlConfig = ExternalAccountConfig(
+      credentialSource: .url(urlSource),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+    let urlCreds = try Credentials(configuration: .externalAccount(urlConfig))
+    #expect(urlCreds.accessTokenProvider != nil)
+    #expect(try await urlCreds.universeDomain() == Credentials.defaultUniverseDomain)
+  }
 }
