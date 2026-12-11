@@ -79,7 +79,7 @@ public struct _ServiceEndpoint: Sendable, Equatable {
     let parsedOverride = try endpoint.map {
       try FixedEndpoint($0, allowsBareHost: allowsBareHost)
     }
-    guard !universeDomain.rawValue.isEmpty else {
+    guard !universeDomain.rawValue.allSatisfy(\.isWhitespace) else {
       throw ClientError.invalidEndpoint("The universe_domain cannot be empty")
     }
     if let override = parsedOverride,

@@ -58,8 +58,11 @@ public struct ClientOptions: Sendable {
 
   /// Overrides the default universe domain (`googleapis.com`) for the client.
   ///
-  /// When `nil` or empty (`""`), the client checks the `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment
-  /// variable (ignoring empty values), and defaults to `googleapis.com` if neither is configured.
+  /// When `nil`, the client checks the `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable
+  /// (ignoring empty or whitespace-only values), and defaults to `googleapis.com` if neither is
+  /// configured. Setting `universeDomain` to an empty or whitespace-only string throws
+  /// ``ClientError/invalidEndpoint(_:)`` during client initialization (even when ``endpoint`` is
+  /// also configured).
   ///
   /// Setting `universeDomain` on `ClientOptions` does not override the universe domain of
   /// ``credentials`` (or default [Application Default Credentials]); non-anonymous credentials must

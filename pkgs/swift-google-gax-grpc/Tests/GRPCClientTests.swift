@@ -233,6 +233,50 @@ import Testing
     }
   }
 
+  @Test(arguments: ["", "   \t "])
+  func emptyOrWhitespaceEnvironmentUniverseDomainFallsBackToDefault(emptyEnv: String) throws {
+    let credentials = try Credentials(configuration: .anonymous)
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+    }
+    let client = try _GRPCClient(
+      from: options,
+      withDefaultEndpoint: "https://example.googleapis.com",
+      environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": emptyEnv]
+    )
+    defer { client.close() }
+    #expect(client.endpoint.universeDomain == .default)
+    #expect(client.endpoint.host == "example.googleapis.com")
+  }
+
+  @Test(arguments: [
+    // Default endpoint.
+    ("", nil as String?),
+    ("   \t ", nil),
+    // Custom endpoint override still rejects empty/whitespace `universeDomain`.
+    ("", "https://custom.proxy.internal"),
+    ("   ", "https://custom.proxy.internal"),
+  ])
+  func explicitEmptyOrWhitespaceUniverseDomainRejected(
+    badUniverse: String,
+    customEndpoint: String?
+  ) throws {
+    let credentials = try Credentials(configuration: .anonymous)
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+      $0.universeDomain = badUniverse
+      $0.endpoint = customEndpoint
+    }
+    #expect(throws: ClientError.self) {
+      let c = try _GRPCClient(
+        from: options,
+        withDefaultEndpoint: "https://example.googleapis.com",
+        environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
+      )
+      c.close()
+    }
+  }
+
   @Test(arguments: [
     (
       endpoint: "http://[::1]:8080",

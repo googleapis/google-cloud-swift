@@ -232,6 +232,11 @@ import Testing
       environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"],
       expectedDomain: "env.universe.com"
     ),
+    (
+      optionUniverse: nil,
+      environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "   "],
+      expectedDomain: "googleapis.com"
+    ),
   ])
   func hostHeaderWithUniverseDomain(
     optionUniverse: String?,
@@ -260,12 +265,22 @@ import Testing
     #expect(request?.value(forHTTPHeaderField: "Host") == "storage.\(expectedDomain)")
   }
 
-  @Test func badUniverseDomain() throws {
+  @Test(arguments: [
+    // Malformed, empty, or whitespace-only `universeDomain` with default endpoint.
+    ("invalid/domain", nil as String?),
+    ("", nil),
+    ("   \t ", nil),
+    // Custom endpoint override still rejects empty/whitespace `universeDomain`.
+    ("", "https://custom.proxy.internal"),
+    ("   ", "https://custom.proxy.internal"),
+  ])
+  func badUniverseDomain(badUniverse: String, customEndpoint: String?) throws {
     let registry = MockRegistry.create()
     let credentials = try Credentials(configuration: .anonymous)
     let options = StorageClientOptions().with {
       $0.client = .init().with {
-        $0.universeDomain = "invalid/domain"
+        $0.universeDomain = badUniverse
+        $0.endpoint = customEndpoint
         $0.credentials = credentials
       }
     }
@@ -273,7 +288,11 @@ import Testing
       _ = try StorageClient(options)
     }
     #expect(throws: ClientError.self) {
-      _ = try StorageClient(options, mock: registry, environment: [:])
+      _ = try StorageClient(
+        options,
+        mock: registry,
+        environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env.universe.com"]
+      )
     }
   }
 
