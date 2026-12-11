@@ -78,6 +78,35 @@ func configureExternalAccountCredentials(
     }
   }
   _ = try Credentials(configuration: .externalAccount(impersonatedConfig))
+
+  // File-sourced credentials (for example, a Kubernetes projected service account token):
+  let fileConfig = ExternalAccountConfig(
+    credentialSource: .file(
+      .init(path: "/var/run/secrets/tokens/gcp-ksa").with {
+        $0.format = .text
+      }
+    ),
+    audience: audience,
+    subjectTokenType: .jwt
+  )
+  _ = try Credentials(configuration: .externalAccount(fileConfig))
+
+  // URL-sourced credentials (for example, Azure IMDS returning a JSON token payload):
+  if let imdsURL = URL(
+    string: "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01"
+  ) {
+    let urlConfig = ExternalAccountConfig(
+      credentialSource: .url(
+        .init(url: imdsURL).with {
+          $0.headers = ["Metadata": "True"]
+          $0.format = .json(subjectTokenFieldName: "access_token")
+        }
+      ),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+    _ = try Credentials(configuration: .externalAccount(urlConfig))
+  }
 }
 // snippet.hide
 
