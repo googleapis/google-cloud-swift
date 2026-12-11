@@ -998,4 +998,198 @@ import Testing
         == "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
     )
   }
+
+  struct ExternalAccountADCPrecedenceCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let scopes: [String]
+    let quotaProjectID: String?
+    let universeDomain: String?
+    let extraEnvironment: [String: String]
+    let expectedQuotaProjectID: String?
+    let expectedUniverseDomain: String
+    let expectedScopes: [String]
+
+    var testDescription: String { name }
+  }
+
+  @Test(
+    arguments: [
+      ExternalAccountADCPrecedenceCase(
+        name:
+          "uses JSON defaults, forwards scopes and env, and ignores GOOGLE_CLOUD_UNIVERSE_DOMAIN",
+        scopes: ["https://www.googleapis.com/auth/devstorage.read_only"],
+        quotaProjectID: nil,
+        universeDomain: nil,
+        extraEnvironment: [
+          "GOOGLE_CLOUD_UNIVERSE_DOMAIN": "ignored-client-env-universe.goog",
+          "CUSTOM_TEST_ENV": "propagated",
+        ],
+        expectedQuotaProjectID: "json-quota-project",
+        expectedUniverseDomain: "json-universe.goog",
+        expectedScopes: ["https://www.googleapis.com/auth/devstorage.read_only"]
+      ),
+      ExternalAccountADCPrecedenceCase(
+        name: "explicit ADC quotaProjectID and universeDomain override JSON values",
+        scopes: [],
+        quotaProjectID: "adc-quota-project",
+        universeDomain: "adc-override.goog",
+        extraEnvironment: [:],
+        expectedQuotaProjectID: "adc-quota-project",
+        expectedUniverseDomain: "adc-override.goog",
+        expectedScopes: ["https://www.googleapis.com/auth/cloud-platform"]
+      ),
+      ExternalAccountADCPrecedenceCase(
+        name: "GOOGLE_CLOUD_QUOTA_PROJECT wins and empty ADC universeDomain falls back to JSON",
+        scopes: [],
+        quotaProjectID: "adc-quota-project",
+        universeDomain: "",
+        extraEnvironment: [
+          "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project"
+        ],
+        expectedQuotaProjectID: "env-quota-project",
+        expectedUniverseDomain: "json-universe.goog",
+        expectedScopes: ["https://www.googleapis.com/auth/cloud-platform"]
+      ),
+    ]
+  )
+  func resolvesExternalAccountFromADCWithPrecedence(
+    testCase: ExternalAccountADCPrecedenceCase
+  ) async throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/id",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "quota_project_id": "json-quota-project",
+        "universe_domain": "json-universe.goog",
+        "credential_source": {
+          "file": "/var/run/secrets/tokens/gcp-ksa"
+        }
+      }
+      """
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json"
+    )
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+    try Data(json.utf8).write(to: tempFile)
+
+    var environment = testCase.extraEnvironment
+    environment["GOOGLE_APPLICATION_CREDENTIALS"] = tempFile.path
+
+    let resolved = try ADC.resolve(
+      quotaProjectID: testCase.quotaProjectID,
+      universeDomain: testCase.universeDomain,
+      scopes: testCase.scopes,
+      environment: environment
+    )
+    let external = try #require(resolved as? ExternalAccountCredentials)
+    #expect(external.quotaProjectID == testCase.expectedQuotaProjectID)
+    #expect(try await external.universeDomain().rawValue == testCase.expectedUniverseDomain)
+    #expect(external.scopes == testCase.expectedScopes)
+    for (key, value) in testCase.extraEnvironment {
+      #expect(external.environment[key] == value)
+    }
+  }
+
+  struct NestedExternalAccountImpersonatedCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let outerUniverseDomain: String?
+    let expectedUniverseDomain: String
+
+    var testDescription: String { name }
+  }
+
+  @Test(
+    arguments: [
+      NestedExternalAccountImpersonatedCase(
+        name: "matching outer and nested external_account universe_domain",
+        outerUniverseDomain: "universe-a.goog",
+        expectedUniverseDomain: "universe-a.goog"
+      ),
+      NestedExternalAccountImpersonatedCase(
+        name: "outer omits universe_domain and inherits from nested external_account",
+        outerUniverseDomain: nil,
+        expectedUniverseDomain: "universe-a.goog"
+      ),
+    ]
+  )
+  func resolvesNestedExternalAccountInsideImpersonatedADC(
+    testCase: NestedExternalAccountImpersonatedCase
+  ) async throws {
+    let impURL =
+      "https://iamcredentials.universe-a.goog/v1/projects/-/serviceAccounts/"
+      + "target@project.iam.gserviceaccount.com:generateAccessToken"
+    let outerUniverseLine =
+      testCase.outerUniverseDomain.map { #""universe_domain": "\#($0)","# } ?? ""
+    let json = """
+      {
+        "type": "impersonated_service_account",
+        "service_account_impersonation_url": "\(impURL)",
+        \(outerUniverseLine)
+        "quota_project_id": "outer-quota",
+        "source_credentials": {
+          "type": "external_account",
+          "audience": "//iam.universe-a.goog/projects/123/locations/global/workloadIdentityPools/p/providers/id",
+          "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+          "universe_domain": "universe-a.goog",
+          "credential_source": {
+            "url": "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01",
+            "headers": { "Metadata": "True" },
+            "format": { "type": "json", "subject_token_field_name": "access_token" }
+          }
+        }
+      }
+      """
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json"
+    )
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+    try Data(json.utf8).write(to: tempFile)
+
+    let resolved = try ADC.resolve(environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path])
+    let impersonated = try #require(resolved as? ImpersonatedCredentials)
+    #expect(impersonated.quotaProjectID == "outer-quota")
+    #expect(try await impersonated.universeDomain().rawValue == testCase.expectedUniverseDomain)
+    let sourceExternal = try #require(
+      impersonated.provider.sourceCredentials as? ExternalAccountCredentials
+    )
+    #expect(try await sourceExternal.universeDomain().rawValue == testCase.expectedUniverseDomain)
+  }
+
+  @Test func rejectsConflictingUniverseDomainInNestedExternalAccountImpersonatedADC() throws {
+    let impURL =
+      "https://iamcredentials.universe-a.goog/v1/projects/-/serviceAccounts/"
+      + "target@project.iam.gserviceaccount.com:generateAccessToken"
+    let conflictingJSON = """
+      {
+        "type": "impersonated_service_account",
+        "service_account_impersonation_url": "\(impURL)",
+        "universe_domain": "universe-b.goog",
+        "source_credentials": {
+          "type": "external_account",
+          "audience": "//iam.universe-a.goog/projects/123/locations/global/workloadIdentityPools/p/providers/id",
+          "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+          "universe_domain": "universe-a.goog",
+          "credential_source": {
+            "file": "/var/run/secrets/tokens/gcp-ksa"
+          }
+        }
+      }
+      """
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json"
+    )
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+    try Data(conflictingJSON.utf8).write(to: tempFile)
+
+    let error = #expect(throws: CredentialsError.self) {
+      _ = try ADC.resolve(environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path])
+    }
+    guard case let .parseError(message) = error else {
+      Issue.record("Expected CredentialsError.parseError, got \(String(describing: error))")
+      return
+    }
+    #expect(message.contains("universe-a.goog"))
+    #expect(message.contains("universe-b.goog"))
+  }
 }

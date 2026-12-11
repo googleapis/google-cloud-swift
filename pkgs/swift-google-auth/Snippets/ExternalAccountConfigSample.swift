@@ -107,6 +107,24 @@ func configureExternalAccountCredentials(
     )
     _ = try Credentials(configuration: .externalAccount(urlConfig))
   }
+
+  // Load an external_account JSON configuration (e.g. from gcloud) and apply optional overrides:
+  let externalAccountJSON = Data(
+    """
+    {
+      "type": "external_account",
+      "audience": "\(audience)",
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "credential_source": {
+        "file": "/var/run/secrets/tokens/gcp-ksa"
+      }
+    }
+    """.utf8
+  )
+  let jsonConfig = try ExternalAccountConfig(configurationJSON: externalAccountJSON).with {
+    $0.quotaProjectID = "my-billing-project"
+  }
+  _ = try Credentials(configuration: .externalAccount(jsonConfig))
 }
 // snippet.hide
 

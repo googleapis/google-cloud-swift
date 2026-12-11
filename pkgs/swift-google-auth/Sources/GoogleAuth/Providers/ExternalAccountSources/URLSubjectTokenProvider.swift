@@ -47,15 +47,7 @@ struct URLSubjectTokenProvider: SubjectTokenProvider,
   ) throws {
     let validatedURL = try Self.validateExternalHTTPURL(url, settingName: "credential source URL")
     try SubjectTokenFormatParser.validate(format)
-    for (name, value) in headers {
-      guard
-        !name.isEmpty,
-        !Self.containsInvalidHeaderScalar(name),
-        !Self.containsInvalidHeaderScalar(value)
-      else {
-        throw CredentialsError.parseError("Invalid HTTP header in URL credential source")
-      }
-    }
+    try Self.validateHeaders(headers)
     self.url = validatedURL
     self.headers = headers
     self.format = format
@@ -121,6 +113,19 @@ struct URLSubjectTokenProvider: SubjectTokenProvider,
       throw CredentialsError.parseError("Invalid \(settingName)")
     }
     return canonicalURL
+  }
+
+  /// Validates custom HTTP headers attached to a URL credential source request.
+  static func validateHeaders(_ headers: [String: String]) throws {
+    for (name, value) in headers {
+      guard
+        !name.isEmpty,
+        !Self.containsInvalidHeaderScalar(name),
+        !Self.containsInvalidHeaderScalar(value)
+      else {
+        throw CredentialsError.parseError("Invalid HTTP header in URL credential source")
+      }
+    }
   }
 
   private static func containsInvalidHeaderScalar(_ string: String) -> Bool {

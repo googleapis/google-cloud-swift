@@ -57,7 +57,9 @@ The primary entry point is the ``Credentials`` struct. A default-initialized
 [Application Default Credentials] (ADC), following the standard precedence order:
 
 1. **Environment Variable**: The path pointed to by `GOOGLE_APPLICATION_CREDENTIALS`.
-   This file can contain a service account key or authorized user credentials.
+   This file can contain a service account key, authorized user credentials, impersonated service
+   account credentials, or an external account (Workload/Workforce Identity Federation)
+   configuration.
 2. **Well-Known User Credentials**: The user credentials file created by running
    `gcloud auth application-default login` on a developer workstation.
 3. **[Metadata Server] (MDS)**: The link-local metadata service
