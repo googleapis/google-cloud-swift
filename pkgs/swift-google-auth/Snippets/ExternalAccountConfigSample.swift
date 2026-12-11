@@ -63,6 +63,21 @@ func configureExternalAccountCredentials(
     $0.tokenURL = regionalTokenURL
   }
   _ = try Credentials(configuration: .externalAccount(regionalConfig))
+
+  // Impersonate a Google Cloud service account after STS token exchange:
+  let impersonatedConfig = ExternalAccountConfig(
+    credentialSource: .programmatic(subjectTokenProvider: provider),
+    audience: audience,
+    subjectTokenType: .idToken
+  ).with {
+    $0.quotaProjectID = "my-billing-project"
+    $0.serviceAccountImpersonation = .init(
+      targetPrincipal: "workload-sa@my-project.iam.gserviceaccount.com"
+    ).with {
+      $0.lifetime = .seconds(1800)
+    }
+  }
+  _ = try Credentials(configuration: .externalAccount(impersonatedConfig))
 }
 // snippet.hide
 

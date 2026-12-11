@@ -428,7 +428,9 @@ public struct Credentials: Sendable {
       subjectTokenType: config.subjectTokenType,
       tokenURL: config.tokenURL,
       clientAuthentication: config.clientAuthentication,
+      quotaProjectID: config.quotaProjectID,
       workforcePoolUserProject: config.workforcePoolUserProject,
+      serviceAccountImpersonation: config.serviceAccountImpersonation,
       scopes: config.scopes,
       universeDomain: config.universeDomain,
       httpClient: httpClient
