@@ -61,6 +61,11 @@ let package = Package(
       from: "0.7.0"
     ),
     localOrRemotePackage(
+      url: "https://github.com/googleapis/swift-google-cloud-storage",
+      path: "pkgs/swift-google-cloud-storage",
+      from: "0.7.0"
+    ),
+    localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-aiplatform-v1",
       path: "generated/swift-google-cloud-aiplatform-v1",
       from: "0.7.0"
@@ -80,6 +85,7 @@ let package = Package(
           name: "GoogleCloudSecretManagerV1", package: "swift-google-cloud-secretmanager-v1"),
         .product(name: "GoogleCloudLanguageV2", package: "swift-google-cloud-language-v2"),
         .product(name: "GoogleCloudWorkflowsV1", package: "swift-google-cloud-workflows-v1"),
+        .product(name: "GoogleCloudStorage", package: "swift-google-cloud-storage"),
         .product(name: "GoogleCloudAIPlatformV1", package: "swift-google-cloud-aiplatform-v1"),
         .product(name: "Hummingbird", package: "hummingbird"),
         .product(name: "Logging", package: "swift-log"),
