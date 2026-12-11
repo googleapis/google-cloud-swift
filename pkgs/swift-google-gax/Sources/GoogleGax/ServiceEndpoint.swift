@@ -69,8 +69,8 @@ public struct _ServiceEndpoint: Sendable, Equatable {
     return _ServiceEndpoint(.fixed(parsed))
   }
 
-  /// Resolves and validates `host`, `port`, `isSecure`, `hostHeader`, `authority`, and session-URI
-  /// routing policy for `universeDomain` with an optional caller `endpoint` override string.
+  /// Resolves and validates `host`, `port`, `isSecure`, `authority`, and session-URI routing
+  /// policy for `universeDomain` with an optional caller `endpoint` override string.
   public func resolve(
     universeDomain: _UniverseDomain = .default,
     endpoint: String? = nil,
@@ -119,7 +119,6 @@ public struct _ServiceEndpoint: Sendable, Equatable {
       return _ResolvedEndpoint(
         target: target,
         universeDomain: universeDomain,
-        hostHeader: validatedHost,
         authority: validatedHost,
         routingMode: .globalService(service)
       )
@@ -129,7 +128,6 @@ public struct _ServiceEndpoint: Sendable, Equatable {
       return _ResolvedEndpoint(
         target: target,
         universeDomain: universeDomain,
-        hostHeader: target.uriHost,
         authority: target.authority,
         routingMode: .exactOriginOnly
       )

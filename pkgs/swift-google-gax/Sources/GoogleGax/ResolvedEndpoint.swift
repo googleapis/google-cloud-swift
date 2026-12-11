@@ -15,8 +15,8 @@
 import Foundation
 @_spi(GoogleCloudInternal) public import GoogleAuth
 
-/// Encapsulates a validated client endpoint, its universe domain, HTTP `Host` header, gRPC
-/// `:authority`, and session-URI routing mode resolved in a single pass.
+/// Encapsulates a validated client endpoint, its universe domain, HTTP `Host` / gRPC `:authority`,
+/// and session-URI routing mode resolved in a single pass.
 @_spi(GoogleCloudInternal)
 public struct _ResolvedEndpoint: Sendable, Equatable {
   /// Precomputed session-URI routing mode for ``resolveRequestURI(_:)``.
@@ -44,12 +44,9 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   /// The resolved universe domain for this client.
   public let universeDomain: _UniverseDomain
 
-  /// Precomputed HTTP `Host` header value for requests to `baseURL` (preserving RFC 3986 brackets
-  /// for IPv6 literals, such as `"[::1]"`).
-  let hostHeader: String
-
-  /// Precomputed gRPC HTTP/2 `:authority` value for connections to `baseURL` (preserving RFC 3986
-  /// brackets for IPv6 literals, such as `"[::1]:8080"`).
+  /// Precomputed RFC 3986 `host[:port]` authority for both HTTP `Host` headers and gRPC HTTP/2
+  /// `:authority` pseudo-headers (preserving brackets for IPv6 literals and including `:port`
+  /// only when non-default for the scheme, such as `"[::1]:8080"`).
   public let authority: String
 
   /// Precomputed session-URI routing policy derived once during endpoint resolution.
@@ -77,7 +74,7 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   ///
   /// Routing rules:
   /// - **Exact origin match** (`scheme`, `host`, and effective `port` match `baseURL`): connects to
-  ///   `baseURL` and sends `hostHeader` (covers default, regional, emulator, and custom proxy
+  ///   `baseURL` and sends `authority` (covers default, regional, emulator, and custom proxy
   ///   endpoints).
   /// - **Same-universe service or regional host from a non-regional universe `baseURL`**:
   ///   - When `routingMode` is `.globalService`, updates the connection host (`components.host`) to
@@ -121,7 +118,7 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
 
     if uriHost == self.host.lowercased() && uriPort == self.port {
       // Same origin as `baseURL`: keep `baseURL`'s connection target and default `Host` header.
-      resolvedHostHeader = self.hostHeader
+      resolvedHostHeader = self.authority
     } else {
       switch self.routingMode {
       case .exactOriginOnly:
@@ -244,34 +241,32 @@ public struct _ResolvedEndpoint: Sendable, Equatable {
   }
 
   /// Resolves a fixed caller `override` applied to a Google Cloud `service` template in a single
-  /// pass, computing its gRPC `:authority`, HTTP `Host` header, and session-URI `RoutingMode`.
+  /// pass, computing its HTTP `Host` / gRPC `:authority` and session-URI `RoutingMode`.
   static func resolveOverride(
     _ override: FixedEndpoint,
     service: String,
     universeDomain: _UniverseDomain
   ) -> _ResolvedEndpoint {
-    let customHost = override.uriHost
     let serviceHost = "\(service).\(universeDomain.rawValue)"
-    let (hostHeader, authority, routingMode): (String, String, RoutingMode)
-    switch classifyHost(customHost, service: service, in: universeDomain.rawValue) {
-    case .regional, .locational:
-      (hostHeader, authority, routingMode) = (customHost, customHost, .exactOriginOnly)
+    let (authority, routingMode): (String, RoutingMode)
+    switch classifyHost(override.uriHost, service: service, in: universeDomain.rawValue) {
     case .global:
-      let mode: RoutingMode =
-        override.port == override.defaultPort ? .globalService(service) : .exactOriginOnly
-      (hostHeader, authority, routingMode) = (serviceHost, serviceHost, mode)
+      if override.port == override.defaultPort {
+        (authority, routingMode) = (serviceHost, .globalService(service))
+      } else {
+        (authority, routingMode) = ("\(serviceHost):\(override.port)", .exactOriginOnly)
+      }
     case .sharedGateway:
       // Shared VPC-SC / PSC / `www` gateway in `universeDomain`: route to `<service>.<universeDomain>`.
-      (hostHeader, authority, routingMode) = (serviceHost, serviceHost, .sharedGateway(service))
-    case nil:
-      // Not a recognized host in `universeDomain` (e.g., emulator, custom proxy, `content-*` media
-      // REP, or explicit cross-universe host): preserve override host and port verbatim.
-      (hostHeader, authority, routingMode) = (customHost, override.authority, .exactOriginOnly)
+      (authority, routingMode) = (serviceHost, .sharedGateway(service))
+    case .regional, .locational, nil:
+      // Regional/locational or unrecognized host (e.g., emulator, custom proxy, `content-*` media
+      // REP, or cross-universe host): preserve override host and non-default port verbatim.
+      (authority, routingMode) = (override.authority, .exactOriginOnly)
     }
     return _ResolvedEndpoint(
       target: override,
       universeDomain: universeDomain,
-      hostHeader: hostHeader,
       authority: authority,
       routingMode: routingMode
     )
