@@ -4,7 +4,7 @@
 
 Complete native Swift support for External Account Credentials (Workload Identity Federation and Workforce Identity Federation / BYOID) in `GoogleAuth` (`pkgs/swift-google-auth`) in accordance with [AIP-4117](https://google.aip.dev/auth/4117) and [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
 
-This design defines the end-to-end architecture, public API, universe domain semantics, security guardrails, and phased rollout plan for tracking issue [#1261](https://github.com/googleapis/google-cloud-swift/issues/1261) and its sub-issues ([#1656](https://github.com/googleapis/google-cloud-swift/issues/1656), [#86](https://github.com/googleapis/google-cloud-swift/issues/86), [#966](https://github.com/googleapis/google-cloud-swift/issues/966), [#1657](https://github.com/googleapis/google-cloud-swift/issues/1657), [#1658](https://github.com/googleapis/google-cloud-swift/issues/1658), and [#1660](https://github.com/googleapis/google-cloud-swift/issues/1660)).
+This design defines the end-to-end architecture, public API, universe domain semantics, and security guardrails for tracking issue [#1261](https://github.com/googleapis/google-cloud-swift/issues/1261) and its sub-issues ([#1656](https://github.com/googleapis/google-cloud-swift/issues/1656), [#86](https://github.com/googleapis/google-cloud-swift/issues/86), [#966](https://github.com/googleapis/google-cloud-swift/issues/966), [#1657](https://github.com/googleapis/google-cloud-swift/issues/1657), [#1658](https://github.com/googleapis/google-cloud-swift/issues/1658), and [#1660](https://github.com/googleapis/google-cloud-swift/issues/1660)).
 
 ### Out of Scope (Deferred)
 
@@ -312,7 +312,7 @@ Aligning with `google-auth-library-java`, `google-auth-library-python`, `google-
 | **Intermediate STS -> IAM `:generateAccessToken`** | None | Emits `Authorization: <tokenType> <stsToken>` **only** (never `x-goog-user-project`). |
 | **Outgoing `x-goog-user-project` HTTP header** | `nonEmpty(quotaProjectID)` (ADC precedence: `GOOGLE_CLOUD_QUOTA_PROJECT` -> `ADCConfig.quotaProjectID` -> JSON `quota_project_id`) | Attached on outgoing GCP API `AuthHeaders` in both direct and impersonated modes, across both workload and workforce pools. **Never** falls back to `workforcePoolUserProject`. |
 
-> **Pre-1.0 behavioral cleanup**: Existing `ExternalAccountCredentials.headers()` previously emitted `x-goog-user-project` from `workforcePoolUserProject` because `quotaProjectID` did not exist yet. PR 1 updates `ExternalAccountCredentials`, `ExternalAccountConfig.workforcePoolUserProject`'s docstring, and `ExternalAccountTests.swift` to enforce this strict separation.
+> **Pre-1.0 behavioral cleanup**: Existing `ExternalAccountCredentials.headers()` previously emitted `x-goog-user-project` from `workforcePoolUserProject` because `quotaProjectID` did not exist yet. `ExternalAccountCredentials`, `ExternalAccountConfig.workforcePoolUserProject`'s docstring, and `ExternalAccountTests.swift` are updated to enforce this strict separation.
 
 ---
 
@@ -484,28 +484,6 @@ AIP-4117 mentions restricting AWS IMDS URLs to link-local EC2 metadata IPs, whil
 
 ### 7. Strict `workforcePoolUserProject` vs. `quotaProjectID` Separation
 Preserving `workforcePoolUserProject` as a fallback for `x-goog-user-project` would conflict with Java, Python, Go, and Rust (where `workforce_pool_user_project` is strictly an STS `options.userProject` parameter) and create inconsistent behavior between direct and impersonated workforce pool credentials. Separating them cleanly pre-1.0 aligns Swift with all four sibling SDKs.
-
----
-
-## Phased Implementation & Testing Plan
-
-Each PR is small, independently testable, and mergeable to `main`:
-
-| PR | Scope & Linked Issues | Key Deliverables |
-|---|---|---|
-| **PR 0** | Design doc (Part of `#1261`) | This document (`pkgs/swift-google-auth/docs/EXTERNAL_ACCOUNT_DESIGN.md`). |
-| **PR 1** | WIF SA Impersonation & Quota Project (`#1656`, `#86`) | `quotaProjectID`, `ServiceAccountImpersonation`, `ExternalAccountCredentials` impersonation chaining via `ImpersonatedCredentials`, strict `workforcePoolUserProject` separation, enable 4 disabled tests from `#86`, custom universe tests, update `doc/design/universe_domain.md`. |
-| **PR 2** | File & URL Credential Sources (`#966`) | `SubjectTokenType.saml2`, `CredentialSourceFormat`, `FileCredentialSource`, `URLCredentialSource` (redacted), `SubjectTokenFormatParser`, `FileSubjectTokenProvider`, `URLSubjectTokenProvider`, unit & public-API tests. |
-| **PR 3** | ADC & External Account JSON (`#1657`) | `ExternalAccountData`, `ExternalAccountConfig(configurationJSON:)`, `ExternalAccountParser` registered in `ADC.swift`, `environment` plumbing, nested `impersonated_service_account` tests, ADC & universe domain override tests, DocC updates. |
-| **PR 4** | AWS (`aws1` / IMDSv2 / SigV4) (`#1658`) | `swift-crypto` direct dependency, `AuthHTTPClient.putString`, `SubjectTokenType.aws4Request`, `AWSCredentialSource`, `AWSSigV4Signer`, `AWSSubjectTokenProvider`, JSON wiring, golden SigV4 vector & IMDSv2/env/custom-universe tests. |
-| **PR 5** | Executable (Pluggable Auth) & Final Docs (`#1660`, `#1261`) | `ExecutableCredentialSource`, `CommandLineParser`, `ExecutableRunner` / `ProcessExecutableRunner`, `ExecutableSubjectTokenProvider`, JSON wiring, security gate / cache / timeout / subprocess / custom-universe tests, final `@Snippet` & DocC updates. |
-
-### Verification Per PR
-
-1. `env GOOGLE_CLOUD_SWIFT_LOCAL_DEPS=true swift test -Xswiftc -warnings-as-errors --package-path pkgs/swift-google-auth`
-2. `env GOOGLE_CLOUD_SWIFT_LOCAL_DEPS=true swift test -Xswiftc -warnings-as-errors --package-path pkgs/swift-google-gax` (whenever public or `@_spi` types change)
-3. `./ci/lint.sh pr`
-4. Plain `import GoogleAuth` public API tests (`Tests/ExternalAccountPublicAPITests.swift`) verifying every new public type, enum case, and error path without `@testable import`.
 
 ---
 
