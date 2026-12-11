@@ -148,6 +148,20 @@ func configureExternalAccountCredentials(
     )
     _ = try Credentials(configuration: .externalAccount(awsConfig))
   }
+
+  // Executable-sourced (Pluggable Auth) credentials (requires
+  // GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1 in the process environment):
+  let executableConfig = ExternalAccountConfig(
+    credentialSource: .executable(
+      .init(command: "/usr/local/bin/my-oidc-helper --format json").with {
+        $0.timeout = .seconds(15)
+        $0.outputFile = "/var/run/secrets/pluggable-auth-cache.json"
+      }
+    ),
+    audience: audience,
+    subjectTokenType: .jwt
+  )
+  _ = try Credentials(configuration: .externalAccount(executableConfig))
 }
 // snippet.hide
 

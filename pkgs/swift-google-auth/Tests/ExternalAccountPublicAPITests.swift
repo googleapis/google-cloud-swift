@@ -246,4 +246,30 @@ import Testing
     #expect(creds.accessTokenProvider != nil)
     #expect(try await creds.universeDomain() == Credentials.defaultUniverseDomain)
   }
+
+  @Test func configuresExecutableCredentialSource() async throws {
+    let execSource = ExternalAccountConfig.ExecutableCredentialSource(
+      command: "/usr/local/bin/get-token --env prod"
+    ).with {
+      $0.timeout = .seconds(20)
+      $0.outputFile = "/tmp/pluggable-cache.json"
+    }
+    #expect(execSource.command == "/usr/local/bin/get-token --env prod")
+    #expect(execSource.timeout == .seconds(20))
+    #expect(execSource.outputFile == "/tmp/pluggable-cache.json")
+    #expect(ExternalAccountConfig.ExecutableCredentialSource.defaultTimeout == .seconds(30))
+    #expect(ExternalAccountConfig.ExecutableCredentialSource.minimumTimeout == .seconds(5))
+    #expect(ExternalAccountConfig.ExecutableCredentialSource.maximumTimeout == .seconds(120))
+
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/exec"
+    let config = ExternalAccountConfig(
+      credentialSource: .executable(execSource),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+    let creds = try Credentials(configuration: .externalAccount(config))
+    #expect(creds.accessTokenProvider != nil)
+    #expect(try await creds.universeDomain() == Credentials.defaultUniverseDomain)
+  }
 }

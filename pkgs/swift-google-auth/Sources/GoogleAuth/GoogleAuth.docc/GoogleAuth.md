@@ -92,9 +92,12 @@ For advanced scenarios, ``CredentialsConfiguration`` allows explicit configurati
 - **[Service Account Impersonation]**: Exchange base credentials for short-lived access tokens acting
   as a target service account via the IAM Credentials API.
 - **User Accounts**: Manage OAuth 2.0 refresh token exchanges for authorized users.
-- **[Workload Identity Federation]**: Authenticate workloads running outside Google Cloud
-  (AWS, Azure, Apple Account, GitHub Actions, Okta) by exchanging external subject tokens for
-  Google Cloud access tokens via the Security Token Service ([AIP-4117]).
+- **[Workload Identity Federation]** & **[Workforce Identity Federation]**: Authenticate workloads
+  running outside Google Cloud (AWS, Azure, Kubernetes, GitHub Actions, Okta, or custom pluggable
+  executables) by exchanging external subject tokens for Google Cloud access tokens via the
+  Security Token Service ([AIP-4117]), with optional service account impersonation. Supports
+  programmatic ``SubjectTokenProvider``, file-sourced, URL-sourced, AWS (`aws1` / IMDSv2 / SigV4),
+  executable-sourced (Pluggable Auth), and `"type": "external_account"` JSON / ADC configurations.
 - **Static & Custom Access Tokens**: Supply a pre-obtained ``AccessToken`` or integrate a custom
   asynchronous ``AccessTokenProvider`` via ``AccessTokenConfig``, or extract raw ``AccessToken``
   values for non-HTTP protocols via ``Credentials/accessTokenProvider`` and
