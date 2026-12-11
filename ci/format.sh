@@ -36,6 +36,7 @@ else
     subset=(
         "pkgs"
         "guide"
+        "showcase"
         "generated/swift-google-cloud-secretmanager-v1"
         "generated/swift-google-cloud-workflows-v1"
         "generated/swift-google-cloud-compute-v1"
