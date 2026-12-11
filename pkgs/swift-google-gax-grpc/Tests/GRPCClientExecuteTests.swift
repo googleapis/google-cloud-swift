@@ -1151,4 +1151,387 @@ import Testing
     }
     #expect(await collector.authorities == ["[::1]:\(port)"])
   }
+
+  @Test func executeAuthMetadataEntityTagCacheHitOverridesAndRefresh() async throws {
+    final class SpyGRPCCredentials: GRPCCredentialsProtocol, Sendable {
+      struct State {
+        var currentTag: EntityTag
+        var currentHeaders: AuthHeaders
+        var receivedTags: [EntityTag?] = []
+        var notModifiedCount = 0
+        var newCount = 0
+      }
+
+      let state: Mutex<State>
+
+      init(tag: EntityTag, headers: AuthHeaders) {
+        self.state = Mutex(State(currentTag: tag, currentHeaders: headers))
+      }
+
+      func rotate(tag: EntityTag, headers: AuthHeaders) {
+        self.state.withLock {
+          $0.currentTag = tag
+          $0.currentHeaders = headers
+        }
+      }
+
+      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+      {
+        self.state.withLock { state in
+          state.receivedTags.append(entityTag)
+          if let entityTag, entityTag == state.currentTag {
+            state.notModifiedCount += 1
+            return .notModified
+          }
+          state.newCount += 1
+          return .new(entityTag: state.currentTag, value: state.currentHeaders)
+        }
+      }
+    }
+
+    struct CapturedMetadata: Sendable, Equatable {
+      let authorization: [String]
+      let userProject: [String]
+      let customAuth: [String]
+      let customHeader: [String]
+      let requestParams: [String]
+    }
+
+    actor MetadataRecorder {
+      var calls: [CapturedMetadata] = []
+      func record(_ entry: CapturedMetadata) {
+        self.calls.append(entry)
+      }
+    }
+
+    let recorder = MetadataRecorder()
+
+    struct RecordingEchoService: RegistrableRPCService {
+      let recorder: MetadataRecorder
+      func registerMethods<Transport: ServerTransport>(with router: inout RPCRouter<Transport>) {
+        router.registerHandler(
+          forMethod: MethodDescriptor(
+            service: ServiceDescriptor(package: "test", service: "Echo"),
+            method: "Echo"
+          ),
+          deserializer: ProtobufDeserializer<Google_Protobuf_Empty>(),
+          serializer: ProtobufSerializer<Google_Protobuf_Empty>()
+        ) { request, _ in
+          let auth = request.metadata[stringValues: "authorization"].map { String($0) }
+          let userProject = request.metadata[stringValues: _HeaderNames.userProject].map {
+            String($0)
+          }
+          let customAuth = request.metadata[stringValues: "x-custom-auth"].map { String($0) }
+          let customHeader = request.metadata[stringValues: "x-legitimate"].map { String($0) }
+          let requestParams = request.metadata[stringValues: _HeaderNames.requestParams].map {
+            String($0)
+          }
+          await self.recorder.record(
+            CapturedMetadata(
+              authorization: auth,
+              userProject: userProject,
+              customAuth: customAuth,
+              customHeader: customHeader,
+              requestParams: requestParams
+            )
+          )
+          return StreamingServerResponse(metadata: [:]) { writer in
+            try await writer.write(Google_Protobuf_Empty())
+            return [:]
+          }
+        }
+      }
+    }
+
+    let server = GRPCServer(
+      transport: .http2NIOPosix(
+        address: .ipv4(host: "127.0.0.1", port: 0),
+        transportSecurity: .plaintext
+      ),
+      services: [RecordingEchoService(recorder: recorder)]
+    )
+
+    try await withThrowingDiscardingTaskGroup { group in
+      group.addTask {
+        try await server.serve()
+      }
+
+      guard let port = try await server.listeningAddress?.ipv4?.port else {
+        Issue.record("Failed to get listening port")
+        server.beginGracefulShutdown()
+        return
+      }
+
+      let endpoint = "http://127.0.0.1:\(port)"
+      let tag1 = EntityTag()
+      let tag2 = EntityTag()
+      let spy = SpyGRPCCredentials(
+        tag: tag1,
+        headers: [
+          ("Authorization", "Bearer grpc-token-1"),
+          ("X-Goog-User-Project", "cred-grpc-project"),
+          ("x-custom-auth", "grpc-secret"),
+        ]
+      )
+      var clientOptions = ClientOptions()
+      clientOptions.endpoint = endpoint
+
+      let client = try _GRPCClient(
+        from: clientOptions,
+        withDefaultEndpoint: endpoint,
+        credentials: spy
+      )
+      defer {
+        client.close()
+        server.beginGracefulShutdown()
+      }
+
+      // 1. Initial call passes nil tag.
+      let _: Google_Protobuf_Empty = try await client.execute(
+        path: "/test.Echo/Echo",
+        request: Google_Protobuf_Empty(),
+        options: RequestOptions()
+      )
+
+      // 2. Second call hits .notModified and reuses cached metadata.
+      let _: Google_Protobuf_Empty = try await client.execute(
+        path: "/test.Echo/Echo",
+        request: Google_Protobuf_Empty(),
+        options: RequestOptions()
+      )
+
+      // 3. Cache hit with per-request quotaProject, custom headers (sanitized), and routingParams.
+      let overrideOptions = RequestOptions().with {
+        $0.quotaProject = "request-grpc-project"
+        $0.headers["x-custom-auth"] = "spoofed"
+        $0.headers["authorization"] = "Bearer spoofed"
+        $0.headers["x-legitimate"] = "allowed"
+      }
+      let _: Google_Protobuf_Empty = try await client.execute(
+        path: "/test.Echo/Echo",
+        request: Google_Protobuf_Empty(),
+        options: overrideOptions,
+        routingParams: ["bucket=my-bucket"]
+      )
+
+      // 4. Subsequent default request still observes unmodified cached baseMetadata.
+      let _: Google_Protobuf_Empty = try await client.execute(
+        path: "/test.Echo/Echo",
+        request: Google_Protobuf_Empty(),
+        options: RequestOptions()
+      )
+
+      // 5. Token rotation advances EntityTag and refreshes cached metadata.
+      spy.rotate(
+        tag: tag2,
+        headers: [
+          ("Authorization", "Bearer grpc-token-2"),
+          ("x-goog-user-project", "cred-grpc-project-2"),
+        ]
+      )
+      let _: Google_Protobuf_Empty = try await client.execute(
+        path: "/test.Echo/Echo",
+        request: Google_Protobuf_Empty(),
+        options: RequestOptions()
+      )
+
+      // 6. Follow-up call passes tag2 and hits .notModified.
+      let _: Google_Protobuf_Empty = try await client.execute(
+        path: "/test.Echo/Echo",
+        request: Google_Protobuf_Empty(),
+        options: RequestOptions()
+      )
+
+      let recorded = await recorder.calls
+      #expect(
+        recorded == [
+          CapturedMetadata(
+            authorization: ["Bearer grpc-token-1"],
+            userProject: ["cred-grpc-project"],
+            customAuth: ["grpc-secret"],
+            customHeader: [],
+            requestParams: []
+          ),
+          CapturedMetadata(
+            authorization: ["Bearer grpc-token-1"],
+            userProject: ["cred-grpc-project"],
+            customAuth: ["grpc-secret"],
+            customHeader: [],
+            requestParams: []
+          ),
+          CapturedMetadata(
+            authorization: ["Bearer grpc-token-1"],
+            userProject: ["request-grpc-project"],
+            customAuth: ["grpc-secret"],
+            customHeader: ["allowed"],
+            requestParams: ["bucket=my-bucket"]
+          ),
+          CapturedMetadata(
+            authorization: ["Bearer grpc-token-1"],
+            userProject: ["cred-grpc-project"],
+            customAuth: ["grpc-secret"],
+            customHeader: [],
+            requestParams: []
+          ),
+          CapturedMetadata(
+            authorization: ["Bearer grpc-token-2"],
+            userProject: ["cred-grpc-project-2"],
+            customAuth: [],
+            customHeader: [],
+            requestParams: []
+          ),
+          CapturedMetadata(
+            authorization: ["Bearer grpc-token-2"],
+            userProject: ["cred-grpc-project-2"],
+            customAuth: [],
+            customHeader: [],
+            requestParams: []
+          ),
+        ]
+      )
+
+      let snapshot = spy.state.withLock { $0 }
+      #expect(snapshot.receivedTags == [nil, tag1, tag1, tag1, tag1, tag2])
+      #expect(snapshot.newCount == 2)
+      #expect(snapshot.notModifiedCount == 4)
+    }
+  }
+
+  @Test func executeUnexpectedNotModifiedOnEmptyCacheIsNotRetried() async throws {
+    struct BrokenGRPCCredentials: GRPCCredentialsProtocol {
+      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+      {
+        .notModified
+      }
+    }
+
+    let endpoint = "http://127.0.0.1:1"
+    var options = ClientOptions()
+    options.endpoint = endpoint
+    options.retryThrottler = CircuitBreaker()
+
+    let client = try _GRPCClient(
+      from: options,
+      withDefaultEndpoint: endpoint,
+      credentials: BrokenGRPCCredentials()
+    )
+    defer { client.close() }
+
+    let retryLoop = _RetryLoop(options: RequestOptions(), withDefault: options, idempotent: true)
+    var attempts = 0
+    let error = await #expect(throws: RequestError.self) {
+      let _: Google_Protobuf_Empty = try await retryLoop.run(
+        inner: { _ in
+          attempts += 1
+          return try await client.execute(
+            path: "/test.Echo/Echo",
+            request: Google_Protobuf_Empty(),
+            options: RequestOptions()
+          )
+        },
+        sleep: { _ in
+          Issue.record("Unexpected .notModified must not be retried")
+        }
+      )
+    }
+    #expect(attempts == 1)
+    #expect(error?._isPermanentIOError == true)
+  }
+
+  @Test func executeRealCredentialsRotateThroughGRPCMetadataCache() async throws {
+    final class RotatingProvider: AccessTokenProvider, Sendable {
+      let tokens: Mutex<[AccessToken]>
+      init(_ tokens: [AccessToken]) {
+        self.tokens = Mutex(tokens)
+      }
+      func accessToken() async throws -> AccessToken {
+        self.tokens.withLock { $0.removeFirst() }
+      }
+    }
+
+    actor AuthCollector {
+      var authorizations: [String] = []
+      func record(_ value: String) {
+        self.authorizations.append(value)
+      }
+    }
+    let collector = AuthCollector()
+
+    struct AuthRecordingEchoService: RegistrableRPCService {
+      let collector: AuthCollector
+      func registerMethods<Transport: ServerTransport>(with router: inout RPCRouter<Transport>) {
+        router.registerHandler(
+          forMethod: MethodDescriptor(
+            service: ServiceDescriptor(package: "test", service: "Echo"),
+            method: "Echo"
+          ),
+          deserializer: ProtobufDeserializer<Google_Protobuf_Empty>(),
+          serializer: ProtobufSerializer<Google_Protobuf_Empty>()
+        ) { request, _ in
+          let authValues = request.metadata[stringValues: "authorization"].map { String($0) }
+          if let auth = authValues.first {
+            await self.collector.record(auth)
+          }
+          return StreamingServerResponse(metadata: [:]) { writer in
+            try await writer.write(Google_Protobuf_Empty())
+            return [:]
+          }
+        }
+      }
+    }
+
+    let server = GRPCServer(
+      transport: .http2NIOPosix(
+        address: .ipv4(host: "127.0.0.1", port: 0),
+        transportSecurity: .plaintext
+      ),
+      services: [AuthRecordingEchoService(collector: collector)]
+    )
+
+    try await withThrowingDiscardingTaskGroup { group in
+      group.addTask {
+        try await server.serve()
+      }
+
+      guard let port = try await server.listeningAddress?.ipv4?.port else {
+        Issue.record("Failed to get listening port")
+        server.beginGracefulShutdown()
+        return
+      }
+
+      let endpoint = "http://127.0.0.1:\(port)"
+      let provider = RotatingProvider([
+        AccessToken(token: "real-grpc-1"),
+        AccessToken(token: "real-grpc-1"),
+        AccessToken(token: "real-grpc-2"),
+      ])
+      var options = ClientOptions()
+      options.endpoint = endpoint
+      options.credentials = try Credentials(
+        configuration: .accessToken(AccessTokenConfig(provider: provider))
+      )
+
+      let client = try _GRPCClient(from: options, withDefaultEndpoint: endpoint)
+      defer {
+        client.close()
+        server.beginGracefulShutdown()
+      }
+
+      for _ in 0..<3 {
+        let _: Google_Protobuf_Empty = try await client.execute(
+          path: "/test.Echo/Echo",
+          request: Google_Protobuf_Empty(),
+          options: RequestOptions()
+        )
+      }
+
+      #expect(
+        await collector.authorizations == [
+          "Bearer real-grpc-1",
+          "Bearer real-grpc-1",
+          "Bearer real-grpc-2",
+        ]
+      )
+    }
+  }
 }

@@ -19,11 +19,16 @@
 /// Allow testing `_HTTPClient` with mock credentials.
 protocol CredentialsProtocol: Sendable {
   func headers() async throws -> GoogleAuth.AuthHeaders
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
   func _universeDomain() async throws -> _UniverseDomain
   func _validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws
 }
 
 extension CredentialsProtocol {
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    .new(entityTag: EntityTag(), value: try await self.headers())
+  }
+
   func _universeDomain() async throws -> _UniverseDomain {
     .default
   }

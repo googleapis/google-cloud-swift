@@ -19,6 +19,19 @@ import GRPCProtobuf
 @_spi(GoogleCloudInternal) import GoogleAuth
 @_spi(GoogleCloudInternal) public import GoogleGax
 @_spi(GoogleCloudInternal) public import SwiftProtobuf
+import Synchronization
+
+/// Dependency injection for `_GRPCClient`, enabling unit tests to observe entity-tag caching.
+protocol GRPCCredentialsProtocol: Sendable {
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+  func _validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws
+}
+
+extension GRPCCredentialsProtocol {
+  func _validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws {}
+}
+
+extension GoogleAuth.Credentials: GRPCCredentialsProtocol {}
 
 /// Implements a generic gRPC client for the Swift SDK client libraries.
 ///
@@ -38,12 +51,20 @@ import GRPCProtobuf
 ///     ``execute`` will fail.
 @_spi(GoogleCloudInternal)
 public final class _GRPCClient: Sendable {
+  private struct CachedAuthMetadata: Sendable {
+    let entityTag: EntityTag
+    let authHeaders: AuthHeaders
+    let baseMetadata: Metadata
+  }
+
   let client: GRPCClient<HTTP2ClientTransport.Posix>
   let connectionTask: Task<Void, any Error>
-  let credentials: GoogleAuth.Credentials
+  let credentials: any GRPCCredentialsProtocol
   let quotaProject: String?
   let endpoint: _ResolvedEndpoint
   public let clientHeader: _ApiClientHeader
+  private let apiClientHeaderValue: String
+  private let cachedAuthMetadata = Mutex<CachedAuthMetadata?>(nil)
 
   public convenience init(
     from options: ClientOptions,
@@ -58,11 +79,29 @@ public final class _GRPCClient: Sendable {
     )
   }
 
-  init(
+  convenience init(
     from options: ClientOptions,
     withDefaultEndpoint defaultEndpoint: String,
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
+  ) throws {
+    let resolvedCredentials =
+      try options.credentials ?? GoogleAuth.Credentials(environment: environment)
+    try self.init(
+      from: options,
+      withDefaultEndpoint: defaultEndpoint,
+      credentials: resolvedCredentials,
+      clientHeader: clientHeader,
+      environment: environment
+    )
+  }
+
+  init(
+    from options: ClientOptions,
+    withDefaultEndpoint defaultEndpoint: String,
+    credentials: any GRPCCredentialsProtocol,
+    clientHeader: _ApiClientHeader = .init(),
+    environment: [String: String] = [:]
   ) throws {
     let parsedDefault = try _ServiceEndpoint.parseLegacy(defaultEndpoint, allowsBareHost: true)
     let universeDomain = _UniverseDomain.resolveClient(
@@ -75,12 +114,13 @@ public final class _GRPCClient: Sendable {
       allowsBareHost: true
     )
     self.endpoint = resolvedEndpoint
-    self.credentials = try options.credentials ?? GoogleAuth.Credentials(environment: environment)
+    self.credentials = credentials
     self.quotaProject = options.quotaProject
     var header = clientHeader
     header.setToken(.grpc, version: PackageVersion.version)
     header.setToken(.protobuf, version: SwiftProtobuf.Version.versionString)
     self.clientHeader = header
+    self.apiClientHeaderValue = header.build()
 
     let transportSecurity: HTTP2ClientTransport.Posix.TransportSecurity =
       resolvedEndpoint.isSecure ? .tls : .plaintext
@@ -132,39 +172,7 @@ public final class _GRPCClient: Sendable {
       callOptions.timeout = attemptTimeout
     }
 
-    let effectiveQuotaProject = options.quotaProject ?? self.quotaProject
-    var metadata = Metadata()
-    let authHeaders: AuthHeaders
-    do {
-      try await self.credentials._validateUniverseDomain(self.endpoint.universeDomain)
-      authHeaders = try await self.credentials.headers()
-    } catch is CancellationError {
-      throw CancellationError()
-    } catch {
-      throw RequestError.io(error)
-    }
-    let customHeaders = _sanitizeCustomHeaders(options.headers, excluding: authHeaders)
-    for (key, value) in customHeaders {
-      metadata.addString(value, forKey: key)
-    }
-
-    for (key, value) in authHeaders {
-      if effectiveQuotaProject != nil && key.lowercased() == _HeaderNames.userProject {
-        continue
-      }
-      metadata.addString(value, forKey: key)
-    }
-    if let effectiveQuotaProject {
-      metadata.replaceOrAddString(effectiveQuotaProject, forKey: _HeaderNames.userProject)
-    }
-
-    metadata.replaceOrAddString(self.clientHeader.build(), forKey: GoogleGax._HeaderNames.apiClient)
-    if !routingParams.isEmpty {
-      metadata.replaceOrAddString(
-        routingParams.joined(separator: "&"),
-        forKey: _HeaderNames.requestParams
-      )
-    }
+    let metadata = try await self.makeMetadata(options: options, routingParams: routingParams)
 
     let normalizedPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
     let parts = normalizedPath.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: true)
@@ -196,6 +204,86 @@ public final class _GRPCClient: Sendable {
     } catch {
       throw RequestError.io(error)
     }
+  }
+
+  private func buildCachedAuthMetadata(
+    entityTag: EntityTag,
+    authHeaders: AuthHeaders
+  ) -> CachedAuthMetadata {
+    var baseMetadata = Metadata()
+    for (key, value) in authHeaders {
+      let isUserProject = key.lowercased() == _HeaderNames.userProject
+      if self.quotaProject != nil && isUserProject {
+        continue
+      }
+      baseMetadata.addString(value, forKey: isUserProject ? _HeaderNames.userProject : key)
+    }
+    if let quotaProject = self.quotaProject {
+      baseMetadata.replaceOrAddString(quotaProject, forKey: _HeaderNames.userProject)
+    }
+    baseMetadata.replaceOrAddString(
+      self.apiClientHeaderValue,
+      forKey: GoogleGax._HeaderNames.apiClient
+    )
+    return CachedAuthMetadata(
+      entityTag: entityTag,
+      authHeaders: authHeaders,
+      baseMetadata: baseMetadata
+    )
+  }
+
+  private func makeMetadata(
+    options: RequestOptions,
+    routingParams: [String]
+  ) async throws -> Metadata {
+    let resolved: CachedAuthMetadata
+    do {
+      try await self.credentials._validateUniverseDomain(self.endpoint.universeDomain)
+      let cached = self.cachedAuthMetadata.withLock { $0 }
+      switch try await self.credentials.headers(ifNoneMatch: cached?.entityTag) {
+      case .notModified:
+        guard let cached else {
+          throw CredentialsError._unexpectedNotModified()
+        }
+        resolved = cached
+      case let .new(entityTag, authHeaders):
+        let updated = self.buildCachedAuthMetadata(
+          entityTag: entityTag,
+          authHeaders: authHeaders
+        )
+        self.cachedAuthMetadata.withLock { state in
+          if state?.entityTag == cached?.entityTag {
+            state = updated
+          }
+        }
+        resolved = updated
+      }
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      throw RequestError.io(error)
+    }
+
+    var metadata = resolved.baseMetadata
+    if !options.headers.isEmpty {
+      let customHeaders = _sanitizeCustomHeaders(
+        options.headers,
+        excluding: resolved.authHeaders
+      )
+      for (key, value) in customHeaders {
+        metadata.addString(value, forKey: key)
+      }
+    }
+    if let requestQuotaProject = options.quotaProject {
+      metadata.replaceOrAddString(requestQuotaProject, forKey: _HeaderNames.userProject)
+    }
+    if !routingParams.isEmpty {
+      metadata.replaceOrAddString(
+        routingParams.joined(separator: "&"),
+        forKey: _HeaderNames.requestParams
+      )
+    }
+    return metadata
   }
 
   private static func handleResponse<Resp>(

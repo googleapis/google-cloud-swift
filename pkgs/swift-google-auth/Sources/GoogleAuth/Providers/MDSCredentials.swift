@@ -205,18 +205,17 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
     return try await self.universeDomainCache.get(using: self.provider)
   }
 
-  /// Returns authorization headers containing a fresh access token obtained from the metadata server.
+  /// Returns authorization headers containing a fresh access token obtained from the metadata server,
+  /// or `.notModified` when the cached token matches `entityTag`.
   ///
   /// Includes `Authorization: Bearer <token>` and, if configured, `x-goog-user-project: <quotaProjectID>`.
   ///
-  /// - Returns: The HTTP header fields to apply to the request.
+  /// - Parameter entityTag: The tag returned by a previous call, or `nil` to unconditionally fetch headers.
+  /// - Returns: A cacheable resource containing the HTTP header fields or `.notModified`.
   /// - Throws: `CredentialsError.cannotFetchToken` if the metadata server cannot be reached or returns an error.
-  func headers() async throws -> AuthHeaders {
-    let token = try await self.cache.token()
-    var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
-    if let quota = self.provider.quotaProjectID {
-      headers.append(name: "x-goog-user-project", value: quota)
-    }
-    return headers
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    try await self.cache.token(ifNoneMatch: entityTag).makeAuthHeaders(
+      quotaProjectID: self.provider.quotaProjectID
+    )
   }
 }
