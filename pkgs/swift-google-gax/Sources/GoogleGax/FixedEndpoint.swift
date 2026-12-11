@@ -1,0 +1,143 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import Foundation
+import enum NIOCore.SocketAddress
+
+/// A validated, fixed origin-only client endpoint (`http` or `https` scheme, non-empty `host`,
+/// empty `path`, and `nil` `queryItems`) that never undergoes universe-domain substitution.
+///
+/// Used internally for caller-provided `ClientOptions.endpoint` overrides and for fixed
+/// non-universe default endpoints (such as local emulators, Showcase servers, or custom proxies).
+struct FixedEndpoint: Sendable, Equatable {
+  /// Validated origin-only `URLComponents`.
+  let baseURL: URLComponents
+
+  /// Validated target hostname or unbracketed IP address (for example, `"::1"` for
+  /// `"http://[::1]:8080"`), suitable for socket and DNS resolvers.
+  let host: String
+
+  /// RFC 3986 URI host preserving brackets for IPv6 literals (for example, `"[::1]"`).
+  let uriHost: String
+
+  /// Whether this endpoint uses TLS (`https`).
+  var isSecure: Bool {
+    baseURL.scheme == "https"
+  }
+
+  /// Default TCP port for this endpoint's scheme (`443` for `https`, `80` for `http`).
+  var defaultPort: Int {
+    isSecure ? 443 : 80
+  }
+
+  /// Target TCP port, defaulting to `443` for `https` and `80` for `http`.
+  var port: Int {
+    baseURL.port ?? defaultPort
+  }
+
+  /// Default gRPC HTTP/2 `:authority` value for direct connections to this fixed endpoint
+  /// (preserving RFC 3986 brackets for IPv6 literals).
+  var authority: String {
+    baseURL.port.map { "\(uriHost):\($0)" } ?? uriHost
+  }
+
+  /// Parses and validates a raw fixed endpoint string into clean origin-only `URLComponents`.
+  ///
+  /// - Parameters:
+  ///   - rawEndpoint: The endpoint string to parse (e.g. `"https://us-central1-storage.googleapis.com"`
+  ///     or `"localhost:5678"` when `allowsBareHost` is `true`).
+  ///   - allowsBareHost: When `true`, bare `host[:port]` strings without a scheme default to `https`.
+  /// - Throws: ``ClientError/invalidEndpoint(_:)`` if `rawEndpoint` is malformed or lacks a valid
+  ///   `http`/`https` scheme and non-empty host.
+  init(_ rawEndpoint: String, allowsBareHost: Bool = false) throws {
+    guard !rawEndpoint.isEmpty, !rawEndpoint.hasPrefix("/") else {
+      throw ClientError.invalidEndpoint(rawEndpoint)
+    }
+    let normalized: String
+    if rawEndpoint.contains("://") {
+      normalized = rawEndpoint
+    } else if allowsBareHost {
+      normalized = "https://\(rawEndpoint)"
+    } else {
+      throw ClientError.invalidEndpoint(rawEndpoint)
+    }
+    guard
+      var parsed = URLComponents(string: normalized),
+      parsed.user == nil,
+      parsed.password == nil,
+      parsed.fragment == nil,
+      let scheme = parsed.scheme?.lowercased(),
+      scheme == "http" || scheme == "https",
+      let parsedHost = Self.parseHost(from: parsed)
+    else {
+      throw ClientError.invalidEndpoint(rawEndpoint)
+    }
+    parsed.scheme = scheme
+    parsed.queryItems = nil
+    parsed.path = ""
+    self.baseURL = parsed
+    self.host = parsedHost.host
+    self.uriHost = parsedHost.uriHost
+  }
+
+  /// Extracts and validates the target host from `components`, returning both the unbracketed
+  /// `host` (for socket/DNS resolvers) and the RFC 3986 `uriHost` (bracketed for IPv6 literals,
+  /// for HTTP `Host` and gRPC `:authority`).
+  static func parseHost(
+    from components: URLComponents
+  ) -> (host: String, uriHost: String)? {
+    guard
+      let rawHost = components.host,
+      !rawHost.isEmpty,
+      let encodedHost = components.percentEncodedHost,
+      !encodedHost.contains("%")
+    else {
+      return nil
+    }
+    if encodedHost.hasPrefix("[") || encodedHost.hasSuffix("]")
+      || rawHost.contains("[") || rawHost.contains("]") || rawHost.contains(":")
+    {
+      let inner: String
+      if encodedHost.hasPrefix("[") && encodedHost.hasSuffix("]") {
+        inner = String(encodedHost.dropFirst().dropLast())
+      } else if !encodedHost.contains("[") && !encodedHost.contains("]") {
+        // Defensive fallback if a platform's `URLComponents` strips brackets from IPv6 literals.
+        inner = encodedHost
+      } else {
+        return nil
+      }
+      guard isValidIPv6Literal(inner) else {
+        return nil
+      }
+      return (host: inner, uriHost: "[\(inner)]")
+    }
+    guard encodedHost == rawHost else {
+      return nil
+    }
+    return (host: rawHost, uriHost: rawHost)
+  }
+
+  /// Returns `true` when `candidate` is a valid, unbracketed RFC 4291 IPv6 address literal
+  /// without a zone identifier.
+  private static func isValidIPv6Literal(_ candidate: String) -> Bool {
+    guard
+      !candidate.isEmpty,
+      !candidate.utf8.contains(0),
+      case .v6 = try? SocketAddress(ipAddress: candidate, port: 0)
+    else {
+      return false
+    }
+    return true
+  }
+}

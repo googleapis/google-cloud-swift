@@ -1,0 +1,136 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+@_spi(GoogleCloudInternal) public import GoogleAuth
+
+/// A service client's default endpoint, explicitly distinguishing universe-substituted Google Cloud
+/// service templates from validated fixed non-universe defaults.
+@_spi(GoogleCloudInternal)
+public struct _ServiceEndpoint: Sendable, Equatable {
+  private enum Kind: Sendable, Equatable {
+    /// A universe-parameterized Google Cloud service origin (`https://<service>.<universeDomain>`).
+    case service(String)
+
+    /// A fixed default origin (for example, `https://localhost:7469` for Showcase or a local test
+    /// server) that never undergoes universe-domain substitution.
+    case fixed(FixedEndpoint)
+  }
+
+  private let kind: Kind
+
+  private init(_ kind: Kind) {
+    self.kind = kind
+  }
+
+  /// Creates a universe-substituted default endpoint for a single-label Google Cloud `service`
+  /// (for example, `.service("storage")`), resolving to `https://<service>.<universeDomain>`.
+  public static func service(_ service: String) -> _ServiceEndpoint {
+    _ServiceEndpoint(.service(service))
+  }
+
+  /// Parses and validates a fixed default endpoint string.
+  static func fixed(_ rawEndpoint: String) throws -> _ServiceEndpoint {
+    _ServiceEndpoint(.fixed(try FixedEndpoint(rawEndpoint)))
+  }
+
+  /// Compatibility adapter for generated clients that still supply a legacy default endpoint string
+  /// (such as `"https://secretmanager.googleapis.com"` or `"https://localhost:7469"`).
+  ///
+  /// Single-label `https://<service>.googleapis.com` defaults on port 443 map to a service
+  /// template; all other valid origins (including `http://`, custom ports, `localhost`, and
+  /// multi-label hosts) map to a fixed default.
+  public static func parseLegacy(
+    _ rawDefaultEndpoint: String,
+    allowsBareHost: Bool = false
+  ) throws -> _ServiceEndpoint {
+    let parsed = try FixedEndpoint(rawDefaultEndpoint, allowsBareHost: allowsBareHost)
+    let hostLower = parsed.host.lowercased()
+    let defaultSuffix = ".\(_UniverseDomain.defaultRawValue)"
+    if parsed.isSecure,
+      parsed.port == 443,
+      hostLower.hasSuffix(defaultSuffix)
+    {
+      let candidate = hostLower.dropLast(defaultSuffix.count)
+      if _ResolvedEndpoint.isValidDNSLabel(candidate) {
+        return .service(String(candidate))
+      }
+    }
+    return _ServiceEndpoint(.fixed(parsed))
+  }
+
+  /// Resolves and validates `host`, `port`, `isSecure`, `hostHeader`, `authority`, and session-URI
+  /// routing policy for `universeDomain` with an optional caller `endpoint` override string.
+  public func resolve(
+    universeDomain: _UniverseDomain = .default,
+    endpoint: String? = nil,
+    allowsBareHost: Bool = false
+  ) throws -> _ResolvedEndpoint {
+    let parsedOverride = try endpoint.map {
+      try FixedEndpoint($0, allowsBareHost: allowsBareHost)
+    }
+    guard !universeDomain.rawValue.isEmpty else {
+      throw ClientError.invalidEndpoint("The universe_domain cannot be empty")
+    }
+    if let override = parsedOverride, !universeDomain.isDefault {
+      let overrideHostLower = override.host.lowercased()
+      if overrideHostLower == "private.\(_UniverseDomain.defaultRawValue)"
+        || overrideHostLower == "restricted.\(_UniverseDomain.defaultRawValue)"
+      {
+        throw ClientError.invalidEndpoint(
+          "GDU PGA endpoint '\(override.host)' cannot be used with universe_domain '\(universeDomain.rawValue)'"
+        )
+      }
+    }
+
+    switch kind {
+    case .service(let service):
+      guard _ResolvedEndpoint.isValidDNSLabel(service[...]) else {
+        throw ClientError.invalidEndpoint("\(service).\(universeDomain.rawValue)")
+      }
+      if let override = parsedOverride {
+        return _ResolvedEndpoint.resolveOverride(
+          override,
+          service: service,
+          universeDomain: universeDomain
+        )
+      }
+      let universeLabels = universeDomain.rawValue.split(
+        separator: ".",
+        omittingEmptySubsequences: false
+      )
+      let validatedHost = "\(service).\(universeDomain.rawValue)"
+      guard universeLabels.allSatisfy(_ResolvedEndpoint.isValidDNSLabel) else {
+        throw ClientError.invalidEndpoint(validatedHost)
+      }
+      let target = try FixedEndpoint("https://\(validatedHost)")
+      return _ResolvedEndpoint(
+        target: target,
+        universeDomain: universeDomain,
+        hostHeader: validatedHost,
+        authority: validatedHost,
+        routingMode: .globalService(service)
+      )
+
+    case .fixed(let fixedDefault):
+      let target = parsedOverride ?? fixedDefault
+      return _ResolvedEndpoint(
+        target: target,
+        universeDomain: universeDomain,
+        hostHeader: target.uriHost,
+        authority: target.authority,
+        routingMode: .exactOriginOnly
+      )
+    }
+  }
+}

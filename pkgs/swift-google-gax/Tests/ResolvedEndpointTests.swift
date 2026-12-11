@@ -19,215 +19,236 @@ import Testing
 @_spi(GoogleCloudInternal) @testable import GoogleGax
 
 @Suite struct ResolvedEndpointTests {
+  struct UniverseResolutionCase: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    var defaultEndpoint = "https://example.googleapis.com"
+    var universeDomain = "my-universe.com"
+    var override: String? = nil
+    var allowsBareHost = false
+    let wantBaseURL: String
+    let wantHost: String
+    var wantPort = 443
+    var wantIsSecure = true
+    var wantRoutingMode: _ResolvedEndpoint.RoutingMode = .globalService("example")
+  }
+
+  struct SessionURISuccessCase: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    var endpoint: String? = nil
+    var universeDomain = "googleapis.com"
+    let uri: String
+    var wantURL: String? = nil
+    let wantHost: String
+  }
+
+  struct SessionURIFailureCase: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    var endpoint: String? = nil
+    var universeDomain = "googleapis.com"
+    let uri: String
+  }
+
+  struct IPv6EndpointCase: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    var endpoint: String? = nil
+    var defaultEndpoint = "https://example.googleapis.com"
+    var allowsBareHost = false
+    var wantHost = "::1"
+    var wantPort = 443
+    var wantIsSecure = true
+    var wantHostHeader = "[::1]"
+    let wantAuthority: String
+    let wantBaseURL: String
+  }
+
+  struct OverrideRoutingCase: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    let endpoint: String
+    var universeDomain = "my-universe.com"
+    let wantAuthority: String
+    let wantRoutingMode: _ResolvedEndpoint.RoutingMode
+  }
+
   @Test(arguments: [
-    ("http://www.googleapis.com", "test.googleapis.com"),
-    ("http://private.googleapis.com", "test.googleapis.com"),
-    ("http://restricted.googleapis.com", "test.googleapis.com"),
-    ("http://test-my-private-ep.p.googleapis.com", "test.googleapis.com"),
-    ("https://us-central1-test.googleapis.com", "us-central1-test.googleapis.com"),
-    ("https://us-central1-wrong.googleapis.com", "test.googleapis.com"),
-    ("https://us-central1test.googleapis.com", "test.googleapis.com"),
-    ("https://-test.googleapis.com", "test.googleapis.com"),
-    ("https://test.us-central1.rep.googleapis.com", "test.us-central1.rep.googleapis.com"),
-    ("https://test.my-universe-domain.com", "test.my-universe-domain.com"),
-    ("localhost:5678", "localhost"),
-    ("https://localhost:5678", "localhost"),
-  ]) func headerSuccess(input: String, want: String) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
+    // Shared gateways (www, private, restricted, PSC) rewrite to `<service>.googleapis.com`.
+    ("http://www.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
+    ("http://private.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
+    ("http://restricted.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
+    ("http://test-my-private-ep.p.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
+    // Locational and regional universe hosts preserve their own hostname.
+    (
+      "https://us-central1-test.googleapis.com",
+      "us-central1-test.googleapis.com",
+      "us-central1-test.googleapis.com"
+    ),
+    (
+      "https://test.us-central1.rep.googleapis.com",
+      "test.us-central1.rep.googleapis.com",
+      "test.us-central1.rep.googleapis.com"
+    ),
+    // Non-GDU host and local emulator endpoints.
+    (
+      "https://test.my-universe-domain.com",
+      "test.my-universe-domain.com",
+      "test.my-universe-domain.com"
+    ),
+    ("localhost:5678", "localhost", "localhost:5678"),
+    ("https://localhost:5678", "localhost", "localhost:5678"),
+    ("http://localhost:5678", "localhost", "localhost:5678"),
+  ])
+  func overrideHostHeaderAndAuthority(
+    input: String,
+    wantHostHeader: String,
+    wantAuthority: String
+  ) throws {
+    let resolved = try _ServiceEndpoint.service("test").resolve(
       endpoint: input,
-      defaultEndpoint: "https://test.googleapis.com",
       allowsBareHost: true
     )
-    #expect(resolved.hostHeader == want)
+    #expect(resolved.hostHeader == wantHostHeader)
+    #expect(resolved.authority == wantAuthority)
   }
 
   @Test(arguments: [
-    ("https://service.googleapis.com", "service.googleapis.com"),
-    ("http://service.googleapis.com", "service.googleapis.com"),
-    ("https://example.googleapis.com/", "example.googleapis.com"),
-    ("http://example.googleapis.com/", "example.googleapis.com"),
-    ("test.googleapis.com", "test.googleapis.com"),
-    ("localhost:5678", "localhost"),
-    ("https://localhost:5678", "localhost"),
-  ]) func headerDefault(input: String, want: String) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
+    // Standard HTTPS/HTTP GDU defaults (with and without trailing slash).
+    ("https://service.googleapis.com", "service.googleapis.com", "service.googleapis.com"),
+    ("http://service.googleapis.com", "service.googleapis.com", "service.googleapis.com"),
+    ("https://example.googleapis.com/", "example.googleapis.com", "example.googleapis.com"),
+    ("http://example.googleapis.com/", "example.googleapis.com", "example.googleapis.com"),
+    // Bare host and localhost emulator endpoints.
+    ("test.googleapis.com", "test.googleapis.com", "test.googleapis.com"),
+    ("localhost:5678", "localhost", "localhost:5678"),
+    ("https://localhost:5678", "localhost", "localhost:5678"),
+    ("http://localhost:5678", "localhost", "localhost:5678"),
+  ])
+  func legacyDefaultHostHeaderAndAuthority(
+    input: String,
+    wantHostHeader: String,
+    wantAuthority: String
+  ) throws {
+    let resolved = try _ServiceEndpoint.parseLegacy(input, allowsBareHost: true).resolve(
       endpoint: nil,
-      defaultEndpoint: input,
       allowsBareHost: true
     )
-    #expect(resolved.hostHeader == want)
+    #expect(resolved.hostHeader == wantHostHeader)
+    #expect(resolved.authority == wantAuthority)
   }
 
   @Test(arguments: [
+    // Shared gateways and service hosts in the configured custom universe.
     ("http://www.my-custom-universe.com", "test.my-custom-universe.com"),
     ("https://test.my-custom-universe.com", "test.my-custom-universe.com"),
     ("http://private.my-custom-universe.com", "test.my-custom-universe.com"),
     ("http://restricted.my-custom-universe.com", "test.my-custom-universe.com"),
+    ("https://RESTRICTED.MY-CUSTOM-UNIVERSE.COM", "test.my-custom-universe.com"),
     ("http://test-my-private-ep.p.my-custom-universe.com", "test.my-custom-universe.com"),
     ("https://us-central1-test.my-custom-universe.com", "us-central1-test.my-custom-universe.com"),
     (
       "https://test.us-central1.rep.my-custom-universe.com",
       "test.us-central1.rep.my-custom-universe.com"
     ),
-    ("https://www.googleapis.com", "test.googleapis.com"),
-    ("https://private.googleapis.com", "test.googleapis.com"),
-    ("https://restricted.googleapis.com", "test.googleapis.com"),
+    // Explicit non-VIP overrides outside `my-custom-universe.com` keep their own host verbatim
+    // (no fallback to GDU shared-gateway rewriting).
+    ("https://www.googleapis.com", "www.googleapis.com"),
     ("https://test.googleapis.com", "test.googleapis.com"),
     ("https://us-central1-test.googleapis.com", "us-central1-test.googleapis.com"),
-  ]) func headerUniverseDomain(input: String, want: String) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: input,
-      defaultEndpoint: "https://test.googleapis.com",
+  ])
+  func universeDomainHostHeaderAndAuthority(input: String, want: String) throws {
+    let resolved = try _ServiceEndpoint.service("test").resolve(
       universeDomain: _UniverseDomain("my-custom-universe.com"),
+      endpoint: input,
       allowsBareHost: true
     )
     #expect(resolved.hostHeader == want)
-  }
-
-  @Test(arguments: [
-    ("http://www.googleapis.com", "test.googleapis.com"),
-    ("http://private.googleapis.com", "test.googleapis.com"),
-    ("http://restricted.googleapis.com", "test.googleapis.com"),
-    ("http://test-my-private-ep.p.googleapis.com", "test.googleapis.com"),
-    ("https://us-central1-test.googleapis.com", "us-central1-test.googleapis.com"),
-    ("https://us-central1-wrong.googleapis.com", "test.googleapis.com"),
-    ("https://us-central1test.googleapis.com", "test.googleapis.com"),
-    ("https://-test.googleapis.com", "test.googleapis.com"),
-    ("https://test.us-central1.rep.googleapis.com", "test.us-central1.rep.googleapis.com"),
-    ("https://test.my-universe-domain.com", "test.my-universe-domain.com"),
-    ("localhost:5678", "localhost:5678"),
-    ("http://localhost:5678", "localhost:5678"),
-  ]) func authoritySuccess(input: String, want: String) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: input,
-      defaultEndpoint: "https://test.googleapis.com",
-      allowsBareHost: true
-    )
     #expect(resolved.authority == want)
   }
 
   @Test(arguments: [
-    ("https://service.googleapis.com", "service.googleapis.com"),
-    ("http://service.googleapis.com", "service.googleapis.com"),
-    ("https://example.googleapis.com/", "example.googleapis.com"),
-    ("http://example.googleapis.com/", "example.googleapis.com"),
-    ("test.googleapis.com", "test.googleapis.com"),
-    ("https://localhost:5678", "localhost:5678"),
-    ("http://localhost:5678", "localhost:5678"),
-  ]) func authorityDefault(input: String, want: String) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: nil,
-      defaultEndpoint: input,
-      allowsBareHost: true
-    )
-    #expect(resolved.authority == want)
+    // Empty authority and path-only inputs.
+    ("https:///a/b/c", false),
+    ("/a/b/c", true),
+    // Bare host rejected when `allowsBareHost` is false.
+    ("localhost:5678", false),
+  ])
+  func rejectsMalformedEndpointOverride(endpoint: String, allowsBareHost: Bool) {
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.service("test").resolve(
+        endpoint: endpoint,
+        allowsBareHost: allowsBareHost
+      )
+    }
+  }
+
+  @Test func rejectsMalformedLegacyDefaultEndpoint() {
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.parseLegacy("https:///").resolve(endpoint: nil)
+    }
   }
 
   @Test(arguments: [
-    ("http://www.my-custom-universe.com", "test.my-custom-universe.com"),
-    ("http://private.my-custom-universe.com", "test.my-custom-universe.com"),
-    ("http://restricted.my-custom-universe.com", "test.my-custom-universe.com"),
-    ("http://test-my-private-ep.p.my-custom-universe.com", "test.my-custom-universe.com"),
-    ("https://us-central1-test.my-custom-universe.com", "us-central1-test.my-custom-universe.com"),
-    (
-      "https://test.us-central1.rep.my-custom-universe.com",
-      "test.us-central1.rep.my-custom-universe.com"
+    UniverseResolutionCase(
+      testDescription: "default GDU universe",
+      universeDomain: "googleapis.com",
+      wantBaseURL: "https://example.googleapis.com",
+      wantHost: "example.googleapis.com"
     ),
-  ]) func authorityUniverseDomain(input: String, want: String) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: input,
-      defaultEndpoint: "https://test.googleapis.com",
-      universeDomain: _UniverseDomain("my-custom-universe.com"),
-      allowsBareHost: true
-    )
-    #expect(resolved.authority == want)
-  }
-
-  @Test func errors() {
-    #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
-        endpoint: "https:///a/b/c",
-        defaultEndpoint: "https://test.googleapis.com"
-      )
-    }
-
-    #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
-        endpoint: "/a/b/c",
-        defaultEndpoint: "https://test.googleapis.com",
-        allowsBareHost: true
-      )
-    }
-
-    #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
-        endpoint: "localhost:5678",
-        defaultEndpoint: "https://test.googleapis.com",
-        allowsBareHost: false
-      )
-    }
-
-    #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
-        endpoint: nil,
-        defaultEndpoint: "https:///"
-      )
-    }
-  }
-
-  @Test func endpointResolutionWithUniverseDomain() throws {
-    let defaultUniverse = try _ResolvedEndpoint.resolve(
-      endpoint: nil,
-      defaultEndpoint: "https://example.googleapis.com",
-      universeDomain: .default
-    )
-    #expect(defaultUniverse.universeDomain == .default)
-    #expect(defaultUniverse.baseURL.string == "https://example.googleapis.com")
-    #expect(defaultUniverse.service == "example")
-    #expect(defaultUniverse.isSecure == true)
-    #expect(defaultUniverse.port == 443)
-
-    let customUniverse = try _ResolvedEndpoint.resolve(
-      endpoint: nil,
-      defaultEndpoint: "https://example.googleapis.com",
-      universeDomain: _UniverseDomain("my-universe.com")
-    )
-    #expect(customUniverse.universeDomain == _UniverseDomain("my-universe.com"))
-    #expect(customUniverse.baseURL.string == "https://example.my-universe.com")
-    #expect(customUniverse.host == "example.my-universe.com")
-    #expect(customUniverse.hostHeader == "example.my-universe.com")
-    #expect(customUniverse.authority == "example.my-universe.com")
-
-    let bareHostUniverse = try _ResolvedEndpoint.resolve(
-      endpoint: nil,
+    UniverseResolutionCase(
+      testDescription: "custom universe substitutes host",
+      wantBaseURL: "https://example.my-universe.com",
+      wantHost: "example.my-universe.com"
+    ),
+    UniverseResolutionCase(
+      testDescription: "uppercase universe domain preserved verbatim",
+      universeDomain: "MY-UNIVERSE.COM",
+      wantBaseURL: "https://example.MY-UNIVERSE.COM",
+      wantHost: "example.MY-UNIVERSE.COM"
+    ),
+    UniverseResolutionCase(
+      testDescription: "bare legacy default substitutes universe",
       defaultEndpoint: "example.googleapis.com",
-      universeDomain: _UniverseDomain("my-universe.com"),
-      allowsBareHost: true
-    )
-    #expect(bareHostUniverse.baseURL.string == "https://example.my-universe.com")
-    #expect(bareHostUniverse.authority == "example.my-universe.com")
-
-    let customOverride = try _ResolvedEndpoint.resolve(
-      endpoint: "http://custom.endpoint.com",
-      defaultEndpoint: "https://example.googleapis.com",
-      universeDomain: _UniverseDomain("my-universe.com")
-    )
-    #expect(customOverride.baseURL.string == "http://custom.endpoint.com")
-    #expect(customOverride.isSecure == false)
-    #expect(customOverride.port == 80)
-
-    let localhostDefault = try _ResolvedEndpoint.resolve(
-      endpoint: nil,
+      allowsBareHost: true,
+      wantBaseURL: "https://example.my-universe.com",
+      wantHost: "example.my-universe.com"
+    ),
+    UniverseResolutionCase(
+      testDescription: "explicit HTTP override ignores universe",
+      override: "http://custom.endpoint.com",
+      wantBaseURL: "http://custom.endpoint.com",
+      wantHost: "custom.endpoint.com",
+      wantPort: 80,
+      wantIsSecure: false,
+      wantRoutingMode: .exactOriginOnly
+    ),
+    UniverseResolutionCase(
+      testDescription: "fixed non-GDU default ignores universe",
       defaultEndpoint: "http://localhost:8080",
-      universeDomain: _UniverseDomain("my-universe.com")
+      wantBaseURL: "http://localhost:8080",
+      wantHost: "localhost",
+      wantPort: 8080,
+      wantIsSecure: false,
+      wantRoutingMode: .exactOriginOnly
+    ),
+  ])
+  func endpointResolutionWithUniverseDomain(_ tc: UniverseResolutionCase) throws {
+    let resolved = try _ServiceEndpoint.parseLegacy(
+      tc.defaultEndpoint,
+      allowsBareHost: tc.allowsBareHost
+    ).resolve(
+      universeDomain: _UniverseDomain(tc.universeDomain),
+      endpoint: tc.override,
+      allowsBareHost: tc.allowsBareHost
     )
-    #expect(localhostDefault.baseURL.string == "http://localhost:8080")
-    #expect(localhostDefault.service == nil)
+    #expect(resolved.universeDomain == _UniverseDomain(tc.universeDomain))
+    #expect(resolved.baseURL.string == tc.wantBaseURL)
+    #expect(resolved.host == tc.wantHost)
+    #expect(resolved.port == tc.wantPort)
+    #expect(resolved.isSecure == tc.wantIsSecure)
+    #expect(resolved.routingMode == tc.wantRoutingMode)
+  }
 
+  @Test func invalidUniverseDomainErrorIncludesHost() {
     let error = #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
-        endpoint: nil,
-        defaultEndpoint: "https://example.googleapis.com",
+      _ = try _ServiceEndpoint.service("example").resolve(
         universeDomain: _UniverseDomain("invalid/domain")
       )
     }
@@ -239,12 +260,22 @@ import Testing
   }
 
   @Test(arguments: [
+    // Empty, leading/trailing, or consecutive dots.
     "",
+    ".googleapis.com",
+    "googleapis.com.",
+    "a..b.com",
+    // Invalid RFC 1123 DNS labels (leading/trailing hyphen, >63 bytes).
+    "-evil.com",
+    "evil-.com",
+    "\(String(repeating: "a", count: 64)).com",
+    // Disallowed URL components (port, path, userinfo, query, fragment).
     "evil.com:8443",
     "evil.com/extra",
     "user@evil.com",
     "evil.com?x=1",
     "evil.com#frag",
+    // Percent-encoded CRLF and URL delimiter injection.
     "evil.com%0D%0AX-Injected%3A%201",
     "evil.com%2Fextra",
     "evil.com%3A8443",
@@ -252,340 +283,373 @@ import Testing
   ])
   func rejectsInvalidUniverseDomain(badUniverse: String) {
     #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
-        endpoint: nil,
-        defaultEndpoint: "https://example.googleapis.com",
+      _ = try _ServiceEndpoint.service("example").resolve(
         universeDomain: _UniverseDomain(badUniverse)
       )
     }
   }
 
   @Test(arguments: [
-    // Default global endpoint -> global and regional hosts in same universe
-    (
-      endpoint: nil as String?,
-      universeDomain: "googleapis.com",
+    // Empty, multi-label, or slash-containing service names.
+    "",
+    "a.b",
+    "bad/service",
+    // Invalid RFC 1123 DNS labels (leading/trailing hyphen, >63 bytes).
+    "-example",
+    "example-",
+    String(repeating: "s", count: 64),
+  ])
+  func rejectsInvalidServiceLabel(service: String) {
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.service(service).resolve(universeDomain: .default)
+    }
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.service(service).resolve(
+        universeDomain: .default,
+        endpoint: "https://private.googleapis.com"
+      )
+    }
+  }
+
+  @Test(arguments: [
+    SessionURISuccessCase(
+      testDescription: "default global endpoint accepts global URI",
       uri: "https://example.googleapis.com/upload/v1/items?upload_id=1",
-      wantURL: "https://example.googleapis.com/upload/v1/items?upload_id=1",
       wantHost: "example.googleapis.com"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURISuccessCase(
+      testDescription: "default global endpoint accepts .rep. regional URI",
       uri: "https://example.us-central1.rep.googleapis.com/upload/v1/items?upload_id=1",
-      wantURL: "https://example.us-central1.rep.googleapis.com/upload/v1/items?upload_id=1",
       wantHost: "example.us-central1.rep.googleapis.com"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURISuccessCase(
+      testDescription: "default global endpoint accepts locational URI",
       uri: "https://us-central1-example.googleapis.com/upload/v1/items?upload_id=1",
-      wantURL: "https://us-central1-example.googleapis.com/upload/v1/items?upload_id=1",
       wantHost: "us-central1-example.googleapis.com"
     ),
-    // Custom universe default endpoint -> global and regional hosts in custom universe
-    (
-      endpoint: nil,
+    SessionURISuccessCase(
+      testDescription: "custom universe default accepts global URI",
       universeDomain: "my-universe.com",
       uri: "https://example.my-universe.com/upload/v1/items?upload_id=1",
-      wantURL: "https://example.my-universe.com/upload/v1/items?upload_id=1",
       wantHost: "example.my-universe.com"
     ),
-    (
-      endpoint: nil,
+    SessionURISuccessCase(
+      testDescription: "custom universe default accepts .rep. regional URI",
       universeDomain: "my-universe.com",
       uri: "https://example.us-central1.rep.my-universe.com/upload/v1/items?upload_id=1",
-      wantURL: "https://example.us-central1.rep.my-universe.com/upload/v1/items?upload_id=1",
       wantHost: "example.us-central1.rep.my-universe.com"
     ),
-    // Regional endpoint -> matching regional host
-    (
+    SessionURISuccessCase(
+      testDescription: "regional override accepts matching regional URI",
       endpoint: "https://example.us-central1.rep.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://example.us-central1.rep.googleapis.com/upload/v1/items?upload_id=1",
-      wantURL: "https://example.us-central1.rep.googleapis.com/upload/v1/items?upload_id=1",
       wantHost: "example.us-central1.rep.googleapis.com"
     ),
-    // VPC-SC / PSC endpoints -> rewrites connection target to baseURL, preserves target Host header
-    (
+    SessionURISuccessCase(
+      testDescription: "private VIP rewrites target and preserves service Host",
       endpoint: "https://private.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://example.googleapis.com/upload/v1/items?upload_id=1;part=2",
       wantURL: "https://private.googleapis.com/upload/v1/items?upload_id=1%3Bpart=2",
       wantHost: "example.googleapis.com"
     ),
-    (
+    SessionURISuccessCase(
+      testDescription: "private VIP accepts its own host and sets service Host",
       endpoint: "https://private.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://private.googleapis.com/upload/v1/items?upload_id=1",
-      wantURL: "https://private.googleapis.com/upload/v1/items?upload_id=1",
       wantHost: "example.googleapis.com"
     ),
-    (
+    SessionURISuccessCase(
+      testDescription: "custom universe restricted VIP routes regional URI",
       endpoint: "https://restricted.my-universe.com",
       universeDomain: "my-universe.com",
       uri: "https://example.us-central1.rep.my-universe.com/upload/v1/items?upload_id=1",
       wantURL: "https://restricted.my-universe.com/upload/v1/items?upload_id=1",
       wantHost: "example.us-central1.rep.my-universe.com"
     ),
-    (
+    SessionURISuccessCase(
+      testDescription: "PSC endpoint routes service URI via PSC host",
       endpoint: "https://my-psc.p.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://example.googleapis.com/upload/v1/items?upload_id=1",
       wantURL: "https://my-psc.p.googleapis.com/upload/v1/items?upload_id=1",
       wantHost: "example.googleapis.com"
     ),
-    // Default port normalization & case-insensitive scheme/host
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURISuccessCase(
+      testDescription: "normalizes uppercase scheme, host, and :443 on global URI",
       uri: "HTTPS://EXAMPLE.GOOGLEAPIS.COM:443/upload?upload_id=1",
       wantURL: "https://example.googleapis.com/upload?upload_id=1",
       wantHost: "example.googleapis.com"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURISuccessCase(
+      testDescription: "normalizes uppercase scheme, host, and :443 on regional URI",
       uri: "HTTPS://EXAMPLE.US-CENTRAL1.REP.GOOGLEAPIS.COM:443/upload?upload_id=1",
       wantURL: "https://example.us-central1.rep.googleapis.com/upload?upload_id=1",
       wantHost: "example.us-central1.rep.googleapis.com"
     ),
-    // Custom HTTPS proxy, HTTP localhost emulator, & IPv6 loopback emulator
-    (
+    SessionURISuccessCase(
+      testDescription: "custom HTTPS proxy matches host case-insensitively",
       endpoint: "https://my-proxy.example.com:8443",
-      universeDomain: "googleapis.com",
       uri: "https://MY-PROXY.EXAMPLE.COM:8443/upload?upload_id=1",
       wantURL: "https://my-proxy.example.com:8443/upload?upload_id=1",
       wantHost: "my-proxy.example.com"
     ),
-    (
+    SessionURISuccessCase(
+      testDescription: "HTTP localhost emulator matches exact origin",
       endpoint: "http://localhost:8080",
-      universeDomain: "googleapis.com",
       uri: "http://localhost:8080/upload?upload_id=1",
-      wantURL: "http://localhost:8080/upload?upload_id=1",
       wantHost: "localhost"
     ),
-    (
+    SessionURISuccessCase(
+      testDescription: "IPv6 loopback emulator matches exact origin",
       endpoint: "http://[::1]:8080",
-      universeDomain: "googleapis.com",
       uri: "http://[::1]:8080/upload?upload_id=1",
-      wantURL: "http://[::1]:8080/upload?upload_id=1",
       wantHost: "[::1]"
     ),
-    (
+    SessionURISuccessCase(
+      testDescription: "IPv6 custom endpoint matches hex case-insensitively",
       endpoint: "http://[2001:DB8::1]:8080",
-      universeDomain: "googleapis.com",
       uri: "http://[2001:db8::1]:8080/upload?upload_id=1",
       wantURL: "http://[2001:DB8::1]:8080/upload?upload_id=1",
       wantHost: "[2001:DB8::1]"
     ),
-    (
+    SessionURISuccessCase(
+      testDescription: "IPv6 HTTPS endpoint normalizes explicit :443",
       endpoint: "https://[::1]",
-      universeDomain: "googleapis.com",
       uri: "https://[::1]:443/upload?upload_id=1",
       wantURL: "https://[::1]/upload?upload_id=1",
       wantHost: "[::1]"
     ),
+    SessionURISuccessCase(
+      testDescription: "cross-universe override matches its exact origin",
+      endpoint: "https://example.googleapis.com",
+      universeDomain: "my-universe.com",
+      uri: "https://example.googleapis.com/upload?upload_id=1",
+      wantHost: "example.googleapis.com"
+    ),
+    SessionURISuccessCase(
+      testDescription: "www shared gateway accepts its own host and sets service Host",
+      endpoint: "https://www.googleapis.com",
+      uri: "https://www.googleapis.com/upload?upload_id=1",
+      wantHost: "example.googleapis.com"
+    ),
+    SessionURISuccessCase(
+      testDescription: "custom universe restricted VIP routes locational URI",
+      endpoint: "https://restricted.my-universe.com",
+      universeDomain: "my-universe.com",
+      uri: "https://us-central1-example.my-universe.com/upload?upload_id=1",
+      wantURL: "https://restricted.my-universe.com/upload?upload_id=1",
+      wantHost: "us-central1-example.my-universe.com"
+    ),
   ])
-  func resolveRequestURISuccess(
-    endpoint: String?,
-    universeDomain: String,
-    uri: String,
-    wantURL: String,
-    wantHost: String
-  ) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: endpoint,
-      defaultEndpoint: "https://example.googleapis.com",
-      universeDomain: _UniverseDomain(universeDomain)
+  func resolveRequestURISuccess(_ tc: SessionURISuccessCase) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      universeDomain: _UniverseDomain(tc.universeDomain),
+      endpoint: tc.endpoint
     )
-    let result = try resolved.resolveRequestURI(uri)
-    #expect(result.components.url?.absoluteString == wantURL)
-    #expect(result.hostHeader == wantHost)
+    let result = try resolved.resolveRequestURI(tc.uri)
+    #expect(result.components.url?.absoluteString == (tc.wantURL ?? tc.uri))
+    #expect(result.hostHeader == tc.wantHost)
   }
 
   @Test(arguments: [
-    // Plaintext HTTP downgrade on HTTPS endpoints
-    (
-      endpoint: nil as String?,
-      universeDomain: "googleapis.com",
+    // Plaintext HTTP downgrades on HTTPS endpoints.
+    SessionURIFailureCase(
+      testDescription: "HTTP downgrade on default HTTPS endpoint",
       uri: "http://example.googleapis.com/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "HTTP downgrade on HTTPS private VIP",
       endpoint: "https://private.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "http://example.googleapis.com/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "HTTP downgrade on custom HTTPS proxy",
       endpoint: "https://my-proxy.example.com:8443",
-      universeDomain: "googleapis.com",
       uri: "http://my-proxy.example.com:8443/upload?upload_id=1"
     ),
-    // Cross-universe URIs
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    // Cross-universe URIs.
+    SessionURIFailureCase(
+      testDescription: "other-universe URI on default GDU client",
       uri: "https://example.other-universe.com/upload?upload_id=1"
     ),
-    (
-      endpoint: nil,
+    SessionURIFailureCase(
+      testDescription: "GDU URI on custom-universe client",
       universeDomain: "my-universe.com",
       uri: "https://example.googleapis.com/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "GDU URI on custom-universe private VIP",
       endpoint: "https://private.my-universe.com",
       universeDomain: "my-universe.com",
       uri: "https://example.googleapis.com/upload?upload_id=1"
     ),
-    // Non-matching hosts in the same universe (other service, www, subdomain, other PSC)
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    // Non-matching hosts in the same universe.
+    SessionURIFailureCase(
+      testDescription: "different service in same universe",
       uri: "https://other-service.googleapis.com/upload?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "www host on default global endpoint",
       uri: "https://www.googleapis.com/upload/v1/items?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "arbitrary subdomain of service host",
       uri: "https://sub.example.googleapis.com/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "different PSC endpoint host",
       endpoint: "https://my-psc.p.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://other-psc.p.googleapis.com/upload?upload_id=1"
     ),
-    // Regional client isolation (rejects global or other-region host)
-    (
+    // Regional client isolation.
+    SessionURIFailureCase(
+      testDescription: "regional override rejects other-region URI",
       endpoint: "https://example.us-central1.rep.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://example.europe-west1.rep.googleapis.com/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "regional override rejects global URI",
       endpoint: "https://example.us-central1.rep.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://example.googleapis.com/upload?upload_id=1"
     ),
-    // Custom endpoint host/port/scheme mismatches
-    (
+    // Custom endpoint host, port, and scheme mismatches.
+    SessionURIFailureCase(
+      testDescription: "custom proxy rejects GDU service host",
       endpoint: "https://my-proxy.example.com:8443",
-      universeDomain: "googleapis.com",
       uri: "https://example.googleapis.com/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "custom proxy rejects different port",
       endpoint: "https://my-proxy.example.com:8443",
-      universeDomain: "googleapis.com",
       uri: "https://my-proxy.example.com:9443/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "HTTP localhost emulator rejects HTTPS URI",
       endpoint: "http://localhost:8080",
-      universeDomain: "googleapis.com",
       uri: "https://localhost:8080/upload?upload_id=1"
     ),
-    // Non-default port on default/VPC-SC endpoint
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "default global endpoint rejects non-default port",
       uri: "https://example.googleapis.com:8443/upload?upload_id=1"
     ),
-    // Malformed, relative, non-HTTP, userinfo, fragment, and empty-region URIs
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    // Malformed, relative, non-HTTP, userinfo, fragment, and scheme-mismatch URIs.
+    SessionURIFailureCase(
+      testDescription: "relative URI without scheme or host",
       uri: "/upload/v1/items?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "unsupported ftp scheme",
       uri: "ftp://example.googleapis.com/upload?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "URI containing userinfo",
       uri: "https://user:pass@example.googleapis.com/upload?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "URI containing fragment",
       uri: "https://example.googleapis.com/upload?upload_id=1#frag"
     ),
-    // Scheme mismatch (`https` session URI on an `http` endpoint)
-    (
+    SessionURIFailureCase(
+      testDescription: "HTTPS URI on plaintext HTTP private VIP",
       endpoint: "http://private.googleapis.com",
-      universeDomain: "googleapis.com",
       uri: "https://example.googleapis.com/upload?upload_id=1"
     ),
-    // Empty region labels in locational (`-<service>`) and regional (`.rep.`) hostnames
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    // Empty or malformed region labels.
+    SessionURIFailureCase(
+      testDescription: "empty locational prefix before hyphen",
       uri: "https://-example.googleapis.com/upload?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "trailing hyphen in locational region label",
+      uri: "https://us-central1--example.googleapis.com/upload?upload_id=1"
+    ),
+    SessionURIFailureCase(
+      testDescription: "empty .rep. region label",
       uri: "https://example..rep.googleapis.com/upload?upload_id=1"
     ),
-    // Case-sensitive `universeDomain` mismatch (`GOOGLEAPIS.COM` != `googleapis.com`)
-    (
-      endpoint: "https://private.googleapis.com",
-      universeDomain: "GOOGLEAPIS.COM",
-      uri: "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
+    SessionURIFailureCase(
+      testDescription: "leading hyphen in .rep. region label",
+      uri: "https://example.-us.rep.googleapis.com/upload?upload_id=1"
     ),
-    // IPv6 origin mismatches (port, scheme downgrade, different address) and invalid bracketed URIs
-    (
+    // Case-sensitive `universeDomain` mismatch (`MY-UNIVERSE.COM` != `my-universe.com`).
+    SessionURIFailureCase(
+      testDescription: "case-sensitive universeDomain mismatch",
+      endpoint: "https://private.my-universe.com",
+      universeDomain: "MY-UNIVERSE.COM",
+      uri: "https://example.us-central1.rep.my-universe.com/upload?upload_id=1"
+    ),
+    // IPv6 origin mismatches and invalid bracketed URIs.
+    SessionURIFailureCase(
+      testDescription: "IPv6 port mismatch",
       endpoint: "http://[::1]:8080",
-      universeDomain: "googleapis.com",
       uri: "http://[::1]:9090/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "IPv6 HTTPS to HTTP downgrade",
       endpoint: "https://[::1]",
-      universeDomain: "googleapis.com",
       uri: "http://[::1]/upload?upload_id=1"
     ),
-    (
+    SessionURIFailureCase(
+      testDescription: "IPv6 address mismatch",
       endpoint: "http://[::1]:8080",
-      universeDomain: "googleapis.com",
       uri: "http://[::2]:8080/upload?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "bracketed non-IPv6 hostname",
       uri: "https://[example.googleapis.com]/upload?upload_id=1"
     ),
-    (
-      endpoint: nil,
-      universeDomain: "googleapis.com",
+    SessionURIFailureCase(
+      testDescription: "empty IPv6 brackets",
       uri: "https://[]/upload?upload_id=1"
     ),
+    // Cross-universe GDU override pins to exact origin.
+    SessionURIFailureCase(
+      testDescription: "cross-universe override rejects GDU regional URI",
+      endpoint: "https://example.googleapis.com",
+      universeDomain: "my-universe.com",
+      uri: "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
+    ),
+    SessionURIFailureCase(
+      testDescription: "cross-universe override rejects target-universe URI",
+      endpoint: "https://example.googleapis.com",
+      universeDomain: "my-universe.com",
+      uri: "https://example.my-universe.com/upload?upload_id=1"
+    ),
+    // Locational override pins to exact origin.
+    SessionURIFailureCase(
+      testDescription: "locational override rejects global URI",
+      endpoint: "https://us-central1-example.googleapis.com",
+      uri: "https://example.googleapis.com/upload?upload_id=1"
+    ),
+    SessionURIFailureCase(
+      testDescription: "locational override rejects other-region URI",
+      endpoint: "https://us-central1-example.googleapis.com",
+      uri: "https://europe-west1-example.googleapis.com/upload?upload_id=1"
+    ),
+    // Regional label exceeding the 63-octet RFC 1123 cap.
+    SessionURIFailureCase(
+      testDescription: "regional label exceeds 63-octet RFC 1123 cap",
+      uri:
+        "https://example.\(String(repeating: "a", count: 64)).rep.googleapis.com/upload?upload_id=1"
+    ),
   ])
-  func resolveRequestURIFailure(
-    endpoint: String?,
-    universeDomain: String,
-    uri: String
-  ) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: endpoint,
-      defaultEndpoint: "https://example.googleapis.com",
-      universeDomain: _UniverseDomain(universeDomain)
+  func resolveRequestURIFailure(_ tc: SessionURIFailureCase) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      universeDomain: _UniverseDomain(tc.universeDomain),
+      endpoint: tc.endpoint
     )
     let error = #expect(throws: RequestError.self) {
-      _ = try resolved.resolveRequestURI(uri)
+      _ = try resolved.resolveRequestURI(tc.uri)
     }
     guard case .badURL(let bad) = error else {
       Issue.record("Expected RequestError.badURL, got \(String(describing: error))")
       return
     }
-    #expect(bad == uri)
+    #expect(bad == tc.uri)
   }
 
   @Test func resolveRequestURIClearsBaseURLQueryWhenSessionHasNoQuery() throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: "https://example.googleapis.com?leaked=1",
-      defaultEndpoint: "https://example.googleapis.com"
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      endpoint: "https://example.googleapis.com?leaked=1"
     )
     let result = try resolved.resolveRequestURI("https://example.googleapis.com/upload/v1/items")
     #expect(result.components.percentEncodedQuery == nil)
@@ -595,164 +659,119 @@ import Testing
   }
 
   @Test(arguments: [
-    (
-      endpoint: "http://[::1]:8080" as String?,
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
-      wantHost: "::1",
+    IPv6EndpointCase(
+      testDescription: "HTTP loopback with explicit port",
+      endpoint: "http://[::1]:8080",
       wantPort: 8080,
       wantIsSecure: false,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]:8080",
       wantBaseURL: "http://[::1]:8080"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "HTTPS loopback with explicit port",
       endpoint: "https://[::1]:8443",
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
-      wantHost: "::1",
       wantPort: 8443,
-      wantIsSecure: true,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]:8443",
       wantBaseURL: "https://[::1]:8443"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "HTTP loopback with implicit port 80",
       endpoint: "http://[::1]",
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
-      wantHost: "::1",
       wantPort: 80,
       wantIsSecure: false,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]",
       wantBaseURL: "http://[::1]"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "HTTPS loopback with implicit port 443",
       endpoint: "https://[::1]",
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
-      wantHost: "::1",
-      wantPort: 443,
-      wantIsSecure: true,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]",
       wantBaseURL: "https://[::1]"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "strips ignored path and query",
       endpoint: "https://[2001:db8::1]:8443/ignored?x=1",
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
       wantHost: "2001:db8::1",
       wantPort: 8443,
-      wantIsSecure: true,
       wantHostHeader: "[2001:db8::1]",
       wantAuthority: "[2001:db8::1]:8443",
       wantBaseURL: "https://[2001:db8::1]:8443"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "preserves uppercase hex address",
       endpoint: "https://[2001:DB8::1]",
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
       wantHost: "2001:DB8::1",
-      wantPort: 443,
-      wantIsSecure: true,
       wantHostHeader: "[2001:DB8::1]",
       wantAuthority: "[2001:DB8::1]",
       wantBaseURL: "https://[2001:DB8::1]"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "IPv4-mapped IPv6 literal",
       endpoint: "https://[::ffff:127.0.0.1]:8080",
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
       wantHost: "::ffff:127.0.0.1",
       wantPort: 8080,
-      wantIsSecure: true,
       wantHostHeader: "[::ffff:127.0.0.1]",
       wantAuthority: "[::ffff:127.0.0.1]:8080",
       wantBaseURL: "https://[::ffff:127.0.0.1]:8080"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "unspecified IPv6 address (::)",
       endpoint: "https://[::]",
-      defaultEndpoint: "https://example.googleapis.com",
-      allowsBareHost: false,
       wantHost: "::",
-      wantPort: 443,
-      wantIsSecure: true,
       wantHostHeader: "[::]",
       wantAuthority: "[::]",
       wantBaseURL: "https://[::]"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "bare bracketed override with port",
       endpoint: "[::1]:8080",
-      defaultEndpoint: "https://example.googleapis.com",
       allowsBareHost: true,
-      wantHost: "::1",
       wantPort: 8080,
-      wantIsSecure: true,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]:8080",
       wantBaseURL: "https://[::1]:8080"
     ),
-    (
+    IPv6EndpointCase(
+      testDescription: "bare bracketed override without port",
       endpoint: "[::1]",
-      defaultEndpoint: "https://example.googleapis.com",
       allowsBareHost: true,
-      wantHost: "::1",
-      wantPort: 443,
-      wantIsSecure: true,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]",
       wantBaseURL: "https://[::1]"
     ),
-    (
-      endpoint: nil,
+    IPv6EndpointCase(
+      testDescription: "HTTP IPv6 legacy default endpoint",
       defaultEndpoint: "http://[::1]:8080",
-      allowsBareHost: false,
-      wantHost: "::1",
       wantPort: 8080,
       wantIsSecure: false,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]:8080",
       wantBaseURL: "http://[::1]:8080"
     ),
-    (
-      endpoint: nil,
+    IPv6EndpointCase(
+      testDescription: "bare IPv6 legacy default endpoint",
       defaultEndpoint: "[::1]:8080",
       allowsBareHost: true,
-      wantHost: "::1",
       wantPort: 8080,
-      wantIsSecure: true,
-      wantHostHeader: "[::1]",
       wantAuthority: "[::1]:8080",
       wantBaseURL: "https://[::1]:8080"
     ),
   ])
-  func ipv6EndpointResolution(
-    endpoint: String?,
-    defaultEndpoint: String,
-    allowsBareHost: Bool,
-    wantHost: String,
-    wantPort: Int,
-    wantIsSecure: Bool,
-    wantHostHeader: String,
-    wantAuthority: String,
-    wantBaseURL: String
-  ) throws {
-    let resolved = try _ResolvedEndpoint.resolve(
-      endpoint: endpoint,
-      defaultEndpoint: defaultEndpoint,
-      allowsBareHost: allowsBareHost
+  func ipv6EndpointResolution(_ tc: IPv6EndpointCase) throws {
+    let resolved = try _ServiceEndpoint.parseLegacy(
+      tc.defaultEndpoint,
+      allowsBareHost: tc.allowsBareHost
+    ).resolve(
+      endpoint: tc.endpoint,
+      allowsBareHost: tc.allowsBareHost
     )
-    #expect(resolved.host == wantHost)
-    #expect(resolved.port == wantPort)
-    #expect(resolved.isSecure == wantIsSecure)
-    #expect(resolved.hostHeader == wantHostHeader)
-    #expect(resolved.authority == wantAuthority)
-    #expect(resolved.baseURL.url?.absoluteString == wantBaseURL)
+    #expect(resolved.host == tc.wantHost)
+    #expect(resolved.port == tc.wantPort)
+    #expect(resolved.isSecure == tc.wantIsSecure)
+    #expect(resolved.hostHeader == tc.wantHostHeader)
+    #expect(resolved.authority == tc.wantAuthority)
+    #expect(resolved.baseURL.url?.absoluteString == tc.wantBaseURL)
   }
 
   @Test(arguments: [
+    // Non-IPv6 hosts in brackets (hostnames, empty, IPv4, IPvFuture).
     (input: "https://[private.googleapis.com]", allowsBareHost: false),
     (input: "https://[private.googleapis.com]:8080", allowsBareHost: false),
     (input: "https://[]", allowsBareHost: false),
@@ -760,23 +779,28 @@ import Testing
     (input: "https://[127.0.0.1]", allowsBareHost: false),
     (input: "https://[localhost]", allowsBareHost: false),
     (input: "https://[v1.fe80::a+en1]", allowsBareHost: false),
+    // Malformed IPv6 syntax (multiple `::`, wrong group count, overflow, invalid IPv4 tail).
     (input: "https://[::1::2]", allowsBareHost: false),
     (input: "https://[2001:db8:::1]", allowsBareHost: false),
     (input: "https://[1:2:3:4:5:6:7:8:9]", allowsBareHost: false),
     (input: "https://[1:2:3:4:5:6:7]", allowsBareHost: false),
     (input: "https://[12345::1]", allowsBareHost: false),
     (input: "https://[::ffff:999.0.0.1]", allowsBareHost: false),
+    // Unmatched or nested brackets.
     (input: "https://[::1", allowsBareHost: false),
     (input: "https://::1]:8080", allowsBareHost: false),
     (input: "https://::1", allowsBareHost: false),
     (input: "https://[[::1]]", allowsBareHost: false),
+    // Zone identifiers and null bytes.
     (input: "http://[fe80::1%25eth0]:8080", allowsBareHost: false),
     (input: "http://[fe80::1%251]:8080", allowsBareHost: false),
     (input: "https://[::1%00]", allowsBareHost: false),
     (input: "https://[::1%25%00]", allowsBareHost: false),
+    // Percent-encoded brackets and colons.
     (input: "https://%5Bprivate.googleapis.com%5D", allowsBareHost: false),
     (input: "https://%5B%3A%3A1%5D", allowsBareHost: false),
     (input: "https://%3A%3A1", allowsBareHost: false),
+    // Bare host mode disabled or invalid bare IPv6 forms.
     (input: "[::1]:8080", allowsBareHost: false),
     (input: "[::1]", allowsBareHost: false),
     (input: "::1", allowsBareHost: true),
@@ -787,9 +811,8 @@ import Testing
   ])
   func rejectsInvalidBracketedOrIPv6Endpoints(input: String, allowsBareHost: Bool) {
     let customError = #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
+      _ = try _ServiceEndpoint.service("example").resolve(
         endpoint: input,
-        defaultEndpoint: "https://example.googleapis.com",
         allowsBareHost: allowsBareHost
       )
     }
@@ -800,9 +823,8 @@ import Testing
     }
 
     let defaultError = #expect(throws: ClientError.self) {
-      _ = try _ResolvedEndpoint.resolve(
+      _ = try _ServiceEndpoint.parseLegacy(input, allowsBareHost: allowsBareHost).resolve(
         endpoint: nil,
-        defaultEndpoint: input,
         allowsBareHost: allowsBareHost
       )
     }
@@ -810,6 +832,290 @@ import Testing
       #expect(bad == input)
     } else {
       Issue.record("Expected ClientError.invalidEndpoint, got \(String(describing: defaultError))")
+    }
+  }
+
+  @Test func serviceTemplateSubstitutesUniverseDomain() throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      universeDomain: _UniverseDomain("my-universe.com")
+    )
+    #expect(resolved.baseURL.string == "https://example.my-universe.com")
+    #expect(resolved.baseURL.path == "")
+    #expect(resolved.hostHeader == "example.my-universe.com")
+    #expect(resolved.authority == "example.my-universe.com")
+    #expect(resolved.routingMode == .globalService("example"))
+  }
+
+  @Test func fixedDefaultIgnoresUniverseDomain() throws {
+    let resolved = try _ServiceEndpoint.fixed("https://example.googleapis.com").resolve(
+      universeDomain: _UniverseDomain("my-universe.com")
+    )
+    #expect(resolved.baseURL.string == "https://example.googleapis.com")
+    #expect(resolved.hostHeader == "example.googleapis.com")
+    #expect(resolved.authority == "example.googleapis.com")
+    #expect(resolved.routingMode == .exactOriginOnly)
+  }
+
+  @Test func fixedDefaultOverrideUsesOverrideOrigin() throws {
+    let resolved = try _ServiceEndpoint.fixed("https://localhost:7469").resolve(
+      universeDomain: _UniverseDomain("my-universe.com"),
+      endpoint: "http://127.0.0.1:9999"
+    )
+    #expect(resolved.baseURL.string == "http://127.0.0.1:9999")
+    #expect(resolved.hostHeader == "127.0.0.1")
+    #expect(resolved.authority == "127.0.0.1:9999")
+    #expect(resolved.routingMode == .exactOriginOnly)
+  }
+
+  @Test(arguments: [
+    OverrideRoutingCase(
+      testDescription: "shared gateway in custom universe",
+      endpoint: "https://private.my-universe.com",
+      wantAuthority: "example.my-universe.com",
+      wantRoutingMode: .sharedGateway("example")
+    ),
+    OverrideRoutingCase(
+      testDescription: "regional .rep. host pins to exact origin",
+      endpoint: "https://example.us-central1.rep.my-universe.com",
+      wantAuthority: "example.us-central1.rep.my-universe.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
+    OverrideRoutingCase(
+      testDescription: "locational host pins to exact origin",
+      endpoint: "https://us-central1-example.my-universe.com",
+      wantAuthority: "us-central1-example.my-universe.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
+    OverrideRoutingCase(
+      testDescription: "global service host allows regional redirects",
+      endpoint: "https://example.my-universe.com",
+      wantAuthority: "example.my-universe.com",
+      wantRoutingMode: .globalService("example")
+    ),
+    OverrideRoutingCase(
+      testDescription: "cross-universe host pins to exact origin",
+      endpoint: "https://example.googleapis.com",
+      wantAuthority: "example.googleapis.com",
+      wantRoutingMode: .exactOriginOnly
+    ),
+  ])
+  func serviceOverrideRoutingMode(_ tc: OverrideRoutingCase) throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      universeDomain: _UniverseDomain(tc.universeDomain),
+      endpoint: tc.endpoint
+    )
+    #expect(resolved.baseURL.string == tc.endpoint)
+    #expect(resolved.hostHeader == tc.wantAuthority)
+    #expect(resolved.authority == tc.wantAuthority)
+    #expect(resolved.routingMode == tc.wantRoutingMode)
+  }
+
+  @Test(arguments: [
+    // Standard HTTPS GDU default (implicit or explicit :443).
+    ("https://example.googleapis.com", false, "example"),
+    ("https://example.googleapis.com:443", false, "example"),
+    // Bare host and uppercase hostname.
+    ("example.googleapis.com", true, "example"),
+    ("https://EXAMPLE.GOOGLEAPIS.COM", false, "example"),
+  ])
+  func parseLegacyRecognizesServiceTemplate(
+    input: String,
+    allowsBareHost: Bool,
+    wantService: String
+  ) throws {
+    let parsed = try _ServiceEndpoint.parseLegacy(input, allowsBareHost: allowsBareHost)
+    #expect(parsed == .service(wantService))
+  }
+
+  @Test(arguments: [
+    // Non-GDU host, plaintext HTTP, and non-default port.
+    "https://localhost:7469",
+    "http://example.googleapis.com",
+    "https://example.googleapis.com:8443",
+    // Multi-label or invalid service prefix under googleapis.com.
+    "https://a.b.googleapis.com",
+    "https://-bad.googleapis.com",
+  ])
+  func parseLegacyKeepsFixedEndpoint(input: String) throws {
+    let parsed = try _ServiceEndpoint.parseLegacy(input)
+    #expect(parsed == (try _ServiceEndpoint.fixed(input)))
+    let resolved = try parsed.resolve(universeDomain: _UniverseDomain("my-universe.com"))
+    #expect(resolved.baseURL.string == input)
+    #expect(resolved.routingMode == .exactOriginOnly)
+  }
+
+  @Test(arguments: [
+    "https://PRIVATE.GOOGLEAPIS.COM",
+    "https://RESTRICTED.GOOGLEAPIS.COM",
+    "https://WWW.GOOGLEAPIS.COM",
+    "https://MY-EP.P.GOOGLEAPIS.COM",
+  ])
+  func uppercaseSharedGatewaysRewriteToServiceHost(input: String) throws {
+    let resolved = try _ServiceEndpoint.service("test").resolve(endpoint: input)
+    #expect(resolved.hostHeader == "test.googleapis.com")
+    #expect(resolved.authority == "test.googleapis.com")
+    #expect(resolved.routingMode == .sharedGateway("test"))
+  }
+
+  @Test(arguments: [
+    // Malformed region labels or missing locational delimiter.
+    ("https://-test.googleapis.com", "-test.googleapis.com"),
+    ("https://us-central1test.googleapis.com", "us-central1test.googleapis.com"),
+    ("https://us-central1--test.googleapis.com", "us-central1--test.googleapis.com"),
+    ("https://test.-us.rep.googleapis.com", "test.-us.rep.googleapis.com"),
+    // Unrecognized service, prefix-modified, or extra-segment hostnames.
+    ("https://us-central1-wrong.googleapis.com", "us-central1-wrong.googleapis.com"),
+    (
+      "https://content-test.us-central1.rep.googleapis.com",
+      "content-test.us-central1.rep.googleapis.com"
+    ),
+    ("https://test.us-central1.p.rep.googleapis.com", "test.us-central1.p.rep.googleapis.com"),
+    ("https://test.us-east1.googleapis.com", "test.us-east1.googleapis.com"),
+  ])
+  func unrecognizedUniverseHostsPreserveHostAndPinToExactOrigin(input: String, wantHost: String)
+    throws
+  {
+    let resolved = try _ServiceEndpoint.service("test").resolve(endpoint: input)
+    #expect(resolved.hostHeader == wantHost)
+    #expect(resolved.authority == wantHost)
+    #expect(resolved.routingMode == .exactOriginOnly)
+    #expect(throws: RequestError.self) {
+      _ = try resolved.resolveRequestURI(
+        "https://test.us-central1.rep.googleapis.com/upload?upload_id=1"
+      )
+    }
+  }
+
+  @Test(arguments: [
+    // HTTPS private/restricted VIPs (mixed case and explicit :443).
+    ("https://private.googleapis.com", false),
+    ("https://PRIVATE.GOOGLEAPIS.COM", false),
+    ("https://restricted.googleapis.com", false),
+    ("https://RESTRICTED.GOOGLEAPIS.COM:443", false),
+    // Plaintext HTTP and bare host forms.
+    ("http://private.googleapis.com", false),
+    ("private.googleapis.com", true),
+    ("restricted.googleapis.com:443", true),
+  ])
+  func rejectsGDUPGAVIPsInNonDefaultUniverse(input: String, allowsBareHost: Bool) throws {
+    let customUniverse = _UniverseDomain("apis-tpczero.goog")
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.service("example").resolve(
+        universeDomain: customUniverse,
+        endpoint: input,
+        allowsBareHost: allowsBareHost
+      )
+    }
+    let fixedDefault = try _ServiceEndpoint.fixed("https://localhost:7469")
+    #expect(throws: ClientError.self) {
+      _ = try fixedDefault.resolve(
+        universeDomain: customUniverse,
+        endpoint: input,
+        allowsBareHost: allowsBareHost
+      )
+    }
+  }
+
+  @Test(arguments: [
+    // Leading, consecutive, and empty regional DNS labels.
+    "https://.googleapis.com",
+    "https://a..googleapis.com",
+    "https://test..rep.googleapis.com",
+  ])
+  func emptyDNSLabelsDoNotClassifyAsSharedGateway(input: String) throws {
+    let resolved = try _ServiceEndpoint.service("test").resolve(endpoint: input)
+    #expect(resolved.routingMode == .exactOriginOnly)
+    #expect(throws: RequestError.self) {
+      _ = try resolved.resolveRequestURI(
+        "https://test.us-central1.rep.googleapis.com/upload?upload_id=1"
+      )
+    }
+  }
+
+  @Test(arguments: [
+    // Empty IPv6 literal, userinfo, and fragment.
+    ("https://[]", false),
+    ("https://user:pass@example.googleapis.com", false),
+    ("https://example.googleapis.com#frag", false),
+    // Percent-encoded CRLF/slash injection and unsupported scheme.
+    ("https://evil.com%0D%0AX-Injected%3A%201", false),
+    ("https://evil%2Fexample.googleapis.com", false),
+    ("mailto:user@example.com", true),
+  ])
+  func rejectsInvalidOriginComponentsInFixedEndpoint(
+    badEndpoint: String,
+    allowsBareHost: Bool
+  ) {
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.service("example").resolve(
+        endpoint: badEndpoint,
+        allowsBareHost: allowsBareHost
+      )
+    }
+    #expect(throws: ClientError.self) {
+      _ = try FixedEndpoint(badEndpoint, allowsBareHost: allowsBareHost)
+    }
+  }
+
+  @Test func nonDefaultPortGlobalOverridePinsToExactOriginOnly() throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      endpoint: "https://example.googleapis.com:8443"
+    )
+    #expect(resolved.routingMode == .exactOriginOnly)
+    let exactMatch = try resolved.resolveRequestURI(
+      "https://example.googleapis.com:8443/upload?upload_id=1"
+    )
+    #expect(
+      exactMatch.components.url?.absoluteString
+        == "https://example.googleapis.com:8443/upload?upload_id=1"
+    )
+    #expect(throws: RequestError.self) {
+      _ = try resolved.resolveRequestURI(
+        "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
+      )
+    }
+  }
+
+  @Test func explicitDefaultPortGlobalOverrideAllowsRedirects() throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      endpoint: "https://example.googleapis.com:443"
+    )
+    #expect(resolved.routingMode == .globalService("example"))
+    let redirected = try resolved.resolveRequestURI(
+      "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
+    )
+    #expect(
+      redirected.components.url?.absoluteString
+        == "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
+    )
+    #expect(redirected.hostHeader == "example.us-central1.rep.googleapis.com")
+  }
+
+  @Test func nonDefaultPortSharedGatewayRoutesByHost() throws {
+    let resolved = try _ServiceEndpoint.service("example").resolve(
+      endpoint: "https://private.googleapis.com:8443"
+    )
+    #expect(resolved.routingMode == .sharedGateway("example"))
+    let routed = try resolved.resolveRequestURI(
+      "https://example.us-central1.rep.googleapis.com/upload?upload_id=1"
+    )
+    #expect(
+      routed.components.url?.absoluteString
+        == "https://private.googleapis.com:8443/upload?upload_id=1"
+    )
+    #expect(routed.hostHeader == "example.us-central1.rep.googleapis.com")
+  }
+
+  @Test(arguments: [
+    "https://example.us-central1.rep.googleapis.com/upload?upload_id=1",
+    "https://us-central1-example.googleapis.com/upload?upload_id=1",
+  ])
+  func fixedDefaultRejectsDifferentOriginSessionURI(uri: String) throws {
+    let fixedDefault = try _ServiceEndpoint.fixed("https://example.googleapis.com").resolve(
+      endpoint: nil
+    )
+    #expect(throws: RequestError.self) {
+      _ = try fixedDefault.resolveRequestURI(uri)
     }
   }
 }
