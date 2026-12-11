@@ -77,6 +77,9 @@ public struct ExternalAccountConfig: Sendable {
 
     /// The subject token is fetched via HTTP `GET` from a configured endpoint on each refresh.
     case url(URLCredentialSource)
+
+    /// The subject token is an AWS Signature Version 4 signed `GetCallerIdentity` request.
+    case aws(AWSCredentialSource)
   }
 
   /// The source type for external credentials.
@@ -103,6 +106,8 @@ public struct ExternalAccountConfig: Sendable {
   /// - `.idToken`: An OIDC ID token (`urn:ietf:params:oauth:token-type:id_token`).
   /// - `.jwt`: A generic JSON Web Token (`urn:ietf:params:oauth:token-type:jwt`).
   /// - `.saml2`: A SAML 2.0 assertion (`urn:ietf:params:oauth:token-type:saml2`).
+  /// - `.aws4Request`: An AWS Signature Version 4 signed `GetCallerIdentity` request
+  ///   (`urn:ietf:params:aws:token-type:aws4_request`).
   public let subjectTokenType: SubjectTokenType
 
   /// Optional Security Token Service (STS) token exchange endpoint override.
@@ -361,6 +366,50 @@ extension ExternalAccountConfig {
     }
   }
 
+  /// Configuration for AWS Workload Identity Federation (`environment_id == "aws1"`).
+  ///
+  /// Resolves the AWS region and security credentials from AWS environment variables
+  /// (`AWS_REGION` / `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+  /// `AWS_SESSION_TOKEN`) or EC2 Instance Metadata Service (supporting IMDSv2 session tokens),
+  /// and signs a `POST` `GetCallerIdentity` request using AWS Signature Version 4.
+  public struct AWSCredentialSource: Sendable, Equatable, Hashable {
+    /// Default AWS regional STS `GetCallerIdentity` URL template.
+    public static let defaultRegionalCredVerificationURLTemplate =
+      "https://sts.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15"
+
+    /// The AWS credential source environment identifier (currently `"aws1"`).
+    public var environmentID: String = "aws1"
+
+    /// The regional AWS STS `GetCallerIdentity` URL template containing `{region}`.
+    public var regionalCredVerificationURLTemplate: String =
+      defaultRegionalCredVerificationURLTemplate
+
+    /// Optional EC2 metadata URL for discovering the AWS availability zone / region
+    /// (for example, `http://169.254.169.254/latest/meta-data/placement/availability-zone`).
+    public var regionURL: URL? = nil
+
+    /// Optional EC2 metadata URL for discovering the attached IAM role and temporary security
+    /// credentials (for example, `http://169.254.169.254/latest/meta-data/iam/security-credentials`).
+    public var securityCredentialsURL: URL? = nil
+
+    /// Optional EC2 IMDSv2 session token endpoint URL
+    /// (for example, `http://169.254.169.254/latest/api/token`).
+    public var imdsv2SessionTokenURL: URL? = nil
+
+    /// Initializes a default AWS credential source configuration (`environmentID == "aws1"`).
+    public init() {}
+
+    /// Configures optional properties of `AWSCredentialSource` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout AWSCredentialSource) throws -> Void) rethrows
+      -> AWSCredentialSource
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+  }
+
   /// Represents the type of subject token being exchanged with Google Cloud STS.
   ///
   /// Standard values are defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
@@ -401,4 +450,8 @@ extension ExternalAccountConfig.SubjectTokenType {
 
   /// A SAML 2.0 assertion as defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
   public static let saml2: Self = "urn:ietf:params:oauth:token-type:saml2"
+
+  /// An AWS Signature Version 4 signed `GetCallerIdentity` request
+  /// (`urn:ietf:params:aws:token-type:aws4_request`).
+  public static let aws4Request: Self = "urn:ietf:params:aws:token-type:aws4_request"
 }

@@ -279,11 +279,53 @@ import Testing
     #expect(try await creds.universeDomain() == customUniverse)
   }
 
+  @Test("Parses aws1 external_account JSON into AWSCredentialSource")
+  func parsesAWS1ExternalAccountJSON() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:aws:token-type:aws4_request",
+        "credential_source": {
+          "environment_id": "aws1",
+          "region_url": "http://169.254.169.254/latest/meta-data/placement/availability-zone",
+          "url": "http://169.254.169.254/latest/meta-data/iam/security-credentials",
+          "regional_cred_verification_url": "https://sts-fips.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15",
+          "imdsv2_session_token_url": "http://169.254.169.254/latest/api/token"
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    #expect(config.subjectTokenType == .aws4Request)
+    guard case let .aws(awsSource) = config.credentialSource else {
+      Issue.record("Expected .aws credential source")
+      return
+    }
+    #expect(awsSource.environmentID == "aws1")
+    #expect(
+      awsSource.regionURL?.absoluteString
+        == "http://169.254.169.254/latest/meta-data/placement/availability-zone"
+    )
+    #expect(
+      awsSource.securityCredentialsURL?.absoluteString
+        == "http://169.254.169.254/latest/meta-data/iam/security-credentials"
+    )
+    #expect(
+      awsSource.imdsv2SessionTokenURL?.absoluteString
+        == "http://169.254.169.254/latest/api/token"
+    )
+    #expect(
+      awsSource.regionalCredVerificationURLTemplate
+        == "https://sts-fips.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15"
+    )
+  }
+
   @Test(
     "Rejects unsupported external_account credential sources with notSupported",
     arguments: [
-      #"{"environment_id":"aws1","region_url":"http://169.254.169.254/latest/meta-data/placement/availability-zone"}"#,
       #"{"environment_id":"aws2"}"#,
+      #"{"environment_id":"azure1"}"#,
       #"{"executable":{"command":"/usr/bin/get-token"}}"#,
       #"{"certificate":{"use_default_certificate_config":true}}"#,
     ]
@@ -329,6 +371,8 @@ import Testing
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t","format":{"type":"json"}}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t","format":{"type":"xml"}}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"url":"https://idp.example.com/tok","headers":{"Authorization":"Bearer bad\r\nX-Evil: 1"}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"environment_id":"aws1","regional_cred_verification_url":"http://sts.{region}.amazonaws.com"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"environment_id":"aws1","region_url":"file:///etc/passwd"}}"#,
     ]
   )
   func rejectsInvalidExternalAccountJSON(rawJSON: String) {

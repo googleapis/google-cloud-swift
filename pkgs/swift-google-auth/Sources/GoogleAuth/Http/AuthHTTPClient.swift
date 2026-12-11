@@ -156,9 +156,53 @@ struct AuthHTTPClient: Sendable {
     timeout: Duration? = nil,
     validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil
   ) async throws -> String {
+    try await self.executeString(
+      method: .GET,
+      url: url,
+      headers: headers,
+      timeout: timeout,
+      validateResponseHeaders: validateResponseHeaders
+    )
+  }
+
+  /// Asynchronously dispatches a PUT request with an empty body and returns the raw response body
+  /// as a plain-text UTF-8 string.
+  ///
+  /// Used for endpoints such as AWS EC2 IMDSv2 session token acquisition (`PUT /latest/api/token`).
+  ///
+  /// - Parameters:
+  ///   - url: The target URL of the request.
+  ///   - headers: Optional HTTP request headers.
+  ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
+  /// - Returns: The plain-text UTF-8 string returned by the server.
+  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status or
+  ///   `AuthHTTPError.decodingError` if invalid UTF-8.
+  @concurrent
+  func putString(
+    url: URL,
+    headers: [String: String] = [:],
+    timeout: Duration? = nil
+  ) async throws -> String {
+    try await self.executeString(
+      method: .PUT,
+      url: url,
+      headers: headers,
+      timeout: timeout,
+      validateResponseHeaders: nil
+    )
+  }
+
+  @concurrent
+  private func executeString(
+    method: HTTPMethod,
+    url: URL,
+    headers: [String: String],
+    timeout: Duration?,
+    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)?
+  ) async throws -> String {
     return try await self.mapError {
       var request = HTTPClientRequest(url: url.absoluteString)
-      request.method = .GET
+      request.method = method
       request.headers = .init(headers.map { ($0.key, $0.value) })
       var buffer = try await self.executeAndCollectBody(
         request,

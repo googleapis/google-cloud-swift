@@ -332,6 +332,14 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
         retryConfiguration: retryConfiguration,
         httpClient: httpClient
       )
+    case let .aws(awsSource):
+      subjectTokenProvider = try AWSSubjectTokenProvider(
+        source: awsSource,
+        audience: audience,
+        environment: environment,
+        retryConfiguration: retryConfiguration,
+        httpClient: httpClient
+      )
     }
 
     // Validate required configuration fields are not empty
