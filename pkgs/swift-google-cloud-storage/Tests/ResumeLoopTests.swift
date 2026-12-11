@@ -14,7 +14,7 @@
 
 import Foundation
 import GoogleGax
-import GoogleCloudStorage
+@testable import GoogleCloudStorage
 import GoogleRpc
 import Synchronization
 import Testing
@@ -151,5 +151,216 @@ private struct MockBackoff: BackoffPolicy {
       })
     #expect(state.consecutiveErrorCount == 1)
     #expect(state.totalResumeCount == 2)
+  }
+
+  @Test(arguments: [Duration.zero, Duration.seconds(-1)])
+  func preAttemptExpiredThrowsWithoutInvokingAttempt(remaining: Duration) async throws {
+    let policy = MockResumePolicy<Void>(remainingTime: { _ in remaining })
+    let loop = _ResumeLoop(resumePolicy: policy, backoffPolicy: MockBackoff())
+    let attempts = Mutex<Int>(0)
+    var state = ResumeState()
+
+    do {
+      _ = try await loop.run(
+        state: &state,
+        attempt: { _ in
+          attempts.withLock { $0 += 1 }
+          return "unreachable"
+        },
+        sleep: { _ in }
+      )
+      Issue.record("Expected RequestError.exhausted(.elapsedTime)")
+    } catch let error as RequestError {
+      guard case .exhausted(.elapsedTime(let maxDuration, let underlying)) = error else {
+        Issue.record("Expected .exhausted(.elapsedTime), got \(error)")
+        return
+      }
+      #expect(maxDuration == nil)
+      #expect(underlying == nil)
+    }
+    #expect(attempts.withLock { $0 } == 0)
+  }
+
+  @Test func preAttemptExpiredPreservesLastError() async throws {
+    let remainingValues = Mutex<[Duration]>([.seconds(5), .zero])
+    let policy = MockResumePolicy<Void>(
+      onError: { _, error in .resume(error) },
+      remainingTime: { _ in
+        remainingValues.withLock { values in
+          values.isEmpty ? .zero : values.removeFirst()
+        }
+      }
+    )
+    let loop = _ResumeLoop(resumePolicy: policy, backoffPolicy: MockBackoff())
+    let attempts = Mutex<Int>(0)
+    var state = ResumeState()
+
+    do {
+      _ = try await loop.run(
+        state: &state,
+        attempt: { _ in
+          attempts.withLock { $0 += 1 }
+          throw self.transientError()
+        },
+        sleep: { _ in }
+      )
+      Issue.record("Expected RequestError.exhausted(.elapsedTime)")
+    } catch let error as RequestError {
+      guard case .exhausted(.elapsedTime(_, let underlying)) = error else {
+        Issue.record("Expected .exhausted(.elapsedTime), got \(error)")
+        return
+      }
+      guard case .http(let details) = underlying else {
+        Issue.record("Expected underlying HTTP error, got \(String(describing: underlying))")
+        return
+      }
+      #expect(details.statusCode == 503)
+    }
+    #expect(attempts.withLock { $0 } == 1)
+  }
+
+  @Test func exhaustedErrorShortCircuitsEvenWithAlwaysResume() async throws {
+    let loop = _ResumeLoop(
+      resumePolicy: AlwaysResume<Void>.unbounded(),
+      backoffPolicy: MockBackoff(delay: .seconds(5))
+    )
+    var state = ResumeState()
+    let exhaustedError = RequestError.exhausted(
+      .elapsedTime(maximumDuration: .seconds(30), underlyingError: transientError())
+    )
+    let sleepCount = Mutex<Int>(0)
+    let attempts = Mutex<Int>(0)
+
+    do {
+      _ = try await loop.run(
+        state: &state,
+        attempt: { _ in
+          attempts.withLock { $0 += 1 }
+          throw exhaustedError
+        },
+        sleep: { _ in
+          sleepCount.withLock { $0 += 1 }
+        }
+      )
+      Issue.record("Expected exhaustedError to short-circuit")
+    } catch let error as RequestError {
+      guard case .exhausted(.elapsedTime(let maxDuration, let underlying)) = error else {
+        Issue.record("Expected .exhausted(.elapsedTime), got \(error)")
+        return
+      }
+      #expect(maxDuration == .seconds(30))
+      if case .http(let details) = underlying {
+        #expect(details.statusCode == 503)
+      } else {
+        Issue.record("Expected underlying 503 error, got \(String(describing: underlying))")
+      }
+    }
+
+    #expect(attempts.withLock { $0 } == 1)
+    #expect(sleepCount.withLock { $0 } == 0)
+    #expect(state.consecutiveErrorCount == 0)
+    #expect(state.totalResumeCount == 0)
+  }
+
+  @Test(arguments: [
+    (Duration.seconds(2), Duration.seconds(5)),
+    (Duration.zero, Duration.zero),
+  ])
+  func handleErrorAttributesExpiryWhenRemainingTimeInsufficient(
+    remaining: Duration,
+    backoffDelay: Duration
+  ) async throws {
+    let policy = MockResumePolicy<Void>(
+      onError: { _, error in .resume(error) },
+      remainingTime: { _ in remaining }
+    )
+    let loop = _ResumeLoop(
+      resumePolicy: policy,
+      backoffPolicy: MockBackoff(delay: backoffDelay)
+    )
+    var state = ResumeState()
+    let sleepCount = Mutex<Int>(0)
+
+    do {
+      try await loop.handleError(
+        state: &state,
+        error: transientError(),
+        sleep: { _ in
+          sleepCount.withLock { $0 += 1 }
+        }
+      )
+      Issue.record("Expected RequestError.exhausted(.elapsedTime)")
+    } catch let error as RequestError {
+      guard case .exhausted(.elapsedTime(_, let underlying)) = error else {
+        Issue.record("Expected .exhausted(.elapsedTime), got \(error)")
+        return
+      }
+      guard case .http(let details) = underlying else {
+        Issue.record("Expected underlying HTTP 503, got \(String(describing: underlying))")
+        return
+      }
+      #expect(details.statusCode == 503)
+    }
+
+    #expect(sleepCount.withLock { $0 } == 0)
+  }
+
+  @Test func storageClockContextPropagatesToResumePolicyAndSleep() async throws {
+    final class ClockObservingPolicy: ResumePolicy {
+      let observedInOnError = Mutex<[ContinuousClock.Instant?]>([])
+      let observedInRemainingTime = Mutex<[ContinuousClock.Instant?]>([])
+
+      func onError(state: ResumeState<Void>, error: RequestError) -> ResumeResult {
+        observedInOnError.withLock { $0.append(StorageClockContext.current?.now()) }
+        return .resume(error)
+      }
+
+      func remainingTime(state: ResumeState<Void>) -> Duration? {
+        observedInRemainingTime.withLock { $0.append(StorageClockContext.current?.now()) }
+        return .seconds(30)
+      }
+    }
+
+    let clock = TestClock()
+    let initialNow = clock.now()
+    let policy = ClockObservingPolicy()
+    let loop = _ResumeLoop(
+      resumePolicy: policy,
+      backoffPolicy: MockBackoff(delay: .seconds(5)),
+      clock: clock
+    )
+
+    let attempts = Mutex<Int>(0)
+    let observedInAttempt = Mutex<[ContinuousClock.Instant?]>([])
+    let task = Task {
+      var state = ResumeState(start: initialNow)
+      _ = try await loop.run(state: &state) { _ in
+        observedInAttempt.withLock { $0.append(StorageClockContext.current?.now()) }
+        let count = attempts.withLock { count in
+          count += 1
+          return count
+        }
+        if count == 1 {
+          throw self.transientError()
+        }
+        return "done"
+      }
+      loop.onProgress(state: &state)
+      return state.lastProgressTime
+    }
+
+    // Wait deterministically for the 5s backoff sleep to register on TestClock.
+    await clock.sleeperWaiting()
+    #expect(policy.observedInOnError.withLock { $0 } == [initialNow])
+    #expect(policy.observedInRemainingTime.withLock { $0 }.allSatisfy { $0 == initialNow })
+
+    // Advance virtual time by 5s so the second attempt runs at initialNow + 5s.
+    clock.advance(by: .seconds(5))
+    let recordedProgressTime = try await task.value
+
+    #expect(attempts.withLock { $0 } == 2)
+    #expect(observedInAttempt.withLock { $0 } == [initialNow, initialNow + .seconds(5)])
+    #expect(recordedProgressTime == initialNow + .seconds(5))
+    #expect(StorageClockContext.current == nil)
   }
 }
