@@ -170,7 +170,7 @@ import NIOHTTP1
     #expect(request.headers["x-goog-api-client"] == [client.clientHeader.build()])
     #expect(request.headers["x-goog-request-params"].isEmpty)
     #expect(request.headers["user-agent"].isEmpty)
-    #expect(request.headers["Host"] == ["localhost"])
+    #expect(request.headers["Host"] == ["localhost:1234"])
     #expect(request.headers["x-goog-gcs-idempotency-token"] == ["valid-token"])
   }
 
@@ -1769,7 +1769,6 @@ import NIOHTTP1
     )
     #expect(client.endpoint.host == "::1")
     #expect(client.endpoint.port == 8080)
-    #expect(client.endpoint.hostHeader == "[::1]")
     #expect(client.endpoint.authority == "[::1]:8080")
 
     let pathRequest = try await client.newRequest(
@@ -1779,13 +1778,13 @@ import NIOHTTP1
     let pathResponse = try await pathRequest.execute()
     #expect(pathResponse.status == .ok)
     #expect(capturedURL.withLock { $0 } == "http://[::1]:8080/v1/items?pageSize=10")
-    #expect(capturedHost.withLock { $0 } == "[::1]")
+    #expect(capturedHost.withLock { $0 } == "[::1]:8080")
 
     let uriRequest = try await client.newRequest(uri: "http://[::1]:8080/upload?id=1")
     let uriResponse = try await uriRequest.execute()
     #expect(uriResponse.status == .ok)
     #expect(capturedURL.withLock { $0 } == "http://[::1]:8080/upload?id=1")
-    #expect(capturedHost.withLock { $0 } == "[::1]")
+    #expect(capturedHost.withLock { $0 } == "[::1]:8080")
 
     for invalid in [
       "https://[private.googleapis.com]",
