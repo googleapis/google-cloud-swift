@@ -88,7 +88,7 @@ to the following guidelines when choosing a commit type:
 
 The name of the module affected by the change, which should be provided in
 parentheses before the colon. Please omit the `GoogleCloud` prefix (e.g., use
-`Storage` instead of `GoogleCloudStorage`) and use lowercase.
+`storage` instead of `GoogleCloudStorage`) and use lowercase.
 
 #### Description
 
