@@ -92,7 +92,7 @@ parentheses before the colon. Please omit the `GoogleCloud` prefix (e.g., use
 
 #### Description
 
-A short one-line summary of the change. It should complete written so to
+A short one-line summary of the change. It should be written to
 complete the sentence "This change modifies the module to ..." That means it 
 does not start with a capital letter, is not a complete sentence, and actually
 summarizes the result of the change. Note that the verb after the colon is
