@@ -4,7 +4,7 @@
     "api_shortname": "iamcredentials",
     "client_documentation": "https://swiftpackageindex.com/googleapis/swift-google-iam-credentials-v1/0.7.0/documentation",
     "distribution_name": "swift-google-iam-credentials-v1",
-    "issue_tracker": "https://issuetracker.google.com/savedsearches/559761",
+    "issue_tracker": "https://issuetracker.google.com/issues/new?component=187161",
     "language": "swift",
     "library_type": "GAPIC_AUTO",
     "name": "iamcredentials",

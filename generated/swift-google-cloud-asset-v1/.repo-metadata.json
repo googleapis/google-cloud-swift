@@ -4,7 +4,7 @@
     "api_shortname": "cloudasset",
     "client_documentation": "https://swiftpackageindex.com/googleapis/swift-google-cloud-asset-v1/0.7.0/documentation",
     "distribution_name": "swift-google-cloud-asset-v1",
-    "issue_tracker": "https://issuetracker.google.com/savedsearches/559757",
+    "issue_tracker": "https://issuetracker.google.com/issues/new?component=187210",
     "language": "swift",
     "library_type": "GAPIC_AUTO",
     "name": "cloudasset",
