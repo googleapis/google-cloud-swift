@@ -4,6 +4,7 @@
     "api_shortname": "cloudbilling",
     "client_documentation": "https://swiftpackageindex.com/googleapis/swift-google-cloud-billing-v1/0.7.0/documentation",
     "distribution_name": "swift-google-cloud-billing-v1",
+    "issue_tracker": "https://issuetracker.google.com/issues/new?component=187201",
     "language": "swift",
     "library_type": "GAPIC_AUTO",
     "name": "cloudbilling",
