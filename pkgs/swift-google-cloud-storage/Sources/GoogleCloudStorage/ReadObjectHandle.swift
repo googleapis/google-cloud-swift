@@ -228,7 +228,9 @@ final class ReadObjectCoordinator: Sendable {
     var expectedCrc32c: String?
     var expectedMd5: String?
     var bodyReader: BodyStreamReader?
+    var bodyWatchdog: DownloadStallWatchdog?
     var attemptReporter: AttemptConnectionReporter?
+    var stallDetector: StallDetector
     var bytesReceived: UInt64 = 0
     var resumeState: ResumeState<ReadObjectDetails>
     var isFinished: Bool = false
@@ -241,6 +243,7 @@ final class ReadObjectCoordinator: Sendable {
       let initialTotalBytes: UInt64? = options.range?.isZeroBytes == true ? 0 : nil
       self.resumeState = ResumeState(
         details: ReadObjectDetails(totalBytes: initialTotalBytes), start: clock.now())
+      self.stallDetector = StallDetector(config: stallConfig)
       if options.checksums?.crc32c != nil {
         self.crc32cCalculator = CRC32CCalculator()
       }
@@ -364,10 +367,12 @@ final class ReadObjectCoordinator: Sendable {
 
     _ = try await ensureInitialFetch()
     if options.range?.isZeroBytes == true {
-      lock.withLock { s -> BodyStreamReader? in
+      let (r, w) = lock.withLock { s -> (BodyStreamReader?, DownloadStallWatchdog?) in
         s.isFinished = true; s.attemptReporter = nil
-        defer { s.bodyReader = nil }; return s.bodyReader
-      }?.cancel()
+        defer { s.bodyReader = nil; s.bodyWatchdog = nil }
+        return (s.bodyReader, s.bodyWatchdog)
+      }
+      r?.cancel(); w?.stop()
       return nil
     }
 
@@ -379,18 +384,22 @@ final class ReadObjectCoordinator: Sendable {
         if let chunk = try await pullNextChunk() {
           return chunk
         }
-        try lock.withLock { state in
+        let watchdog = try lock.withLock { state -> DownloadStallWatchdog? in
           try validateChecksumsAtEOFLocked(state: &state)
           state.isFinished = true
+          let w = state.bodyWatchdog; state.bodyWatchdog = nil
+          return w
         }
+        watchdog?.stop()
         return nil
       } catch {
-        let oldReader = lock.withLock { state -> BodyStreamReader? in
-          let r = state.bodyReader
-          state.bodyReader = nil
-          return r
+        let (oldReader, oldWatchdog) = lock.withLock {
+          state -> (BodyStreamReader?, DownloadStallWatchdog?) in
+          let r = state.bodyReader; state.bodyReader = nil
+          let w = state.bodyWatchdog; state.bodyWatchdog = nil
+          return (r, w)
         }
-        oldReader?.cancel()
+        oldReader?.cancel(); oldWatchdog?.stop()
         if error is CancellationError || cancelled || Task.isCancelled {
           lock.withLock { $0.isFinished = true }
           throw CancellationError()
@@ -406,6 +415,7 @@ final class ReadObjectCoordinator: Sendable {
           try await resumeLoop.handleError(state: &localResumeState, error: reqError)
           lock.withLock {
             $0.resumeState = localResumeState
+            $0.stallDetector.reset()
           }
         } catch let err as RequestError {
           let received = lock.withLock { state -> UInt64 in
@@ -577,33 +587,157 @@ final class ReadObjectCoordinator: Sendable {
   }
 
   func cancel() {
-    let (taskToCancel, readerToCancel) = lock.withLock {
-      state -> (Task<ReadObjectMetadata, any Error>?, BodyStreamReader?) in
+    let (taskToCancel, readerToCancel, watchdogToStop) = lock.withLock {
+      state -> (Task<ReadObjectMetadata, any Error>?, BodyStreamReader?, DownloadStallWatchdog?) in
       state.isCancelled = true
       state.isFinished = true
       state.attemptReporter = nil
       let t = state.initialFetchTask
       let r = state.bodyReader
+      let w = state.bodyWatchdog
       state.bodyReader = nil
-      return (t, r)
+      state.bodyWatchdog = nil
+      return (t, r, w)
     }
     taskToCancel?.cancel()
     readerToCancel?.cancel()
+    watchdogToStop?.stop()
+  }
+
+  private func reportStallOnAttempt() {
+    lock.withLock { s -> AttemptConnectionReporter? in
+      defer { s.attemptReporter = nil }; return s.attemptReporter
+    }?.reportStall()
+  }
+
+  private func elapsedError(_ bytes: UInt64) -> ReadObjectError {
+    .resumeFailed(
+      bytesReceived: bytes, underlyingError: .exhausted(.elapsedTime(underlyingError: nil)))
+  }
+
+  private func throwTimeoutOrElapsed(
+    reason: DownloadStallWatchdog.TriggerReason?,
+    pullStart: ContinuousClock.Instant,
+    remainingTime: Duration?,
+    resume: ResumeState<ReadObjectDetails>,
+    bytes: UInt64
+  ) throws -> Never {
+    let expired =
+      (reason == .globalDeadline)
+      || (resumeLoop.remainingTime(state: resume).map { $0 <= .zero } ?? false)
+      || (remainingTime.map { clock.now() - pullStart >= $0 } ?? false)
+    if expired { throw elapsedError(bytes) }
+    let stallError = lock.withLock { s in
+      StallDetails(
+        minimumRateBytesPerSecond: s.stallDetector.config.minimumRateBytesPerSecond,
+        stallTimeout: s.stallDetector.config.timeout,
+        bytesTransferred: s.stallDetector.currentBytesInStallWindow,
+        elapsed: s.stallDetector.config.timeout)
+    }
+    reportStallOnAttempt()
+    throw RequestError.io(stallError)
+  }
+
+  private func clearReaderAndWatchdogLocked() {
+    let (r, w) = lock.withLock { s -> (BodyStreamReader?, DownloadStallWatchdog?) in
+      defer { s.bodyReader = nil; s.bodyWatchdog = nil }
+      return (s.bodyReader, s.bodyWatchdog)
+    }
+    r?.cancel(); w?.stop()
   }
 
   private func pullNextChunk() async throws -> ByteChunk? {
     let snap = lock.withLock {
-      (reader: $0.bodyReader, resume: $0.resumeState, bytes: $0.bytesReceived)
+      (
+        reader: $0.bodyReader, watchdog: $0.bodyWatchdog, resume: $0.resumeState,
+        bytes: $0.bytesReceived,
+        stall: $0.stallDetector.config.isEnabled ? $0.stallDetector.timeUntilStall() : nil
+      )
     }
     guard let reader = snap.reader else { return nil }
-    if let remaining = resumeLoop.remainingTime(state: snap.resume), remaining <= .zero {
-      throw ReadObjectError.resumeFailed(
-        bytesReceived: snap.bytes, underlyingError: .exhausted(.elapsedTime(underlyingError: nil)))
+    let remainingTime = resumeLoop.remainingTime(state: snap.resume)
+    if let remaining = remainingTime, remaining <= .zero { throw elapsedError(snap.bytes) }
+    let stepTimeout = snap.stall.map { s in remainingTime.map { min(s, $0) } ?? s } ?? remainingTime
+    guard let stepTimeout else {
+      let buffer = try await reader.pullOne()
+      if cancelled || Task.isCancelled { reader.cancel(); throw CancellationError() }
+      guard let buffer else { return nil }
+      let storage = ByteChunk(buffer)
+      lock.withLock { recordReceivedChunkLocked(storage, state: &$0) }
+      return storage
     }
-    guard let buffer = try await reader.pullOne() else { return nil }
+    let watchdog: DownloadStallWatchdog
+    if let existing = snap.watchdog {
+      watchdog = existing
+    } else {
+      let created = DownloadStallWatchdog(clock: clock) { reader.cancel() }
+      let isCancelled = lock.withLock { s in
+        if s.isCancelled { return true }
+        s.bodyWatchdog = created
+        return false
+      }
+      if isCancelled {
+        created.stop(); reader.cancel(); throw CancellationError()
+      }
+      watchdog = created
+    }
+    let pullStart = clock.now()
+    let isGlobal = remainingTime.map { snap.stall == nil || $0 <= snap.stall! } ?? false
+    if watchdog.beginPull(deadline: pullStart + stepTimeout, isGlobalDeadline: isGlobal) {
+      clearReaderAndWatchdogLocked()
+      if cancelled || Task.isCancelled { throw CancellationError() }
+      try throwTimeoutOrElapsed(
+        reason: watchdog.triggeredReason, pullStart: pullStart,
+        remainingTime: remainingTime, resume: snap.resume, bytes: snap.bytes)
+    }
+    let buffer: NIOCore.ByteBuffer?
+    do {
+      buffer = try await reader.pullOne()
+    } catch {
+      let reason = watchdog.endPull()
+      if error is CancellationError || cancelled || Task.isCancelled {
+        if !cancelled && !Task.isCancelled, let reason {
+          clearReaderAndWatchdogLocked()
+          try throwTimeoutOrElapsed(
+            reason: reason, pullStart: pullStart,
+            remainingTime: remainingTime, resume: snap.resume, bytes: snap.bytes)
+        }
+        throw CancellationError()
+      }
+      throw error
+    }
+    let triggered = watchdog.endPull()
+    if cancelled || Task.isCancelled { reader.cancel(); watchdog.stop(); throw CancellationError() }
+    guard let buffer else {
+      watchdog.stop(); lock.withLock { $0.bodyWatchdog = nil }; return nil
+    }
     let storage = ByteChunk(buffer)
-    lock.withLock { recordReceivedChunkLocked(storage, state: &$0) }
-    return storage
+    enum StepCheck { case ok, stall(StallDetails), timedOut(DownloadStallWatchdog.TriggerReason) }
+    let check = lock.withLock { s -> StepCheck in
+      let total = s.resumeState.details.totalBytes
+      let isComplete = total.map { s.bytesReceived + UInt64(storage.count) == $0 } ?? false
+      if !isComplete {
+        if s.stallDetector.config.isEnabled,
+          case .stalled(let err) = s.stallDetector.recordProgress(
+            bytes: storage.count, elapsed: clock.now() - pullStart)
+        {
+          return .stall(err)
+        }
+        if let triggered { return .timedOut(triggered) }
+      }
+      recordReceivedChunkLocked(storage, state: &s)
+      return .ok
+    }
+    switch check {
+    case .ok: return storage
+    case .stall(let stallError):
+      clearReaderAndWatchdogLocked(); reportStallOnAttempt(); throw RequestError.io(stallError)
+    case .timedOut(let reason):
+      clearReaderAndWatchdogLocked()
+      try throwTimeoutOrElapsed(
+        reason: reason, pullStart: pullStart,
+        remainingTime: remainingTime, resume: snap.resume, bytes: snap.bytes)
+    }
   }
 
   /// Computes the expected number of payload bytes to be transferred in this read operation,
