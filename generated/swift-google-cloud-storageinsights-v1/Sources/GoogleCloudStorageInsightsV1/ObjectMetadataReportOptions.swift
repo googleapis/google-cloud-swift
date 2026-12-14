@@ -16,18 +16,17 @@
 
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Report specification for exporting object metadata.
-/// Next ID: 4
+/// Options for including metadata in an inventory report.
 public struct ObjectMetadataReportOptions: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Metadata fields to be included in the report.
+  /// Optional. The metadata fields included in an inventory report.
   public var metadataFields: [Swift.String] = []
 
-  /// Filter options for storage systems.
+  /// Filters buckets to generate inventory reports for Cloud Storage.
   public var filter: FilterOneOf? = nil
 
-  /// Options on destination for storage systems.
+  /// Options to store reports in Cloud Storage.
   public var destinationOptions: DestinationOptionsOneOf? = nil
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -133,15 +132,15 @@ public struct ObjectMetadataReportOptions: Codable, Equatable, GoogleWKT._AnyPac
     }
   }
 
-  /// Filter options for storage systems.
+  /// Filters buckets to generate inventory reports for Cloud Storage.
   public enum FilterOneOf: Equatable, Sendable {
-    /// Cloud Storage as the storage system.
+    /// Filters buckets to generate inventory reports for Cloud Storage.
     indirect case storageFilters(CloudStorageFilters)
   }
 
-  /// Options on destination for storage systems.
+  /// Options to store reports in Cloud Storage.
   public enum DestinationOptionsOneOf: Equatable, Sendable {
-    /// Cloud Storage as the storage system.
+    /// Options to store reports in Cloud Storage.
     indirect case storageDestinationOptions(CloudStorageDestinationOptions)
   }
 

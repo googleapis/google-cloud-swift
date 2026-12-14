@@ -24,7 +24,7 @@ public struct Identity: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Output only. Name of the identity.
   public var name: Swift.String = Swift.String()
 
-  /// Type of identity to use for the datasetConfig.
+  /// Optional. Type of identity to use for the datasetConfig.
   public var type: Identity.IdentityType = Identity.IdentityType()
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

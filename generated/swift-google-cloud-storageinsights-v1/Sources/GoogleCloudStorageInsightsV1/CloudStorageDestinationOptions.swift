@@ -16,16 +16,15 @@
 
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Options to store reports in storage systems.
-/// Next ID: 3
+/// Options to store inventory reports in Cloud Storage.
 public struct CloudStorageDestinationOptions: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Destination bucket.
+  /// Optional. The destination bucket for the inventory reports.
   public var bucket: Swift.String = Swift.String()
 
-  /// Destination path is the path in the bucket where the report should be
-  /// generated.
+  /// Optional. The destination path within the bucket where the inventory
+  /// reports are stored.
   public var destinationPath: Swift.String = Swift.String()
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

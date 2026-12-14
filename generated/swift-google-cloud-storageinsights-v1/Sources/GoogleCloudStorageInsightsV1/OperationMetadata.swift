@@ -20,10 +20,10 @@
 public struct OperationMetadata: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Output only. The time the operation was created.
+  /// Output only. Operation create time.
   public var createTime: GoogleWKT.WKTTimestamp? = nil
 
-  /// Output only. The time the operation finished running.
+  /// Output only. Operation end time.
   public var endTime: GoogleWKT.WKTTimestamp? = nil
 
   /// Output only. Server-defined resource path for the target of the operation.
@@ -37,7 +37,7 @@ public struct OperationMetadata: Codable, Equatable, GoogleWKT._AnyPackable,
 
   /// Output only. Identifies whether the user has requested cancellation
   /// of the operation. Operations that have been cancelled successfully
-  /// have [Operation.error][] value with a
+  /// have an [Operation.error][] value with a
   /// [google.rpc.Status.code][google.rpc.Status.code] of 1, corresponding to
   /// `Code.CANCELLED`.
   public var requestedCancellation: Swift.Bool = Swift.Bool()

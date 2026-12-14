@@ -17,11 +17,14 @@
 @_spi(GoogleCloudInternal) public import GoogleGax
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Message for response to listing ReportConfigs
+/// Response message for
+/// [`ListReportConfigs`][google.cloud.storageinsights.v1.StorageInsights.ListReportConfigs]
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.ListReportConfigs]: <doc:StorageInsightsClient/listReportConfigs(request:options:)>
 public struct ListReportConfigsResponse: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// The list of ReportConfig
+  /// The list of `ReportConfig`
   public var reportConfigs: [ReportConfig] = []
 
   /// A token identifying a page of results the server should return.

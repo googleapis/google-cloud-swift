@@ -54,6 +54,16 @@ public struct InvocationConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   /// Optional. Maximum number of actions that can be executed concurrently.
   public var concurrentActionsLimit: Swift.Int32? = nil
 
+  /// Optional. Override for OpenLineage emission (set on an invocation or a
+  /// WorkflowConfig).
+  public var lineageEmissionMode: InvocationConfig.LineageEmissionMode? = nil
+
+  /// Output only. Indicates whether OpenLineage events are emitted for actions
+  /// in this workflow invocation. Reflects the resolved emission state (from
+  /// `workflow_settings.yaml` and `lineage_emission_mode`).
+  public var effectiveLineageEmissionMode: InvocationConfig.LineageEmissionMode =
+    InvocationConfig.LineageEmissionMode()
+
   /// Optional. Specifies the execution mode for the workflow invocation.
   public var executionMode: InvocationConfig.ExecutionMode = InvocationConfig.ExecutionMode()
 
@@ -94,6 +104,9 @@ public struct InvocationConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     static let endUserAuthConfig = CodingKeys(stringValue: "endUserAuthConfig")
     static let queryPriority = CodingKeys(stringValue: "queryPriority")
     static let concurrentActionsLimit = CodingKeys(stringValue: "concurrentActionsLimit")
+    static let lineageEmissionMode = CodingKeys(stringValue: "lineageEmissionMode")
+    static let effectiveLineageEmissionMode = CodingKeys(
+      stringValue: "effectiveLineageEmissionMode")
     static let executionMode = CodingKeys(stringValue: "executionMode")
 
     static let _knownKeys: Set<Swift.String> = [
@@ -106,6 +119,8 @@ public struct InvocationConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       "endUserAuthConfig",
       "queryPriority",
       "concurrentActionsLimit",
+      "lineageEmissionMode",
+      "effectiveLineageEmissionMode",
       "executionMode",
     ]
   }
@@ -142,6 +157,13 @@ public struct InvocationConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       InvocationConfig.QueryPriority.self, forKey: .queryPriority)
     self.concurrentActionsLimit = try container.decodeIfPresent(
       Swift.Int32.self, forKey: .concurrentActionsLimit)
+    self.lineageEmissionMode = try container.decodeIfPresent(
+      InvocationConfig.LineageEmissionMode.self, forKey: .lineageEmissionMode)
+    if let value = try container.decodeIfPresent(
+      InvocationConfig.LineageEmissionMode.self, forKey: .effectiveLineageEmissionMode)
+    {
+      self.effectiveLineageEmissionMode = value
+    }
     if let value = try container.decodeIfPresent(
       InvocationConfig.ExecutionMode.self, forKey: .executionMode)
     {
@@ -166,6 +188,10 @@ public struct InvocationConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encodeIfPresent(self.endUserAuthConfig, forKey: .endUserAuthConfig)
     try container.encodeIfPresent(self.queryPriority, forKey: .queryPriority)
     try container.encodeIfPresent(self.concurrentActionsLimit, forKey: .concurrentActionsLimit)
+    try container.encodeIfPresent(self.lineageEmissionMode, forKey: .lineageEmissionMode)
+    if self.effectiveLineageEmissionMode != InvocationConfig.LineageEmissionMode() {
+      try container.encode(self.effectiveLineageEmissionMode, forKey: .effectiveLineageEmissionMode)
+    }
     if self.executionMode != InvocationConfig.ExecutionMode() {
       try container.encode(self.executionMode, forKey: .executionMode)
     }
@@ -377,6 +403,124 @@ public struct InvocationConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       case .unspecified: return try container.encode("QUERY_PRIORITY_UNSPECIFIED")
       case .interactive: return try container.encode("INTERACTIVE")
       case .batch: return try container.encode("BATCH")
+      case .unknownIntValue(let v): return try container.encode(v)
+      case .unknownStringValue(let v): return try container.encode(v)
+      }
+    }
+  }
+
+  /// Override for OpenLineage emission. When unset,
+  /// the `lineage.enabled` value from `workflow_settings.yaml` is used.
+  ///
+  /// - Note: Adding cases to this enumeration is not considered a breaking change.
+  ///   Always include an `@unknown default:` case when switching over this type.
+  ///   Do not pattern-match against `unknownStringValue` or `unknownIntValue`
+  ///   expecting specific values to remain unparsed; future releases may promote
+  ///   them to named cases.
+  public enum LineageEmissionMode: Codable, Equatable, Hashable, Sendable {
+    /// Default. Yaml value from `workflow_settings.yaml` is used.
+    case unspecified
+    /// Emit OpenLineage events for this invocation.
+    case enabled
+    /// Suppress OpenLineage events for this invocation.
+    case disabled
+    /// Encodes an unknown integer value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific integer values in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownIntValue(Int)
+    /// Encodes an unknown string value.
+    ///
+    /// The most common cause for an unknown value is for the service to send
+    /// a value unknown to the library. We recommend you update your library to
+    /// the latest version.
+    ///
+    /// - Warning: Do not pattern-match specific string literals in this case;
+    ///   future releases may promote them to named enum cases.
+    case unknownStringValue(String)
+
+    public init() {
+      self = .unspecified
+    }
+
+    /// Returns the integer value associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown string value, this returns `nil`.
+    public var intValue: Int? {
+      switch self {
+      case .unspecified: return 0
+      case .enabled: return 1
+      case .disabled: return 2
+      case .unknownIntValue(let v): return v
+      case .unknownStringValue: return nil
+      }
+    }
+
+    /// Returns the string value (or name) associated with the enumeration.
+    ///
+    /// If the enumeration was initialized with an unknown integer value, this returns `nil`.
+    public var stringValue: Swift.String? {
+      switch self {
+      case .unspecified: return "LINEAGE_EMISSION_MODE_UNSPECIFIED"
+      case .enabled: return "ENABLED"
+      case .disabled: return "DISABLED"
+      case .unknownIntValue: return nil
+      case .unknownStringValue(let v): return v
+      }
+    }
+
+    /// Initialize from a string value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownStringValue`](doc:LineageEmissionMode/unknownStringValue(_:)).
+    public init(stringValue: Swift.String) {
+      switch stringValue {
+      case "LINEAGE_EMISSION_MODE_UNSPECIFIED": self = .unspecified
+      case "ENABLED": self = .enabled
+      case "DISABLED": self = .disabled
+      default: self = .unknownStringValue(stringValue)
+      }
+    }
+
+    /// Initialize from an integer value.
+    ///
+    /// If the value is unknown, this initializes to [`unknownIntValue`](doc:LineageEmissionMode/unknownIntValue(_:)).
+    public init(intValue: Int) {
+      switch intValue {
+      case 0: self = .unspecified
+      case 1: self = .enabled
+      case 2: self = .disabled
+      default: self = .unknownIntValue(intValue)
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.singleValueContainer()
+      if let v = try? container.decode(Int.self) {
+        self.init(intValue: v)
+        return
+      }
+      if let s = try? container.decode(String.self) {
+        if let v = Int(s) {
+          self.init(intValue: v)
+        } else {
+          self.init(stringValue: s)
+        }
+        return
+      }
+      throw DecodingError.dataCorruptedError(
+        in: container, debugDescription: "Expected enum value, must be integer or string.")
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      switch self {
+      case .unspecified: return try container.encode("LINEAGE_EMISSION_MODE_UNSPECIFIED")
+      case .enabled: return try container.encode("ENABLED")
+      case .disabled: return try container.encode("DISABLED")
       case .unknownIntValue(let v): return try container.encode(v)
       case .unknownStringValue(let v): return try container.encode(v)
       }

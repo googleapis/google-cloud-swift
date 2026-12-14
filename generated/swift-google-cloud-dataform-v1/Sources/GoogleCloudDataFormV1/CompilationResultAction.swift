@@ -71,6 +71,7 @@ public struct CompilationResultAction: Codable, Equatable, GoogleWKT._AnyPackabl
     static let notebook = CodingKeys(stringValue: "notebook")
     static let dataPreparation = CodingKeys(stringValue: "dataPreparation")
     static let bigqueryUnitTest = CodingKeys(stringValue: "bigqueryUnitTest")
+    static let propertyGraph = CodingKeys(stringValue: "propertyGraph")
     static let target = CodingKeys(stringValue: "target")
     static let canonicalTarget = CodingKeys(stringValue: "canonicalTarget")
     static let filePath = CodingKeys(stringValue: "filePath")
@@ -84,6 +85,7 @@ public struct CompilationResultAction: Codable, Equatable, GoogleWKT._AnyPackabl
       "notebook",
       "dataPreparation",
       "bigqueryUnitTest",
+      "propertyGraph",
       "target",
       "canonicalTarget",
       "filePath",
@@ -146,6 +148,11 @@ public struct CompilationResultAction: Codable, Equatable, GoogleWKT._AnyPackabl
     {
       try compiledObjectCheckAndSet(.bigqueryUnitTest(bigqueryUnitTest))
     }
+    if let propertyGraph = try container.decodeIfPresent(
+      CompilationResultAction.PropertyGraph.self, forKey: .propertyGraph)
+    {
+      try compiledObjectCheckAndSet(.propertyGraph(propertyGraph))
+    }
     self.compiledObject = compiledObject
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
@@ -176,6 +183,8 @@ public struct CompilationResultAction: Codable, Equatable, GoogleWKT._AnyPackabl
         try container.encodeIfPresent(value, forKey: .dataPreparation)
       case .bigqueryUnitTest(let value):
         try container.encodeIfPresent(value, forKey: .bigqueryUnitTest)
+      case .propertyGraph(let value):
+        try container.encodeIfPresent(value, forKey: .propertyGraph)
       }
     }
     for (key, value) in self._unknownFields.json {
@@ -1840,6 +1849,714 @@ public struct CompilationResultAction: Codable, Equatable, GoogleWKT._AnyPackabl
     }
   }
 
+  /// Represents a BigQuery property graph action. Defines a graph schema over
+  /// one or more source tables (node tables) joined by relationship tables
+  /// (edge tables), rendered as a CREATE PROPERTY GRAPH DDL statement.
+  public struct PropertyGraph: Codable, Equatable, GoogleWKT._AnyPackable,
+    Sendable
+  {
+    /// A list of actions that this action depends on.
+    public var dependencyTargets: [Target] = []
+
+    /// Human-readable description of the property graph.
+    public var description: Swift.String = Swift.String()
+
+    /// Node tables in the property graph.
+    public var nodes: [CompilationResultAction.PropertyGraph.GraphNodeTable] = []
+
+    /// Edge tables in the property graph.
+    public var edges: [CompilationResultAction.PropertyGraph.GraphEdgeTable] = []
+
+    /// Rendered CREATE PROPERTY GRAPH DDL body.
+    public var graphBody: Swift.String = Swift.String()
+
+    /// Whether this action is disabled (i.e. should not be run).
+    public var disabled: Swift.Bool = Swift.Bool()
+
+    @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+    /// Initialize a new instance of `PropertyGraph`.
+    public init() {}
+
+    /// Use `config` to return a new instance of this object, with some fields updated.
+    ///
+    /// Commonly used to initialize the value, for example:
+    ///
+    /// ```
+    /// let value = PropertyGraph().with { $0.dependencyTargets = ... }
+    /// ```
+    @inlinable
+    public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+      var copy = self
+      try config(&copy)
+      return copy
+    }
+
+    private struct CodingKeys: CodingKey {
+      var stringValue: Swift.String
+      var intValue: Swift.Int? { nil }
+      init(stringValue: Swift.String) { self.stringValue = stringValue }
+      init?(intValue: Swift.Int) { nil }
+
+      static let dependencyTargets = CodingKeys(stringValue: "dependencyTargets")
+      static let description = CodingKeys(stringValue: "description")
+      static let nodes = CodingKeys(stringValue: "nodes")
+      static let edges = CodingKeys(stringValue: "edges")
+      static let graphBody = CodingKeys(stringValue: "graphBody")
+      static let disabled = CodingKeys(stringValue: "disabled")
+
+      static let _knownKeys: Set<Swift.String> = [
+        "dependencyTargets",
+        "description",
+        "nodes",
+        "edges",
+        "graphBody",
+        "disabled",
+      ]
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      if let value = try container.decodeIfPresent([Target].self, forKey: .dependencyTargets) {
+        self.dependencyTargets = value
+      }
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .description) {
+        self.description = value
+      }
+      if let value = try container.decodeIfPresent(
+        [CompilationResultAction.PropertyGraph.GraphNodeTable].self, forKey: .nodes)
+      {
+        self.nodes = value
+      }
+      if let value = try container.decodeIfPresent(
+        [CompilationResultAction.PropertyGraph.GraphEdgeTable].self, forKey: .edges)
+      {
+        self.edges = value
+      }
+      if let value = try container.decodeIfPresent(Swift.String.self, forKey: .graphBody) {
+        self.graphBody = value
+      }
+      if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .disabled) {
+        self.disabled = value
+      }
+      for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+        self._unknownFields.json[key.stringValue] = try container.decode(
+          GoogleWKT.WKTValue.self, forKey: key)
+      }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(self.dependencyTargets, forKey: .dependencyTargets)
+      try container.encode(self.description, forKey: .description)
+      try container.encode(self.nodes, forKey: .nodes)
+      try container.encode(self.edges, forKey: .edges)
+      try container.encode(self.graphBody, forKey: .graphBody)
+      try container.encode(self.disabled, forKey: .disabled)
+      for (key, value) in self._unknownFields.json {
+        try container.encode(value, forKey: CodingKeys(stringValue: key))
+      }
+    }
+
+    /// A node table entry in the property graph schema.
+    public struct GraphNodeTable: Codable, Equatable, GoogleWKT._AnyPackable,
+      Sendable
+    {
+      /// Node table name.
+      public var nodeName: Swift.String = Swift.String()
+
+      /// Backing table.
+      public var dataSource: Target? = nil
+
+      /// Key columns.
+      public var keys: [Swift.String] = []
+
+      /// Attached labels.
+      public var labels: [CompilationResultAction.PropertyGraph.GraphLabel] = []
+
+      @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+      /// Initialize a new instance of `GraphNodeTable`.
+      public init() {}
+
+      /// Use `config` to return a new instance of this object, with some fields updated.
+      ///
+      /// Commonly used to initialize the value, for example:
+      ///
+      /// ```
+      /// let value = GraphNodeTable().with { $0.nodeName = ... }
+      /// ```
+      @inlinable
+      public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+        var copy = self
+        try config(&copy)
+        return copy
+      }
+
+      private struct CodingKeys: CodingKey {
+        var stringValue: Swift.String
+        var intValue: Swift.Int? { nil }
+        init(stringValue: Swift.String) { self.stringValue = stringValue }
+        init?(intValue: Swift.Int) { nil }
+
+        static let nodeName = CodingKeys(stringValue: "nodeName")
+        static let dataSource = CodingKeys(stringValue: "dataSource")
+        static let keys = CodingKeys(stringValue: "keys")
+        static let labels = CodingKeys(stringValue: "labels")
+
+        static let _knownKeys: Set<Swift.String> = [
+          "nodeName",
+          "dataSource",
+          "keys",
+          "labels",
+        ]
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .nodeName) {
+          self.nodeName = value
+        }
+        self.dataSource = try container.decodeIfPresent(Target.self, forKey: .dataSource)
+        if let value = try container.decodeIfPresent([Swift.String].self, forKey: .keys) {
+          self.keys = value
+        }
+        if let value = try container.decodeIfPresent(
+          [CompilationResultAction.PropertyGraph.GraphLabel].self, forKey: .labels)
+        {
+          self.labels = value
+        }
+        for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+          self._unknownFields.json[key.stringValue] = try container.decode(
+            GoogleWKT.WKTValue.self, forKey: key)
+        }
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.nodeName, forKey: .nodeName)
+        try container.encodeIfPresent(self.dataSource, forKey: .dataSource)
+        try container.encode(self.keys, forKey: .keys)
+        try container.encode(self.labels, forKey: .labels)
+        for (key, value) in self._unknownFields.json {
+          try container.encode(value, forKey: CodingKeys(stringValue: key))
+        }
+      }
+
+      /// The type URL for `GraphNodeTable`: `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphNodeTable"`.
+      public static var _anyTypeUrl: Swift.String {
+        return
+          "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphNodeTable"
+      }
+
+      /// Initialize an instance of `GraphNodeTable` by unpacking from a `GoogleWKT.WKTAny`.
+      ///
+      /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+      /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphNodeTable"`,
+      ///   or if deserialization fails.
+      public init(fromAny any: GoogleWKT.WKTAny) throws {
+        self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+      }
+
+      /// Packs this `GraphNodeTable` into a `GoogleWKT.WKTStruct` representation.
+      ///
+      /// - Throws: An error if serialization fails.
+      public func _pack() throws -> GoogleWKT.WKTStruct {
+        return try GoogleWKT._anySerialize(message: self)
+      }
+    }
+
+    /// An edge table entry in the property graph schema.
+    public struct GraphEdgeTable: Codable, Equatable, GoogleWKT._AnyPackable,
+      Sendable
+    {
+      /// Edge table name.
+      public var edgeName: Swift.String = Swift.String()
+
+      /// Backing table.
+      public var dataSource: Target? = nil
+
+      /// Key columns.
+      public var keys: [Swift.String] = []
+
+      /// Source endpoint.
+      public var source: CompilationResultAction.PropertyGraph.GraphEndpoint? = nil
+
+      /// Destination endpoint.
+      public var destination: CompilationResultAction.PropertyGraph.GraphEndpoint? = nil
+
+      /// Attached labels.
+      public var labels: [CompilationResultAction.PropertyGraph.GraphLabel] = []
+
+      @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+      /// Initialize a new instance of `GraphEdgeTable`.
+      public init() {}
+
+      /// Use `config` to return a new instance of this object, with some fields updated.
+      ///
+      /// Commonly used to initialize the value, for example:
+      ///
+      /// ```
+      /// let value = GraphEdgeTable().with { $0.edgeName = ... }
+      /// ```
+      @inlinable
+      public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+        var copy = self
+        try config(&copy)
+        return copy
+      }
+
+      private struct CodingKeys: CodingKey {
+        var stringValue: Swift.String
+        var intValue: Swift.Int? { nil }
+        init(stringValue: Swift.String) { self.stringValue = stringValue }
+        init?(intValue: Swift.Int) { nil }
+
+        static let edgeName = CodingKeys(stringValue: "edgeName")
+        static let dataSource = CodingKeys(stringValue: "dataSource")
+        static let keys = CodingKeys(stringValue: "keys")
+        static let source = CodingKeys(stringValue: "source")
+        static let destination = CodingKeys(stringValue: "destination")
+        static let labels = CodingKeys(stringValue: "labels")
+
+        static let _knownKeys: Set<Swift.String> = [
+          "edgeName",
+          "dataSource",
+          "keys",
+          "source",
+          "destination",
+          "labels",
+        ]
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .edgeName) {
+          self.edgeName = value
+        }
+        self.dataSource = try container.decodeIfPresent(Target.self, forKey: .dataSource)
+        if let value = try container.decodeIfPresent([Swift.String].self, forKey: .keys) {
+          self.keys = value
+        }
+        self.source = try container.decodeIfPresent(
+          CompilationResultAction.PropertyGraph.GraphEndpoint.self, forKey: .source)
+        self.destination = try container.decodeIfPresent(
+          CompilationResultAction.PropertyGraph.GraphEndpoint.self, forKey: .destination)
+        if let value = try container.decodeIfPresent(
+          [CompilationResultAction.PropertyGraph.GraphLabel].self, forKey: .labels)
+        {
+          self.labels = value
+        }
+        for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+          self._unknownFields.json[key.stringValue] = try container.decode(
+            GoogleWKT.WKTValue.self, forKey: key)
+        }
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.edgeName, forKey: .edgeName)
+        try container.encodeIfPresent(self.dataSource, forKey: .dataSource)
+        try container.encode(self.keys, forKey: .keys)
+        try container.encodeIfPresent(self.source, forKey: .source)
+        try container.encodeIfPresent(self.destination, forKey: .destination)
+        try container.encode(self.labels, forKey: .labels)
+        for (key, value) in self._unknownFields.json {
+          try container.encode(value, forKey: CodingKeys(stringValue: key))
+        }
+      }
+
+      /// The type URL for `GraphEdgeTable`: `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEdgeTable"`.
+      public static var _anyTypeUrl: Swift.String {
+        return
+          "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEdgeTable"
+      }
+
+      /// Initialize an instance of `GraphEdgeTable` by unpacking from a `GoogleWKT.WKTAny`.
+      ///
+      /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+      /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEdgeTable"`,
+      ///   or if deserialization fails.
+      public init(fromAny any: GoogleWKT.WKTAny) throws {
+        self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+      }
+
+      /// Packs this `GraphEdgeTable` into a `GoogleWKT.WKTStruct` representation.
+      ///
+      /// - Throws: An error if serialization fails.
+      public func _pack() throws -> GoogleWKT.WKTStruct {
+        return try GoogleWKT._anySerialize(message: self)
+      }
+    }
+
+    /// A label attached to a node table or edge table.
+    public struct GraphLabel: Codable, Equatable, GoogleWKT._AnyPackable,
+      Sendable
+    {
+      /// Label name.
+      public var labelName: Swift.String = Swift.String()
+
+      /// Human-readable description of the label.
+      public var description: Swift.String = Swift.String()
+
+      /// Alternative names for the label.
+      public var synonyms: [Swift.String] = []
+
+      /// Fields exposed by this label.
+      public var fields: [CompilationResultAction.PropertyGraph.GraphField] = []
+
+      /// If true, expose all source columns as fields.
+      public var allColumns: Swift.Bool = Swift.Bool()
+
+      /// Columns to exclude when all_columns is true.
+      public var excludedColumns: [Swift.String] = []
+
+      /// Whether this is the default label for its container.
+      public var isDefault: Swift.Bool = Swift.Bool()
+
+      @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+      /// Initialize a new instance of `GraphLabel`.
+      public init() {}
+
+      /// Use `config` to return a new instance of this object, with some fields updated.
+      ///
+      /// Commonly used to initialize the value, for example:
+      ///
+      /// ```
+      /// let value = GraphLabel().with { $0.labelName = ... }
+      /// ```
+      @inlinable
+      public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+        var copy = self
+        try config(&copy)
+        return copy
+      }
+
+      private struct CodingKeys: CodingKey {
+        var stringValue: Swift.String
+        var intValue: Swift.Int? { nil }
+        init(stringValue: Swift.String) { self.stringValue = stringValue }
+        init?(intValue: Swift.Int) { nil }
+
+        static let labelName = CodingKeys(stringValue: "labelName")
+        static let description = CodingKeys(stringValue: "description")
+        static let synonyms = CodingKeys(stringValue: "synonyms")
+        static let fields = CodingKeys(stringValue: "fields")
+        static let allColumns = CodingKeys(stringValue: "allColumns")
+        static let excludedColumns = CodingKeys(stringValue: "excludedColumns")
+        static let isDefault = CodingKeys(stringValue: "isDefault")
+
+        static let _knownKeys: Set<Swift.String> = [
+          "labelName",
+          "description",
+          "synonyms",
+          "fields",
+          "allColumns",
+          "excludedColumns",
+          "isDefault",
+        ]
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .labelName) {
+          self.labelName = value
+        }
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .description) {
+          self.description = value
+        }
+        if let value = try container.decodeIfPresent([Swift.String].self, forKey: .synonyms) {
+          self.synonyms = value
+        }
+        if let value = try container.decodeIfPresent(
+          [CompilationResultAction.PropertyGraph.GraphField].self, forKey: .fields)
+        {
+          self.fields = value
+        }
+        if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .allColumns) {
+          self.allColumns = value
+        }
+        if let value = try container.decodeIfPresent([Swift.String].self, forKey: .excludedColumns)
+        {
+          self.excludedColumns = value
+        }
+        if let value = try container.decodeIfPresent(Swift.Bool.self, forKey: .isDefault) {
+          self.isDefault = value
+        }
+        for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+          self._unknownFields.json[key.stringValue] = try container.decode(
+            GoogleWKT.WKTValue.self, forKey: key)
+        }
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.labelName, forKey: .labelName)
+        try container.encode(self.description, forKey: .description)
+        try container.encode(self.synonyms, forKey: .synonyms)
+        try container.encode(self.fields, forKey: .fields)
+        try container.encode(self.allColumns, forKey: .allColumns)
+        try container.encode(self.excludedColumns, forKey: .excludedColumns)
+        try container.encode(self.isDefault, forKey: .isDefault)
+        for (key, value) in self._unknownFields.json {
+          try container.encode(value, forKey: CodingKeys(stringValue: key))
+        }
+      }
+
+      /// The type URL for `GraphLabel`: `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphLabel"`.
+      public static var _anyTypeUrl: Swift.String {
+        return
+          "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphLabel"
+      }
+
+      /// Initialize an instance of `GraphLabel` by unpacking from a `GoogleWKT.WKTAny`.
+      ///
+      /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+      /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphLabel"`,
+      ///   or if deserialization fails.
+      public init(fromAny any: GoogleWKT.WKTAny) throws {
+        self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+      }
+
+      /// Packs this `GraphLabel` into a `GoogleWKT.WKTStruct` representation.
+      ///
+      /// - Throws: An error if serialization fails.
+      public func _pack() throws -> GoogleWKT.WKTStruct {
+        return try GoogleWKT._anySerialize(message: self)
+      }
+    }
+
+    /// A field exposed by a label.
+    public struct GraphField: Codable, Equatable, GoogleWKT._AnyPackable,
+      Sendable
+    {
+      /// Field name.
+      public var fieldName: Swift.String = Swift.String()
+
+      /// Optional SQL expression. If empty, maps to a source column.
+      public var expression: Swift.String = Swift.String()
+
+      /// Human-readable description of the field.
+      public var description: Swift.String = Swift.String()
+
+      /// Alternative names for the field.
+      public var synonyms: [Swift.String] = []
+
+      @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+      /// Initialize a new instance of `GraphField`.
+      public init() {}
+
+      /// Use `config` to return a new instance of this object, with some fields updated.
+      ///
+      /// Commonly used to initialize the value, for example:
+      ///
+      /// ```
+      /// let value = GraphField().with { $0.fieldName = ... }
+      /// ```
+      @inlinable
+      public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+        var copy = self
+        try config(&copy)
+        return copy
+      }
+
+      private struct CodingKeys: CodingKey {
+        var stringValue: Swift.String
+        var intValue: Swift.Int? { nil }
+        init(stringValue: Swift.String) { self.stringValue = stringValue }
+        init?(intValue: Swift.Int) { nil }
+
+        static let fieldName = CodingKeys(stringValue: "fieldName")
+        static let expression = CodingKeys(stringValue: "expression")
+        static let description = CodingKeys(stringValue: "description")
+        static let synonyms = CodingKeys(stringValue: "synonyms")
+
+        static let _knownKeys: Set<Swift.String> = [
+          "fieldName",
+          "expression",
+          "description",
+          "synonyms",
+        ]
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .fieldName) {
+          self.fieldName = value
+        }
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .expression) {
+          self.expression = value
+        }
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .description) {
+          self.description = value
+        }
+        if let value = try container.decodeIfPresent([Swift.String].self, forKey: .synonyms) {
+          self.synonyms = value
+        }
+        for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+          self._unknownFields.json[key.stringValue] = try container.decode(
+            GoogleWKT.WKTValue.self, forKey: key)
+        }
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.fieldName, forKey: .fieldName)
+        try container.encode(self.expression, forKey: .expression)
+        try container.encode(self.description, forKey: .description)
+        try container.encode(self.synonyms, forKey: .synonyms)
+        for (key, value) in self._unknownFields.json {
+          try container.encode(value, forKey: CodingKeys(stringValue: key))
+        }
+      }
+
+      /// The type URL for `GraphField`: `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphField"`.
+      public static var _anyTypeUrl: Swift.String {
+        return
+          "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphField"
+      }
+
+      /// Initialize an instance of `GraphField` by unpacking from a `GoogleWKT.WKTAny`.
+      ///
+      /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+      /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphField"`,
+      ///   or if deserialization fails.
+      public init(fromAny any: GoogleWKT.WKTAny) throws {
+        self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+      }
+
+      /// Packs this `GraphField` into a `GoogleWKT.WKTStruct` representation.
+      ///
+      /// - Throws: An error if serialization fails.
+      public func _pack() throws -> GoogleWKT.WKTStruct {
+        return try GoogleWKT._anySerialize(message: self)
+      }
+    }
+
+    /// Join specification linking an edge table to a node table.
+    public struct GraphEndpoint: Codable, Equatable, GoogleWKT._AnyPackable,
+      Sendable
+    {
+      /// Referenced node table name.
+      public var node: Swift.String = Swift.String()
+
+      /// Join columns on the edge table.
+      public var edgeColumns: [Swift.String] = []
+
+      /// Join columns on the node table.
+      public var nodeColumns: [Swift.String] = []
+
+      @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
+
+      /// Initialize a new instance of `GraphEndpoint`.
+      public init() {}
+
+      /// Use `config` to return a new instance of this object, with some fields updated.
+      ///
+      /// Commonly used to initialize the value, for example:
+      ///
+      /// ```
+      /// let value = GraphEndpoint().with { $0.node = ... }
+      /// ```
+      @inlinable
+      public func with(_ config: (inout Self) throws -> Swift.Void) rethrows -> Self {
+        var copy = self
+        try config(&copy)
+        return copy
+      }
+
+      private struct CodingKeys: CodingKey {
+        var stringValue: Swift.String
+        var intValue: Swift.Int? { nil }
+        init(stringValue: Swift.String) { self.stringValue = stringValue }
+        init?(intValue: Swift.Int) { nil }
+
+        static let node = CodingKeys(stringValue: "node")
+        static let edgeColumns = CodingKeys(stringValue: "edgeColumns")
+        static let nodeColumns = CodingKeys(stringValue: "nodeColumns")
+
+        static let _knownKeys: Set<Swift.String> = [
+          "node",
+          "edgeColumns",
+          "nodeColumns",
+        ]
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try container.decodeIfPresent(Swift.String.self, forKey: .node) {
+          self.node = value
+        }
+        if let value = try container.decodeIfPresent([Swift.String].self, forKey: .edgeColumns) {
+          self.edgeColumns = value
+        }
+        if let value = try container.decodeIfPresent([Swift.String].self, forKey: .nodeColumns) {
+          self.nodeColumns = value
+        }
+        for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
+          self._unknownFields.json[key.stringValue] = try container.decode(
+            GoogleWKT.WKTValue.self, forKey: key)
+        }
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.node, forKey: .node)
+        try container.encode(self.edgeColumns, forKey: .edgeColumns)
+        try container.encode(self.nodeColumns, forKey: .nodeColumns)
+        for (key, value) in self._unknownFields.json {
+          try container.encode(value, forKey: CodingKeys(stringValue: key))
+        }
+      }
+
+      /// The type URL for `GraphEndpoint`: `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEndpoint"`.
+      public static var _anyTypeUrl: Swift.String {
+        return
+          "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEndpoint"
+      }
+
+      /// Initialize an instance of `GraphEndpoint` by unpacking from a `GoogleWKT.WKTAny`.
+      ///
+      /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+      /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph.GraphEndpoint"`,
+      ///   or if deserialization fails.
+      public init(fromAny any: GoogleWKT.WKTAny) throws {
+        self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+      }
+
+      /// Packs this `GraphEndpoint` into a `GoogleWKT.WKTStruct` representation.
+      ///
+      /// - Throws: An error if serialization fails.
+      public func _pack() throws -> GoogleWKT.WKTStruct {
+        return try GoogleWKT._anySerialize(message: self)
+      }
+    }
+
+    /// The type URL for `PropertyGraph`: `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph"`.
+    public static var _anyTypeUrl: Swift.String {
+      return "type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph"
+    }
+
+    /// Initialize an instance of `PropertyGraph` by unpacking from a `GoogleWKT.WKTAny`.
+    ///
+    /// - Parameter any: The `GoogleWKT.WKTAny` instance to unpack.
+    /// - Throws: An error if the type URL in `any` does not match `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction.PropertyGraph"`,
+    ///   or if deserialization fails.
+    public init(fromAny any: GoogleWKT.WKTAny) throws {
+      self = try GoogleWKT._anyDeserialize(Self.self, from: any)
+    }
+
+    /// Packs this `PropertyGraph` into a `GoogleWKT.WKTStruct` representation.
+    ///
+    /// - Throws: An error if serialization fails.
+    public func _pack() throws -> GoogleWKT.WKTStruct {
+      return try GoogleWKT._anySerialize(message: self)
+    }
+  }
+
   /// Simplified load configuration for actions
   public struct LoadConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
@@ -2147,6 +2864,8 @@ public struct CompilationResultAction: Codable, Equatable, GoogleWKT._AnyPackabl
     indirect case dataPreparation(CompilationResultAction.DataPreparation)
     /// The unit test executed by this action.
     indirect case bigqueryUnitTest(CompilationResultAction.BigQueryUnitTest)
+    /// The property graph created by this action.
+    indirect case propertyGraph(CompilationResultAction.PropertyGraph)
   }
 
   /// The type URL for `CompilationResultAction`: `"type.googleapis.com/google.cloud.dataform.v1.CompilationResultAction"`.

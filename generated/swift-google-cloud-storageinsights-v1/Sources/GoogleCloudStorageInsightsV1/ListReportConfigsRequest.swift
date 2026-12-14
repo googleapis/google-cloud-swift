@@ -23,20 +23,20 @@
 public struct ListReportConfigsRequest: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Required. Parent value for ListReportConfigsRequest
+  /// Required. Parent value for `ListReportConfigsRequest`
   public var parent: Swift.String = Swift.String()
 
-  /// Requested page size. Server may return fewer items than requested.
-  /// If unspecified, server will pick an appropriate default.
+  /// Optional. Requested page size. Server may return fewer items than
+  /// requested. If unspecified, the server picks the default value.
   public var pageSize: Swift.Int32 = Swift.Int32()
 
-  /// A token identifying a page of results the server should return.
+  /// Optional. A token identifying a page of results the server should return.
   public var pageToken: Swift.String = Swift.String()
 
-  /// Filtering results
+  /// Optional. Filtering results
   public var filter: Swift.String = Swift.String()
 
-  /// Hint for how to order the results
+  /// Optional. Hint for how to order the results
   public var orderBy: Swift.String = Swift.String()
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

@@ -17,21 +17,21 @@
 public import GoogleType
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// ReportConfig Resource:
+/// `FrequencyOptions` resource
 ///
-/// Options to setup frequency of report generation.
+/// Frequency configuration for inventory report generation.
 public struct FrequencyOptions: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Frequency of report generation.
+  /// Optional. Frequency of inventory report generation.
   public var frequency: FrequencyOptions.Frequency = FrequencyOptions.Frequency()
 
-  /// The date from which report generation should start.
-  /// UTC time zone.
+  /// Optional. The UTC date to start generating inventory reports. For
+  /// example,`{"day": 15, "month": 8, "year": 2022}`.
   public var startDate: GoogleType.Date? = nil
 
-  /// The date on which report generation should stop (Inclusive).
-  /// UTC time zone.
+  /// Optional. The UTC date to stop generating inventory reports. For
+  /// example,`{"day": 15, "month": 8, "year": 2022}`.
   public var endDate: GoogleType.Date? = nil
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -97,7 +97,8 @@ public struct FrequencyOptions: Codable, Equatable, GoogleWKT._AnyPackable,
     }
   }
 
-  /// This ENUM specifies possible frequencies of report generation.
+  /// The frequency at which the inventory reports are generated. Values are
+  /// `FREQUENCY_UNSPECIFIED`, `DAILY` or `WEEKLY`.
   ///
   /// - Note: Adding cases to this enumeration is not considered a breaking change.
   ///   Always include an `@unknown default:` case when switching over this type.
@@ -107,9 +108,9 @@ public struct FrequencyOptions: Codable, Equatable, GoogleWKT._AnyPackable,
   public enum Frequency: Codable, Equatable, Hashable, Sendable {
     /// Unspecified.
     case unspecified
-    /// Report will be generated daily.
+    /// Inventory report is generated daily.
     case daily
-    /// Report will be generated weekly.
+    /// Inventory report is generated weekly.
     case weekly
     /// Encodes an unknown integer value.
     ///

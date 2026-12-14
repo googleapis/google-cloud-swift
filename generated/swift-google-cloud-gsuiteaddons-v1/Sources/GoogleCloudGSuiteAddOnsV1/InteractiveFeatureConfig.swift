@@ -39,6 +39,9 @@ public struct InteractiveFeatureConfig: Codable, Equatable, GoogleWKT._AnyPackab
   /// domain who can find and use the app.
   public var allowlistedTestingPrincipals: [Swift.String] = []
 
+  /// Optional. Configuration for agentic features of the Chat app.
+  public var agenticConfig: AgenticConfig? = nil
+
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
 
   /// Initialize a new instance of `InteractiveFeatureConfig`.
@@ -70,6 +73,7 @@ public struct InteractiveFeatureConfig: Codable, Equatable, GoogleWKT._AnyPackab
     static let urlPatterns = CodingKeys(stringValue: "urlPatterns")
     static let allowlistedTestingPrincipals = CodingKeys(
       stringValue: "allowlistedTestingPrincipals")
+    static let agenticConfig = CodingKeys(stringValue: "agenticConfig")
 
     static let _knownKeys: Set<Swift.String> = [
       "supportsMultiuserSpaces",
@@ -77,6 +81,7 @@ public struct InteractiveFeatureConfig: Codable, Equatable, GoogleWKT._AnyPackab
       "appCommands",
       "urlPatterns",
       "allowlistedTestingPrincipals",
+      "agenticConfig",
     ]
   }
 
@@ -97,6 +102,7 @@ public struct InteractiveFeatureConfig: Codable, Equatable, GoogleWKT._AnyPackab
     {
       self.allowlistedTestingPrincipals = value
     }
+    self.agenticConfig = try container.decodeIfPresent(AgenticConfig.self, forKey: .agenticConfig)
     for key in container.allKeys where !CodingKeys._knownKeys.contains(key.stringValue) {
       self._unknownFields.json[key.stringValue] = try container.decode(
         GoogleWKT.WKTValue.self, forKey: key)
@@ -110,6 +116,7 @@ public struct InteractiveFeatureConfig: Codable, Equatable, GoogleWKT._AnyPackab
     try container.encode(self.appCommands, forKey: .appCommands)
     try container.encode(self.urlPatterns, forKey: .urlPatterns)
     try container.encode(self.allowlistedTestingPrincipals, forKey: .allowlistedTestingPrincipals)
+    try container.encodeIfPresent(self.agenticConfig, forKey: .agenticConfig)
     for (key, value) in self._unknownFields.json {
       try container.encode(value, forKey: CodingKeys(stringValue: key))
     }

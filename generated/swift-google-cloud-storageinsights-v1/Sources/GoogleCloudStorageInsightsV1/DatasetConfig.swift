@@ -34,7 +34,7 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   /// updated. This is auto-populated.
   public var updateTime: GoogleWKT.WKTTimestamp? = nil
 
-  /// Labels as key value pairs
+  /// Optional. Labels as key value pairs
   public var labels: [Swift.String: Swift.String] = [:]
 
   /// Output only. System generated unique identifier for the resource.
@@ -45,8 +45,8 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   /// considered when creating the dataset.
   public var organizationNumber: Swift.Int64 = Swift.Int64()
 
-  /// If set to `true`, the request includes all the newly created buckets in the
-  /// dataset that meet the inclusion and exclusion rules.
+  /// Optional. If set to `true`, the request includes all the newly created
+  /// buckets in the dataset that meet the inclusion and exclusion rules.
   public var includeNewlyCreatedBuckets: Swift.Bool = Swift.Bool()
 
   /// Optional. If set to `false`, then all the permission checks must be
@@ -56,13 +56,18 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   @available(*, deprecated)
   public var skipVerificationAndIngest: Swift.Bool = Swift.Bool()
 
-  /// Number of days of history that must be retained.
+  /// Optional. Number of days of history that must be retained.
   public var retentionPeriodDays: Swift.Int32 = Swift.Int32()
 
-  /// Details of the linked dataset.
+  /// Optional. When set, overrides the retention period for activity data.
+  /// Otherwise, the `retention_period_days` value is used for activity data as
+  /// well.
+  public var activityDataRetentionPeriodDays: Swift.Int32? = nil
+
+  /// Output only. Details of the linked dataset.
   public var link: DatasetConfig.Link? = nil
 
-  /// Identity used by this `datasetConfig`.
+  /// Optional. Identity used by this `datasetConfig`.
   public var identity: Identity? = nil
 
   /// Output only. Status of the `datasetConfig`.
@@ -129,6 +134,8 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     static let includeNewlyCreatedBuckets = CodingKeys(stringValue: "includeNewlyCreatedBuckets")
     static let skipVerificationAndIngest = CodingKeys(stringValue: "skipVerificationAndIngest")
     static let retentionPeriodDays = CodingKeys(stringValue: "retentionPeriodDays")
+    static let activityDataRetentionPeriodDays = CodingKeys(
+      stringValue: "activityDataRetentionPeriodDays")
     static let link = CodingKeys(stringValue: "link")
     static let identity = CodingKeys(stringValue: "identity")
     static let status = CodingKeys(stringValue: "status")
@@ -153,6 +160,7 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
       "includeNewlyCreatedBuckets",
       "skipVerificationAndIngest",
       "retentionPeriodDays",
+      "activityDataRetentionPeriodDays",
       "link",
       "identity",
       "status",
@@ -196,6 +204,8 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     if let value = try container.decodeIfPresent(Swift.Int32.self, forKey: .retentionPeriodDays) {
       self.retentionPeriodDays = value
     }
+    self.activityDataRetentionPeriodDays = try container.decodeIfPresent(
+      Swift.Int32.self, forKey: .activityDataRetentionPeriodDays)
     self.link = try container.decodeIfPresent(DatasetConfig.Link.self, forKey: .link)
     self.identity = try container.decodeIfPresent(Identity.self, forKey: .identity)
     self.status = try container.decodeIfPresent(GoogleRpc.Status.self, forKey: .status)
@@ -305,6 +315,8 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     try container.encode(self.includeNewlyCreatedBuckets, forKey: .includeNewlyCreatedBuckets)
     try container.encode(self.skipVerificationAndIngest, forKey: .skipVerificationAndIngest)
     try container.encode(self.retentionPeriodDays, forKey: .retentionPeriodDays)
+    try container.encodeIfPresent(
+      self.activityDataRetentionPeriodDays, forKey: .activityDataRetentionPeriodDays)
     try container.encodeIfPresent(self.link, forKey: .link)
     try container.encodeIfPresent(self.identity, forKey: .identity)
     try container.encodeIfPresent(self.status, forKey: .status)
@@ -352,6 +364,7 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   public struct SourceProjects: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
+    /// Optional. The list of project numbers to include in the dataset.
     public var projectNumbers: [Swift.Int64] = []
 
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -511,6 +524,7 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   public struct CloudStorageLocations: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
+    /// Optional. The list of Cloud Storage locations.
     public var locations: [Swift.String] = []
 
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -591,6 +605,7 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   public struct CloudStorageBuckets: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
+    /// Optional. The list of Cloud Storage buckets.
     public var cloudStorageBuckets: [DatasetConfig.CloudStorageBuckets.CloudStorageBucket] = []
 
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -650,6 +665,7 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     public struct CloudStorageBucket: Codable, Equatable, GoogleWKT._AnyPackable,
       Sendable
     {
+      /// Cloud Storage bucket name or regex pattern.
       public var cloudStorageBucket: CloudStorageBucketOneOf? = nil
 
       @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -730,6 +746,7 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
         }
       }
 
+      /// Cloud Storage bucket name or regex pattern.
       public enum CloudStorageBucketOneOf: Equatable, Sendable {
         /// Cloud Storage bucket name.
         case bucketName(Swift.String)
@@ -1505,13 +1522,17 @@ public struct DatasetConfig: Codable, Equatable, GoogleWKT._AnyPackable,
 
   /// Cloud Storage locations to include or exclude.
   public enum CloudStorageLocationsOneOf: Equatable, Sendable {
+    /// Cloud Storage locations to include in the dataset.
     indirect case includeCloudStorageLocations(DatasetConfig.CloudStorageLocations)
+    /// Cloud Storage locations to exclude from the dataset.
     indirect case excludeCloudStorageLocations(DatasetConfig.CloudStorageLocations)
   }
 
   /// Cloud Storage buckets to include or exclude.
   public enum CloudStorageBucketsOneOf: Equatable, Sendable {
+    /// Cloud Storage buckets to include in the dataset.
     indirect case includeCloudStorageBuckets(DatasetConfig.CloudStorageBuckets)
+    /// Cloud Storage buckets to exclude from the dataset.
     indirect case excludeCloudStorageBuckets(DatasetConfig.CloudStorageBuckets)
   }
 

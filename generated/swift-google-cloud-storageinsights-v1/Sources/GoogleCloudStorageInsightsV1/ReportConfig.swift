@@ -16,39 +16,41 @@
 
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Message describing ReportConfig object. ReportConfig is the configuration to
-/// generate reports.
-/// See
-/// https://cloud.google.com/storage/docs/insights/using-inventory-reports#create-config-rest
-/// for more details on how to set various fields.
-/// Next ID: 12
+/// Message describing the `ReportConfig` object. `ReportConfig` is the
+/// configuration used to generate inventory reports. For information about
+/// how to set various fields, see [Create an inventory report
+/// configuration](https://cloud.google.com/storage/docs/insights/using-inventory-reports#create-report-config).
 public struct ReportConfig: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// name of resource. It will be of form
-  /// projects/<project>/locations/<location>/reportConfigs/<report-config-id>.
+  /// Identifier. Name of resource.
+  ///
+  /// Format:
+  /// `projects/{project_id}/locations/{location}/reportConfigs/{report-config-id}`.
   public var name: Swift.String = Swift.String()
 
-  /// Output only. [Output only] Create time stamp
+  /// Output only. The UTC time at which the inventory report configuration was
+  /// created. This is auto-populated.
   public var createTime: GoogleWKT.WKTTimestamp? = nil
 
-  /// Output only. [Output only] Update time stamp
+  /// Output only. The UTC time at which the inventory report configuration was
+  /// updated. This is auto-populated.
   public var updateTime: GoogleWKT.WKTTimestamp? = nil
 
-  /// The frequency of report generation.
+  /// Optional. The frequency of the inventory report generation.
   public var frequencyOptions: FrequencyOptions? = nil
 
-  /// Labels as key value pairs
+  /// Optional. Labels as key value pairs
   public var labels: [Swift.String: Swift.String] = [:]
 
-  /// User provided display name which can be empty and limited to 256 characters
-  /// that is editable.
+  /// Optional. User provided display name that can be empty and limited to 256
+  /// characters that is editable..
   public var displayName: Swift.String = Swift.String()
 
-  /// Format in which report will be published.
+  /// Format in which the inventory report is generated.
   public var reportFormat: ReportFormatOneOf? = nil
 
-  /// Configuration options for report contents.
+  /// Configuration options for inventory report contents.
   public var reportKind: ReportKindOneOf? = nil
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -189,7 +191,7 @@ public struct ReportConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     }
   }
 
-  /// Format in which report will be published.
+  /// Format in which the inventory report is generated.
   public enum ReportFormatOneOf: Equatable, Sendable {
     /// Options for CSV formatted reports.
     indirect case csvOptions(CSVOptions)
@@ -197,9 +199,9 @@ public struct ReportConfig: Codable, Equatable, GoogleWKT._AnyPackable,
     indirect case parquetOptions(ParquetOptions)
   }
 
-  /// Configuration options for report contents.
+  /// Configuration options for inventory report contents.
   public enum ReportKindOneOf: Equatable, Sendable {
-    /// Report for exporting object metadata.
+    /// Options for including object metadata in an inventory report.
     indirect case objectMetadataReportOptions(ObjectMetadataReportOptions)
   }
 
