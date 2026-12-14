@@ -89,14 +89,17 @@ public enum WriteObjectError: Error, Sendable, CustomStringConvertible,
   ///     session URI expired.
   /// - `.binding(let bindingError)`: The destination bucket name could not be bound into a valid
   ///   request URL path (for example, an empty name, `.` or `..`, or a bucket name containing `/`).
-  /// - `.io(let ioError)` on single-shot uploads: Uploads with a known size smaller than
-  ///   ``WriteObjectOptions/resumableUploadThreshold`` (8 MB by default) use single-shot multipart
-  ///   uploads. Without an `ifGenerationMatch` precondition, single-shot uploads are treated as
-  ///   non-idempotent and are not automatically retried on transient errors. Supply
+  /// - `.io(let ioError)` on single-shot uploads or stalled transfers: ``TransferStalledError`` appears
+  ///   here when a stalled transfer exhausts its resume limit or cannot be retried. Uploads with a
+  ///   known size smaller than ``WriteObjectOptions/resumableUploadThreshold`` (8 MB by default) use
+  ///   single-shot multipart uploads; without an `ifGenerationMatch` precondition, they are treated
+  ///   as non-idempotent and are not automatically retried on transient errors or stalls. Supply
   ///   `ifGenerationMatch` on ``StoragePreconditions`` or set ``WriteObjectOptions/idempotent`` to
-  ///   `true` to enable automatic retries.
+  ///   `true` to enable automatic retries (or set ``WriteObjectOptions/resumableUploadThreshold`` to
+  ///   `0`; see <doc:ConfiguringTimeoutsAndResumption>).
   /// - `.exhausted(let exhaustedError)`: The configured ``WriteObjectOptions/resumePolicy`` was
-  ///   exhausted before the upload could finish.
+  ///   exhausted (for example, `.elapsedTime` from ``ResumePolicy/withTimeLimit(_:)``, which may wrap
+  ///   `.io(TransferStalledError)`) before the upload could finish.
   case requestError(RequestError)
 
   /// An error occurred while reading from or seeking the local write object source.

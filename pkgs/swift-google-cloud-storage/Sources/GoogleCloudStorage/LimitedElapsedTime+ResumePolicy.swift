@@ -56,7 +56,10 @@ extension ResumePolicy {
   ///
   /// Once elapsed time from ``ResumeState/start`` reaches `maximumDuration`, further resume
   /// attempts stop and fail with `GoogleGax.RequestError.exhausted(.elapsedTime(...))` (wrapped in
-  /// ``ReadObjectError`` or ``WriteObjectError`` by transfer operations).
+  /// ``ReadObjectError`` or ``WriteObjectError`` by transfer operations). See
+  /// <doc:ConfiguringTimeoutsAndResumption> for details:
+  ///
+  /// @Snippet(path: "ConfigureTimeouts", slice: "resumePolicy")
   ///
   /// - Parameter maximumDuration: The maximum wall-clock duration allowed from ``ResumeState/start``.
   /// - Returns: A decorated resume policy enforcing `maximumDuration`.
