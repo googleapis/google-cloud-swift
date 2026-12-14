@@ -81,7 +81,8 @@ operations on `StorageControlClient` throw `RequestError`.
 For detailed guidance on handling checksum mismatches, resuming interrupted
 downloads and uploads, choosing between `SeekableWriteObjectSource` and
 `WriteObjectSource`, and using preconditions for idempotent retries, see the
-[Troubleshooting Guide](Sources/GoogleCloudStorage/GoogleCloudStorage.docc/Troubleshooting.md).
+[Troubleshooting Guide](Sources/GoogleCloudStorage/GoogleCloudStorage.docc/Troubleshooting.md)
+and [Configuring Timeouts and Resumption](Sources/GoogleCloudStorage/GoogleCloudStorage.docc/ConfiguringTimeoutsAndResumption.md).
 
 For questions, bug reports, or feature requests, please open an issue in the
 [google-cloud-swift](https://github.com/googleapis/google-cloud-swift/issues) repository.
