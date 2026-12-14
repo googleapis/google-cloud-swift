@@ -1,80 +1,132 @@
-# External Account Credentials (Workload & Workforce Identity Federation) for Swift
+# External Account Credentials for Swift
 
 ## Problem Statement
 
-Customers deploying Swift services outside Google Cloud—such as on AWS, Azure, Kubernetes clusters, GitHub Actions, or on-premises identity brokers—need to authenticate with Google Cloud without exporting and managing long-lived service account key files. Today, `GoogleAuth` (`pkgs/swift-google-auth`) supports only a programmatic `ExternalAccountConfig` with a caller-supplied `SubjectTokenProvider` performing direct STS token exchange. Application Default Credentials (`ADC.resolve()`) rejects standard `gcloud`-generated `"external_account"` JSON files, built-in file/URL/AWS/executable credential sources do not exist, service account impersonation after STS exchange is unimplemented, and `ExternalAccountConfig` lacks a dedicated `quotaProjectID` (instead emitting `workforcePoolUserProject` as `x-goog-user-project`, diverging from Go, Python, Java, and Rust). We need complete native Swift support for [AIP-4117](https://google.aip.dev/auth/4117) External Account Credentials that integrates cleanly with universe domains, ADC, and Swift 6 strict concurrency.
+Customers running Swift services outside Google Cloud—such as on AWS, Azure, Kubernetes clusters, GitHub Actions, or on-premises identity brokers—need to authenticate with Google Cloud without exporting and managing long-lived service account keys. Google Cloud provides external account credentials to exchange third-party identities for short-lived Google access tokens. Right now, `google-cloud-swift` can only exchange a token when an application writes its own token-fetching code, and it cannot load standard `gcloud` configuration files or impersonate service accounts afterward. We need complete native Swift support for external account credentials so customers can authenticate out of the box across external environments and custom universe domains.
 
 ### Non-Goals
 
-- **X.509 / mTLS certificate-sourced credentials (`credential_source.certificate`):** Recognized during JSON decoding and rejected explicitly with `CredentialsError.notSupported`; mTLS transport configuration is deferred.
-- **External Account Authorized User (`"type": "external_account_authorized_user"`):** Separate 3LO workforce user refresh-token credential type, deferred to its own design.
-- **Interactive Pluggable Auth mode (`GOOGLE_EXTERNAL_ACCOUNT_INTERACTIVE=1`):** The SDK always invokes pluggable auth executables non-interactively (`GOOGLE_EXTERNAL_ACCOUNT_INTERACTIVE=0`); interactive timeout and revocation are out of scope.
-- **Trust Boundary / Regional Access Boundary lookup:** Deferred to a separate cross-provider auth design.
-- **Custom programmatic `AWSSecurityCredentialsProvider` protocol:** Can be added as a non-breaking enhancement on `AWSCredentialSource` later if requested.
+- **Certificate-based (X.509 / mTLS) authentication:** Supporting mutual TLS client certificates as an external credential source is out of scope.
+- **External account authorized user credentials:** Three-legged OAuth refresh tokens for interactive workforce users are a separate credential type and out of scope here.
+- **Interactive executable prompts:** Running external credential commands in interactive mode, along with interactive timeouts and token revocation, is out of scope.
+- **Trust Boundary and Regional Access Boundary lookups:** Fetching and enforcing access boundaries belongs in a separate cross-provider design.
+- **Custom programmatic AWS credential providers:** Letting callers plug a custom Swift callback into the AWS source is left for future work if demand arises.
 
 ## Solution Overview
 
-We are extending `ExternalAccountConfig` and `ExternalAccountCredentials` in `GoogleAuth` to support the full [AIP-4117](https://google.aip.dev/auth/4117) credential lifecycle: five credential sources (programmatic, local file, HTTP/HTTPS URL, AWS `aws1` with IMDSv2 and SigV4, and Pluggable Auth executables), optional post-STS service account impersonation, programmatic JSON parsing via `ExternalAccountConfig(configurationJSON:)`, and automatic `"external_account"` resolution in `ADC.resolve()` (including nested sources inside `"impersonated_service_account"`).
+We are extending `GoogleAuth`, the authentication package in `google-cloud-swift`, with built-in external account credential sources, JSON configuration parsing, Application Default Credentials (ADC) discovery, and optional service account impersonation.
 
-Each credential source resolves a third-party subject token and exchanges it at Google's Security Token Service ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)). When service account impersonation is configured, the STS token is requested with the least-privilege `https://www.googleapis.com/auth/iam` scope, cached independently, and chained into `ImpersonatedCredentials` (`:generateAccessToken`) to mint short-lived tokens for the target service account. Outgoing billing/quota attribution (`x-goog-user-project`) is controlled strictly by `quotaProjectID`, decoupled from STS's `workforcePoolUserProject`.
+Applications can supply a standard external account JSON file through ADC, load that JSON directly in code, or build a configuration programmatically. Regardless of how it is configured, every credential follows the same pipeline: obtain a third-party identity token, exchange it at Google's Security Token Service (STS) for a federated Google token, and optionally use that federated token to impersonate a Google Cloud service account.
 
 ```mermaid
 flowchart LR
-    Config["ADC, JSON, or Programmatic Config"] --> Source["SubjectTokenProvider (File / URL / AWS / Exec / Custom)"]
-    Source -->|"subject_token"| STS["STS Exchange (STS TokenCache)"]
-    STS -->|"Direct"| Direct["AuthHeaders (Authorization + quotaProjectID)"]
-    STS -->|"Impersonated (iam scope)"| IAM["ImpersonatedCredentials (SA TokenCache)"]
-    IAM --> ImpOut["AuthHeaders (Authorization + quotaProjectID)"]
+    Config["ADC, JSON, or code config"] --> Source["Obtain third-party token"]
+    Source --> STS["Exchange at Google STS"]
+    STS -- "Direct" --> Out["Attach request headers"]
+    STS -- "With impersonation" --> IAM["Impersonate service account"]
+    IAM --> Out
 ```
+
+We support five ways to obtain the third-party token: a caller-supplied callback, a local file, an HTTP endpoint, AWS credentials, or an external executable command. All five work with custom Google Cloud universe domains and honor project-level billing attribution.
 
 ## Background
 
-`GoogleAuth` already provides the core building blocks required by AIP-4117: `_UniverseDomain` and `AuthServiceEndpoint` for universe-aware endpoint construction and validation (see [universe_domain.md](universe_domain.md) and [endpoint_resolution.md](endpoint_resolution.md)), `STSHandler` for RFC 8693 form-encoded token exchange, `ImpersonatedCredentials` for IAM Credentials `:generateAccessToken`, `TokenCache` with `ClassifiedAuthError` disposition latching, `AuthHTTPClient` with redirects disallowed and a 1 MB response cap, and `RetryEngine` for transient HTTP retries.
+Google Cloud offers two federation models under [AIP-4117](https://google.aip.dev/auth/4117), the standard specification for external account credentials:
 
-Sibling Google Cloud auth libraries (`google-cloud-go`, `google-auth-library-python`, `google-auth-library-java`, and `google-cloud-rust`) establish several important conventions that guide this design:
+- **Workload Identity Federation** lets non-Google workloads (such as AWS compute instances, Azure VMs, Kubernetes pods, or CI runners) authenticate using tokens from their host environment.
+- **Workforce Identity Federation** lets external corporate identity providers (such as Okta or Azure AD) authenticate users directly.
 
-- **Strict project separation:** All four sibling SDKs treat `workforce_pool_user_project` strictly as an STS `options.userProject` parameter (when client authentication is absent) and never emit it as `x-goog-user-project`, leaving `x-goog-user-project` solely to `quota_project_id`.
-- **Lazy IMDSv2 and structural URL validation:** Rather than imposing a brittle link-local host allowlist on AWS IMDS URLs (which breaks `kube2iam` and local emulators), Go, Python, and Rust validate URL structure and fetch an IMDSv2 session token lazily only when an IMDS call is actually required.
-- **Defense in depth for Pluggable Auth:** Checking `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1` before touching `output_file` (following AIP-4117 and Python) prevents untrusted JSON configurations from probing local files when executables are disabled, while shell-free `Foundation.Process` execution avoids command injection.
+In both models, the client sends a third-party "subject token" to Google's Security Token Service using OAuth 2.0 Token Exchange ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)). Optionally, the client then passes the federated STS token to the IAM Credentials API to mint a short-lived token for a specific Google Cloud service account.
+
+In `google-cloud-swift`, `GoogleAuth` already provides programmatic direct STS exchange through `ExternalAccountConfig`, along with shared plumbing for universe-aware endpoints (see [universe_domain.md](universe_domain.md) and [endpoint_resolution.md](endpoint_resolution.md)), service account impersonation, HTTP retries, and token caching. Today, ADC doesn't recognize `"external_account"` JSON files, no built-in credential sources exist, and post-STS impersonation isn't wired up.
+
+Existing `GoogleAuth` code also emits `workforcePoolUserProject` as the `x-goog-user-project` HTTP header because no separate quota project field existed yet. All four sibling Google Cloud auth libraries (Go, Python, Java, and Rust) keep those two concepts strictly separate: `workforce_pool_user_project` goes only to STS for workforce pool authorization, while `quota_project_id` controls the outgoing `x-goog-user-project` billing header.
 
 ## Detailed Design
 
-We organize the design from public configuration down through token exchange, credential sources, universe-domain handling, and error semantics. The exhaustive Swift 6 signatures, JSON wire schema, disambiguation rules, SigV4 canonicalization steps, error latching table, and verification matrix live in the accompanying specification at [doc/design/external_account_spec.md](external_account_spec.md).
+We organize the design in the order a request moves through `GoogleAuth`, starting with how callers configure credentials, moving through each token source and impersonation, and ending with universe domains, project attribution, and error handling. The exhaustive Swift 6 type signatures, wire schemas, signing steps, and test matrix live in the accompanying specification at [doc/design/external_account_spec.md](external_account_spec.md).
 
-### Public Configuration Model
+### Configuring External Accounts
 
-All new public APIs extend `ExternalAccountConfig` in `GoogleAuth` following [howto-guide-handwritten-client-api.md](../contributor/howto-guide-handwritten-client-api.md): struct-wrapped enum cases (making future optional fields non-breaking), unrepresentable invalid states, no `Codable` on hand-written config structs, fluent `.with(_:)` builders, and uniformly cased acronyms (`quotaProjectID`, `environmentID`, `imdsV2SessionTokenURL`).
+External account credentials are easy to misconfigure if callers can combine conflicting options. We extend `ExternalAccountConfig` using typed structs and enums so invalid combinations cannot be represented in Swift.
 
-| Addition | Purpose |
-| :--- | :--- |
-| `CredentialSource` cases (`.file`, `.url`, `.aws`, `.executable`) | Struct-wrapped sources alongside `.programmatic(subjectTokenProvider:)`. |
-| `ServiceAccountImpersonation` (`Target`: `.principal` / `.url`) | Post-STS IAM impersonation with `delegates` and `lifetime`; mutually exclusive target forms prevent conflicting configuration. |
-| `quotaProjectID: String?` | Outgoing `x-goog-user-project` billing/quota header, strictly separate from `workforcePoolUserProject`. |
-| `ExternalAccountConfig(configurationJSON: Data) throws` | Parses standard AIP-4117 `"type": "external_account"` JSON payloads for programmatic use and ADC. |
-| `SubjectTokenType.saml2`, `.aws4Request` | Standard RFC 8693 / AWS subject token type URNs alongside `.jwt` and `.idToken`. |
+Each new credential source wraps its settings in a dedicated struct (`FileCredentialSource`, `URLCredentialSource`, `AWSCredentialSource`, `ExecutableCredentialSource`) instead of flat enum tuple payloads. That keeps future optional fields source-compatible and gives each source a place to enforce redaction and defaults. Similarly, we model post-STS impersonation with a nested `ServiceAccountImpersonation` struct whose `Target` enum accepts either a service account principal or an explicit endpoint URL, never both.
 
-### Two-Tier Impersonation and Token Caching
+Programmatic initializers never throw. We validate configuration values when constructing the credential provider. None of the new configuration structs conform to `Codable`, keeping our public API decoupled from the wire JSON format.
 
-When `serviceAccountImpersonation` is configured, `ExternalAccountCredentials` delegates to an internal `.impersonated(ImpersonatedCredentials)` backend instead of `.direct(TokenCache)`. The inner STS provider requests only `https://www.googleapis.com/auth/iam`, holds its own `TokenCache` (typically valid for 1 hour), and emits only `Authorization` headers (never `x-goog-user-project`) to IAM Credentials. The outer `ImpersonatedCredentials` holds a second `TokenCache` for the target service account token (which may have a shorter `lifetime`, such as 10 minutes), requests the caller's target `scopes`, and attaches `quotaProjectID` on outgoing Google Cloud API requests. Reusing `ImpersonatedCredentials` avoids duplicating IAM HTTP/retry/validation logic and prevents short-lived impersonated token refreshes from redundantly querying AWS IMDS or spawning executables while the STS token remains valid.
+### Loading JSON Files and ADC
 
-### Credential Sources
+Most customers generate external account configs with `gcloud iam workload-identity-pools create-cred-config` and hand the JSON file to their service through `GOOGLE_APPLICATION_CREDENTIALS`. We support both automatic discovery and explicit loading with a single parser.
 
-- **File & URL sources:** `FileSubjectTokenProvider` re-reads the configured file on every token refresh (supporting rotated Kubernetes projected tokens) with a 1 MB read cap. `URLSubjectTokenProvider` executes `GET` requests with validated custom headers (rejecting CR/LF/NUL scalars) over `AuthHTTPClient` and `RetryEngine`. Both share a format parser supporting plain UTF-8 `.text` (trimmed) and `.json(subjectTokenFieldName:)` via `GoogleWKT.WKTStruct`, without ever echoing raw payloads in errors.
-- **JSON & ADC integration:** `ExternalAccountConfig(configurationJSON:)` decodes AIP-4117 JSON and disambiguates `credential_source` in standard order (`environment_id` → `executable` → `certificate` → `file` → `url`). `ExternalAccountParser` registers `"external_account"` in `CredentialParserRegistry` so `ADC.resolve()` supports top-level external account files as well as `"external_account"` nested inside `"impersonated_service_account"` `source_credentials`.
-- **AWS (`aws1` / IMDSv2 / SigV4):** `AWSSubjectTokenProvider` checks AWS environment variables (`AWS_REGION`/`AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`) before falling back to EC2 IMDS. When any IMDS call is needed and `imdsV2SessionTokenURL` is set, it lazily issues one `PUT` for a session token and reuses it across region and role-credential `GET`s. `AWSSigV4Signer` (backed by `apple/swift-crypto`) deterministically signs a `POST` `GetCallerIdentity` request—including `x-goog-cloud-target-resource` (`audience`) in `SignedHeaders`—and percent-encodes the resulting JSON envelope as the STS `subject_token`.
-- **Executable (Pluggable Auth):** `ExecutableSubjectTokenProvider` enforces `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1` first, checks any configured `output_file` for an unexpired v1 JSON cache hit (treating expired or `success: false` cache files as stale, and malformed cache files as permanent parse errors), and otherwise launches the command without a shell via `ProcessExecutableRunner`. The runner executes off the Swift cooperative thread pool, drains stdout and stderr concurrently up to 1 MB each, tracks the child PID under `Synchronization.Mutex` (zero `@unchecked Sendable`), and sends `SIGTERM` with a 100 ms `SIGKILL` escalation on timeout or task cancellation (guarding against Linux `libdispatch` worker threads masking `SIGTERM`).
+We add `ExternalAccountConfig(configurationJSON:)` to parse standard AIP-4117 JSON files into the same struct used programmatically, so callers can inspect or tweak decoded fields with `.with { ... }` before building credentials. We also register an `"external_account"` parser in ADC so `ADC.resolve()` loads top-level files and `"external_account"` entries nested inside `"impersonated_service_account"` files.
 
-### Universe Domain and Project Attribution
+When a JSON `credential_source` includes more than one source key, we disambiguate them in AIP-4117 order: AWS environment, executable, certificate (rejected as unsupported), file, and finally URL. Following AIP-4117, a local file always takes precedence over a URL when both are present.
 
-`GoogleAuth` never reads `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (which belongs strictly to transport clients per [universe_domain.md](universe_domain.md)). Programmatic configs resolve `_UniverseDomain.resolveAuth(configured: config.universeDomain)`, while ADC allows explicit `ADCConfig.universeDomain` to override JSON `"universe_domain"` (and rejects conflicts across nested impersonated configurations). Omitted or empty `token_url` resolves dynamically via `AuthServiceEndpoint.service("sts", path: "/v1/token")`; any non-empty `token_url` or `service_account_impersonation_url` is validated via `AuthServiceEndpoint.fixed(...)` (`https`-only) and sent verbatim without universe substitution. External URLs (`credential_source.url`) and AWS endpoints (`sts.{region}.amazonaws.com`, EC2 IMDS) never undergo Google universe-domain substitution. For Pluggable Auth, `GOOGLE_EXTERNAL_ACCOUNT_IMPERSONATED_EMAIL` is parsed from the URL path in a host-agnostic manner so it works across custom universes, `.rep.` endpoints, and proxies.
+### File and URL Token Sources
 
-### Error Classification, Latching, and Secret Hygiene
+Workloads on Kubernetes typically receive short-lived OpenID Connect (OIDC) tokens written to a projected volume on disk, while Azure VMs and GitHub Actions fetch tokens over HTTP from a local metadata or OIDC endpoint.
 
-Every failure integrates with `ClassifiedAuthError` / `TokenErrorDisposition`: configuration/parse errors, unsupported sources, missing files, and non-retryable HTTP 4xx responses are `.permanent` and latch in `TokenCache` so repeated `headers()` or `accessToken()` calls fail immediately without redundant I/O, HTTP, or subprocess calls. Transient HTTP 408/429/5xx errors and runtime executable failures (timeout, non-zero exit, `success: false`, expired token) are `.retryable` and never latch; Swift `Task` cancellation propagates as `.uncached` `CancellationError`. `ClientAuthentication`, `URLCredentialSource`, `URLSubjectTokenProvider`, `ExternalAccountData`, and `ExecutableSubjectTokenProvider` redact secrets, headers, environment maps, and raw token bodies across `description`, `debugDescription`, and error messages.
+For local files, we re-read the file from disk on every token refresh so rotated tokens are picked up automatically. We cap reads at 1 MB to avoid unbounded memory use on misconfigured paths.
+
+For HTTP endpoints, we allow both `http` and `https` (since Azure's Instance Metadata Service uses link-local HTTP), disable redirects, retry transient HTTP failures, and reject malformed URLs or headers containing control characters. Both file and URL sources share a format parser that extracts either trimmed plain text or a named string field from a JSON object without echoing raw payloads in error messages.
+
+### AWS Credentials
+
+Workloads on EC2, EKS, and Lambda do not receive an OIDC token file. Instead, Google Cloud accepts a signed AWS `GetCallerIdentity` request as the subject token so Google STS can verify the caller's AWS identity directly.
+
+We check standard AWS environment variables first for the region and temporary AWS credentials. Only when at least one value is missing do we query the EC2 Instance Metadata Service (IMDS). If an IMDSv2 session token URL (`imdsV2SessionTokenURL`) is configured and an IMDS call is actually needed, we lazily fetch one session token and reuse it across the region, IAM role, and credential requests in that refresh.
+
+We validate metadata URL structure only, matching Go, Python, and Rust. Restricting metadata URLs to link-local IP addresses would break container proxies like `kube2iam` and local emulators. When IMDS returns an availability zone like `us-east-1b`, we strip the trailing zone letter to obtain the AWS region (`us-east-1`).
+
+We then sign a `POST` request to the regional AWS STS endpoint using AWS Signature Version 4 (SigV4) via `apple/swift-crypto`, including the Google audience in the `x-goog-cloud-target-resource` signed header. Finally, we serialize the signed URL, method, and headers into a deterministic JSON envelope and percent-encode it as the STS subject token.
+
+### Executable Credentials (Pluggable Auth)
+
+Customers using custom on-premises identity brokers rely on Pluggable Auth, where the SDK runs a local command that prints a version 1 JSON token response to stdout. Because executing arbitrary commands from a JSON file carries real security risk, we treat safety as the primary constraint.
+
+Before touching any cached output file or launching a process, we check whether the `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES` environment variable is set to `"1"`. Checking this gate first prevents an untrusted JSON file from probing local paths while executables are disabled.
+
+If an `output_file` path is configured and already holds a valid, unexpired v1 token, we reuse it without spawning the command. We treat expired or unsuccessful cache files as stale and run the command again, while malformed cache files fail permanently per AIP-4117.
+
+When we do run the command, we split quoted arguments in Swift and launch the binary directly via `Foundation.Process`—never through `/bin/sh`—passing the standard AIP-4117 environment variables. We run the process off the Swift cooperative thread pool, drain stdout and stderr concurrently up to 1 MB each to avoid pipe deadlocks, and enforce timeouts between 5 and 120 seconds. On timeout or Swift task cancellation, we send `SIGTERM` and escalate to `SIGKILL` after 100 ms so a child process that ignores or inherits a masked `SIGTERM` on Linux still exits promptly.
+
+### Two-Tier Impersonation and Caching
+
+Many workloads cannot access Google Cloud resources directly as a federated identity. Instead, they exchange their external token for a federated STS token and then impersonate a Google Cloud service account.
+
+Rather than combining STS and IAM calls behind a single cache, we compose two independent caches. The inner layer exchanges the subject token at STS using only the least-privilege `https://www.googleapis.com/auth/iam` scope and caches that STS token (usually valid for an hour). The outer layer wraps the inner STS provider in our existing impersonation provider, which caches the target service account token separately with the caller's scopes, delegates, and configured lifetime.
+
+This two-tier design has two clear benefits. First, when a shorter-lived impersonated token expires or retries a transient IAM error, we reuse the cached STS token instead of repeating AWS metadata calls, file reads, or executable runs. Second, we reuse all existing impersonation endpoint validation, retries, and universe checks without duplicating them.
+
+### Universe Domains and Endpoints
+
+In Sovereign Cloud and Google Cloud Dedicated (GCD) environments, credentials and APIs live outside `googleapis.com`, and sending a token to the wrong universe risks credential leakage.
+
+`GoogleAuth` never reads the `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable, which belongs strictly to client transports per [universe_domain.md](universe_domain.md). Programmatic configs resolve their universe domain directly (defaulting to `googleapis.com`), while ADC lets an explicit `ADCConfig.universeDomain` override the JSON `"universe_domain"` field and rejects conflicts in nested impersonated files.
+
+When a caller omits `tokenURL` (or leaves JSON `"token_url"` empty), we construct `https://sts.<universe>/v1/token` dynamically. We validate any explicit `tokenURL` or `service_account_impersonation_url` as an `https` URL and send it verbatim without universe substitution or `Host` rewriting. External URLs and AWS endpoints never undergo Google universe substitution, and for Pluggable Auth we extract the impersonated service account email from the URL path without assuming a `googleapis.com` host.
+
+### Quota Project vs. Workforce Pool User Project
+
+Billing attribution and workforce pool authorization serve different purposes, so we keep their fields strictly separate:
+
+- We validate `workforcePoolUserProject` against workforce pool audiences and send it only inside the STS request body (when OAuth client authentication is absent). We never send it as an HTTP header.
+- `quotaProjectID` controls the outgoing `x-goog-user-project` HTTP header on Google Cloud API calls in both direct and impersonated modes. In ADC, `GOOGLE_CLOUD_QUOTA_PROJECT` overrides `ADCConfig.quotaProjectID`, which overrides JSON `quota_project_id`.
+- The intermediate STS-to-IAM impersonation request sends only the `Authorization` header and never attaches `x-goog-user-project`.
+
+Dropping the pre-1.0 fallback that emitted `workforcePoolUserProject` as `x-goog-user-project` aligns Swift with Go, Python, Java, and Rust.
+
+### Error Caching
+
+A misconfigured credential (such as a missing file, disabled executable gate, malformed JSON, or HTTP `403` from IMDS, STS, or IAM) will not succeed on retry. We classify these failures as permanent so the token cache latches them and subsequent requests fail immediately without repeating disk, network, or subprocess work. Transient HTTP errors (`408`, `429`, `5xx`) and runtime executable failures (timeouts, non-zero exits, expired output) stay retryable and never latch. Task cancellation propagates directly as `CancellationError`.
+
+### Secret Hygiene
+
+Credential configurations often contain OAuth client secrets, bearer tokens in custom HTTP headers, or environment maps that hold unrelated process secrets. To keep these values out of logs and crash dumps, our configuration and provider types implement custom `description` and `debugDescription` strings that redact secret values and omit process environments. Error messages never include raw subject tokens or 2xx response bodies. We also warn callers on `ExternalAccountConfig(configurationJSON:)` to validate URLs, file paths, and commands before loading configs from untrusted sources.
 
 ### Formal Specification
 
-The complete normative specification is committed in the repository at [doc/design/external_account_spec.md](external_account_spec.md). It defines exact Swift 6 type signatures, JSON schema and disambiguation rules, SigV4 and Pluggable Auth mechanics, error latching semantics, and the required verification matrix.
+The complete normative specification lives at [doc/design/external_account_spec.md](external_account_spec.md). It defines exact Swift 6 type signatures, JSON schemas, SigV4 canonicalization rules, error classification tables, and the required verification matrix.
 
 ## Worked Examples
 
@@ -89,7 +141,7 @@ let config = try ExternalAccountConfig(configurationJSON: jsonData).with {
 let credentials = try Credentials(configuration: .externalAccount(config))
 ```
 
-### Kubernetes Projected Token + Impersonation in a Custom Universe
+### Kubernetes Projected Token with Impersonation in a Custom Universe
 
 ```swift
 let config = ExternalAccountConfig(
@@ -111,19 +163,19 @@ let credentials = try Credentials(configuration: .externalAccount(config))
 
 | Configuration | Resolved STS URL | Resolved IAM URL | STS `options.userProject` | Outgoing `x-goog-user-project` |
 | :--- | :--- | :--- | :--- | :--- |
-| Direct WIF, default universe, `quotaProjectID = "q"` | `https://sts.googleapis.com/v1/token` | N/A | None | `"q"` |
-| Impersonated WIF (`.principal`), universe `"apis-tpclp.goog"` | `https://sts.apis-tpclp.goog/v1/token` | `https://iamcredentials.apis-tpclp.goog/v1/...:generateAccessToken` | None | `quotaProjectID` (none on STS→IAM hop) |
-| Workforce pool, `workforcePoolUserProject = "wp"`, `quotaProjectID = nil` | `https://sts.googleapis.com/v1/token` | N/A | `"wp"` (when no `clientAuthentication`) | None |
-| Custom `tokenURL = https://sts.proxy.example/v1/token`, universe `"apis-tpclp.goog"` | `https://sts.proxy.example/v1/token` (verbatim) | Per `ServiceAccountImpersonation.Target` | Per workforce rules | `quotaProjectID` |
+| Direct workload pool, default universe, `quotaProjectID = "q"` | `https://sts.googleapis.com/v1/token` | N/A | None | `"q"` |
+| Impersonated workload pool (`.principal`), universe `"apis-tpclp.goog"` | `https://sts.apis-tpclp.goog/v1/token` | `https://iamcredentials.apis-tpclp.goog/v1/...:generateAccessToken` | None | `quotaProjectID` (omitted on STS→IAM hop) |
+| Workforce pool, `workforcePoolUserProject = "wp"`, `quotaProjectID = nil` | `https://sts.googleapis.com/v1/token` | N/A | `"wp"` (without client auth) | None |
+| Custom `tokenURL = https://sts.proxy.example/v1/token`, universe `"apis-tpclp.goog"` | `https://sts.proxy.example/v1/token` (verbatim) | Per impersonation target | Per workforce rules | `quotaProjectID` |
 
 ## Alternatives Considered
 
 | Option | Pros | Cons | Verdict |
 | :--- | :--- | :--- | :--- |
-| **Separate `ExternalAccountJSONConfig` + new `CredentialsConfiguration` case** | Mirrors `ServiceAccountConfig(keyJSON:)` | Splits external account into two enum cases and prevents mutating decoded config with `.with(_:)` | Rejected in favor of `ExternalAccountConfig(configurationJSON:)` |
-| **Flat tuple associated values on `CredentialSource`** | Slightly shorter call sites for `.file` / `.url` | Breaking change to add optional fields later (Rule `I7`); no type to own header redaction | Rejected in favor of struct-wrapped cases |
-| **Flat impersonation properties on `ExternalAccountConfig`** | Avoids a nested struct | Allows both principal and URL targets or orphaned `delegates`/`lifetime` at compile time (Rule `I6`) | Rejected in favor of `ServiceAccountImpersonation` + `Target` enum |
-| **Substitute `{universe_domain}` templates in JSON `token_url`** | Matches internal constructor defaults in Python/Go | Not a standard `gcloud` JSON wire format; violates [endpoint_resolution.md](endpoint_resolution.md) fixed-URL rule | Rejected; only omitted/empty `token_url` uses `.service("sts", ...)` |
-| **Check `output_file` before `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1`** | Allows reading pre-populated caches without opt-in (Go/Rust) | Lets untrusted JSON probe arbitrary local files while executables are disabled | Rejected; follow AIP-4117 & Python gate-first order |
-| **Host allowlist (`169.254.169.254`) on AWS IMDS URLs** | Restricts metadata requests to link-local IPs | Breaks `kube2iam`, container proxies, and emulators; rejected by Go, Python, Rust | Rejected in favor of structural `http`/`https` validation |
-| **Fall back `x-goog-user-project` to `workforcePoolUserProject`** | Preserves pre-1.0 behavior | Diverges from Java, Python, Go, Rust and breaks consistency between direct and impersonated workforce flows | Rejected; clean pre-1.0 separation |
+| **Separate `ExternalAccountJSONConfig` + new `CredentialsConfiguration` case** | Mirrors `ServiceAccountConfig(keyJSON:)` | Splits external accounts across two enum cases and prevents tweaking decoded fields with `.with(_:)` | Rejected in favor of `ExternalAccountConfig(configurationJSON:)` |
+| **Flat tuple associated values on `CredentialSource`** | Slightly shorter call sites for `.file` and `.url` | Adding optional fields later becomes a breaking change, and there is no type to own header redaction | Rejected in favor of struct-wrapped source configs |
+| **Flat impersonation properties on `ExternalAccountConfig`** | Avoids a nested struct | Lets callers set both a principal and a URL, or orphaned delegates and lifetimes | Rejected in favor of `ServiceAccountImpersonation` with a `Target` enum |
+| **Substitute `{universe_domain}` templates in JSON `token_url`** | Matches internal constructor defaults in Python and Go | Not a standard `gcloud` JSON format, and conflicts with our verbatim fixed-URL policy | Rejected. Only omitted or empty `token_url` derives from the universe domain |
+| **Check `output_file` before `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1`** | Lets callers read pre-populated caches without opting into executables | Lets untrusted JSON probe arbitrary local files while executables are disabled | Rejected. Check the opt-in env var first per AIP-4117 and Python |
+| **Restrict AWS IMDS URLs to link-local hosts (`169.254.169.254`)** | Narrows metadata calls to standard EC2 IPs | Breaks `kube2iam`, container proxies, and local emulators, and is omitted by Go, Python, and Rust | Rejected in favor of structural `http`/`https` validation |
+| **Keep `workforcePoolUserProject` as a fallback for `x-goog-user-project`** | Preserves existing pre-1.0 behavior | Diverges from Go, Python, Java, and Rust and behaves inconsistently under impersonation | Rejected. Separate them cleanly pre-1.0 |
