@@ -370,13 +370,19 @@ final class ReadObjectCoordinator: Sendable {
     }
 
     _ = try await ensureInitialFetch()
-    if options.range?.isZeroBytes == true {
+    let isZeroRange = options.range?.isZeroBytes == true
+    let expectedTotal = lock.withLock { $0.resumeState.details.totalBytes }
+    if isZeroRange || expectedTotal == 0 {
       let (r, w) = lock.withLock { s -> (BodyStreamReader?, DownloadStallWatchdog?) in
         s.isFinished = true; s.attemptReporter = nil
         defer { s.bodyReader = nil; s.bodyWatchdog = nil }
         return (s.bodyReader, s.bodyWatchdog)
       }
       r?.cancel(); w?.stop()
+      if cancelled || Task.isCancelled { throw CancellationError() }
+      if expectedTotal == 0 && !isZeroRange {
+        try lock.withLock { try validateChecksumsAtEOFLocked(state: &$0) }
+      }
       return nil
     }
 
@@ -388,7 +394,11 @@ final class ReadObjectCoordinator: Sendable {
         if let chunk = try await pullNextChunk() {
           return chunk
         }
+        if cancelled || Task.isCancelled {
+          throw CancellationError()
+        }
         let watchdog = try lock.withLock { state -> DownloadStallWatchdog? in
+          if state.isCancelled { throw CancellationError() }
           try validateChecksumsAtEOFLocked(state: &state)
           state.isFinished = true
           let w = state.bodyWatchdog; state.bodyWatchdog = nil
@@ -657,9 +667,11 @@ final class ReadObjectCoordinator: Sendable {
       (
         reader: $0.bodyReader, watchdog: $0.bodyWatchdog, resume: $0.resumeState,
         bytes: $0.bytesReceived,
-        stall: $0.stallDetector.config.isEnabled ? $0.stallDetector.timeUntilStall() : nil
+        stall: $0.stallDetector.config.isEnabled ? $0.stallDetector.timeUntilStall() : nil,
+        isCancelled: $0.isCancelled
       )
     }
+    if snap.isCancelled || Task.isCancelled { throw CancellationError() }
     guard let reader = snap.reader else { return nil }
     let remainingTime = resumeLoop.remainingTime(state: snap.resume)
     if let remaining = remainingTime, remaining <= .zero { throw elapsedError(snap.bytes) }
@@ -719,7 +731,8 @@ final class ReadObjectCoordinator: Sendable {
     }
     let storage = ByteChunk(buffer)
     enum StepCheck {
-      case ok, stall(TransferStalledError), timedOut(DownloadStallWatchdog.TriggerReason)
+      case ok(clearStream: Bool), stall(TransferStalledError),
+        timedOut(DownloadStallWatchdog.TriggerReason)
     }
     let check = lock.withLock { s -> StepCheck in
       let total = s.resumeState.details.totalBytes
@@ -734,12 +747,18 @@ final class ReadObjectCoordinator: Sendable {
         if let triggered { return .timedOut(triggered) }
       }
       recordReceivedChunkLocked(storage, state: &s)
-      return .ok
+      return .ok(clearStream: isComplete && triggered != nil)
     }
     switch check {
-    case .ok: return storage
+    case .ok(let clearStream):
+      if clearStream { clearReaderAndWatchdogLocked() }
+      return storage
     case .stall(let stallError):
       clearReaderAndWatchdogLocked()
+      if let rem = resumeLoop.remainingTime(state: snap.resume), rem <= .zero {
+        lock.withLock { $0.isFinished = true }
+        throw elapsedError(snap.bytes)
+      }
       logTransferStall(logger: logger, phase: "read", error: stallError)
       reportStallOnAttempt()
       throw RequestError.io(stallError)
