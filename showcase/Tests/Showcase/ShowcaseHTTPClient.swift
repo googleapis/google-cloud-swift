@@ -15,6 +15,8 @@
 import AsyncHTTPClient
 @_spi(GoogleCloudInternal) import GoogleGax
 import struct NIOCore.TimeAmount
+import NIOHTTP1
+import NIOPosix
 import NIOSSL
 import Synchronization
 
@@ -45,7 +47,8 @@ final class ShowcaseHTTPClient: _HTTPClientProtocol, Sendable {
   private let recorded = Mutex(RecordedTLSHeaders())
 
   /// Creates a client trusting `caCertPEM` over HTTP/1.1, optionally restricting offered TLS
-  /// key-exchange `curves` (leaving `curves` `nil` preserves `NIOSSL`'s default curve list).
+  /// key-exchange `curves` (leaving `curves` `nil` preserves the platform TLS stack's default
+  /// curve list).
   init(caCertPEM: String, curves: [NIOTLSCurve]? = nil) throws {
     let certs = try NIOSSLCertificate.fromPEMBytes(Array(caCertPEM.utf8))
     var tlsConfiguration = TLSConfiguration.makeClientConfiguration()
@@ -58,7 +61,17 @@ final class ShowcaseHTTPClient: _HTTPClientProtocol, Sendable {
       redirectConfiguration: .disallow
     )
     config.httpVersion = .http1Only
-    self.inner = AsyncHTTPClient.HTTPClient(configuration: config)
+    if curves != nil {
+      // On macOS, `HTTPClient`'s default `NIOTransportServices` (`Network.framework`) backend
+      // ignores `tlsConfiguration.curves`. Use `MultiThreadedEventLoopGroup.singleton` so
+      // `NIOSSL` enforces explicit curve overrides on all platforms.
+      self.inner = AsyncHTTPClient.HTTPClient(
+        eventLoopGroup: MultiThreadedEventLoopGroup.singleton,
+        configuration: config
+      )
+    } else {
+      self.inner = AsyncHTTPClient.HTTPClient(configuration: config)
+    }
   }
 
   deinit {
