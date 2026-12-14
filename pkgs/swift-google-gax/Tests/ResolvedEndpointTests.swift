@@ -1350,7 +1350,7 @@ import Testing
   }
 
   @Test(arguments: [
-    // Percent-encoded segments across base path joins (leading slash, relative, encoded base).
+    // Percent-encoded segments across base path joins (leading slash, relative, empty, root, encoded base).
     (
       endpoint: "https://proxy.example.com:8443/prefix/" as String?,
       percentEncodedPath: "/path/to/folder%2Ffile.json",
@@ -1360,6 +1360,16 @@ import Testing
       endpoint: "https://proxy.example.com:8443/prefix/",
       percentEncodedPath: "v1/folder%2Ffile.json",
       want: "https://proxy.example.com:8443/prefix/v1/folder%2Ffile.json"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      percentEncodedPath: "",
+      want: "https://proxy.example.com:8443/prefix"
+    ),
+    (
+      endpoint: "https://proxy.example.com:8443/prefix/",
+      percentEncodedPath: "/",
+      want: "https://proxy.example.com:8443/prefix/"
     ),
     (
       endpoint: "https://proxy.example.com:8443/my%20prefix",
