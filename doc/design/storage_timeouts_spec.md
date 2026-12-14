@@ -107,6 +107,7 @@ Normative requirements for `TransferStallTimeout`:
 - `TransferStallTimeout` MUST NOT conform to `Codable` (`E5`).
 - `TransferStallTimeout.init` MUST NOT `throw` (`E3`, `E4`). Non-positive values (`minimumRateBytesPerSecond <= 0` or `timeout <= .zero`) MUST NOT be clamped to errors; they MUST evaluate to `isEnabled == false` and disable stall detection.
 - `minimumRateBytesPerSecond` MUST use `Int` (`I3`).
+- Docstrings on `TransferStallTimeout` MUST note that the `10 MiB/s` over `120` seconds default targets cloud and server deployments, and that callers on slower, edge, or heavily multiplexed links SHOULD configure `minimumRateBytesPerSecond` and `timeout` for their workload (or pass `TransferStallTimeout.disabled`).
 
 ### 2.2 `TransferStalledError`
 
@@ -223,6 +224,9 @@ public var stallTimeout: TransferStallTimeout? = nil
 `WriteObjectOptions.withDefaults(_ defaults: Self)` MUST resolve:
 - `copy.attemptTimeout = self.attemptTimeout ?? defaults.attemptTimeout`
 - `copy.stallTimeout = self.stallTimeout ?? defaults.stallTimeout ?? Self.defaultStallTimeout`
+
+Normative documentation requirements for `WriteObjectOptions`:
+- Docstrings on `WriteObjectOptions.stallTimeout` (and `WriteObjectOptions.idempotent`) MUST note that non-idempotent simple uploads (`totalSize < resumableUploadThreshold` without `ifGenerationMatch` or `idempotent = true`) fail immediately with `TransferStalledError` without retrying on stall, and that callers should configure `stallTimeout` appropriately for their network environment.
 
 ### 2.5 `GoogleGax.LimitedElapsedTime` Conformance to `ResumePolicy`
 
@@ -386,16 +390,23 @@ Given `(bytes: Int, elapsed: Duration)`:
 
 1. **Downloads:** `StallDetector` MUST ONLY measure time elapsed inside active network pulls (`BodyStreamReader.pullOne()`). Time elapsed between successive consumer calls to `AsyncIterator.next()` MUST NOT be charged to `StallDetector`.
 2. **Uploads:** `StallDetector` MUST ONLY measure time elapsed while waiting on HTTP transport writability or waiting for the HTTP response after the final slice is yielded. Time elapsed inside `WriteObjectSource.read(maxBytes:)` or `SeekableWriteObjectSource.seek(to:)` MUST NOT be charged to `StallDetector`.
+3. **Hot-Path Throughput Overhead:** Active-network-time tracking SHOULD minimize per-chunk and per-slice lock acquisitions, clock reads, and timer or task allocations so data-plane throughput is not measurably impacted. When `stallTimeout.isEnabled == false` and `remainingTime == nil`, implementations SHOULD bypass stall-monitoring wrappers and timing hooks altogether.
 
 ### 4.5 Upload Sub-Chunk Slicing and Post-Final-Byte Response Wait
 
-1. **Sub-Chunk Slicing:** Data-carrying upload bodies MUST be wrapped in an internal `ProgressTrackedUploadBody` (`AsyncSequence<NIOCore.ByteBuffer, any Error> & Sendable`) that slices any outgoing buffer larger than `uploadProgressSliceSize = 256 * 1024` bytes (`256 KiB`) using zero-copy `ByteBuffer.getSlice(at:length:)` so `AsyncHTTPClient` emits flow-control demand signals periodically even on multi-megabyte chunks or single-`PUT` streaming uploads.
-2. **Post-Final-Byte Response Wait:** Once `ProgressTrackedUploadBody` yields its final slice and returns `nil`, the upload monitor MUST transition to the **response wait phase** with remaining timeout budget:
+1. **Sub-Chunk Slicing:** Data-carrying upload bodies under active stall monitoring MUST be wrapped in an internal `ProgressTrackedUploadBody` (`AsyncSequence<NIOCore.ByteBuffer, any Error> & Sendable`) that slices outgoing buffers using zero-copy `ByteBuffer.getSlice(at:length:)` (with an initial internal ceiling of `uploadProgressSliceSize = 256 * 1024` bytes, or `256 KiB`) so `AsyncHTTPClient` emits flow-control demand signals periodically even on multi-megabyte chunks or single-`PUT` streaming uploads. The `256 KiB` value is an internal tuning constant rather than a public contract: implementations MAY scale the slice size adaptively from `minimumRateBytesPerSecond * timeout` (up to `defaultStreamChunkSize`) and SHOULD bypass slicing when `stallTimeout.isEnabled == false`, validated with `StorageW1R3Benchmark` so upload throughput is not degraded.
+2. **Post-Final-Byte Response Wait:** Once `ProgressTrackedUploadBody` finishes yielding its final slice and returns `nil`, the client can no longer observe wire progress even though the OS kernel TCP send buffer (`net.ipv4.tcp_wmem`, typically up to `4 MiB` on Linux/GCE) may have accepted the final several megabytes long before the NIC finishes transmitting them on the wire. Without an allowance for those kernel-buffered bytes to drain, a healthy slower link configured with a short grace window can hit a false-positive `TransferStalledError` while waiting for GCS's `200`, `201`, or `308` response. Therefore, the upload monitor MUST transition to the **response wait phase** with remaining timeout budget:
    $$B_{\text{tail}} = \min(\text{requestBodyBytes},\; 4 \times 1024 \times 1024)$$
    $$t_{\text{drain}} = \min\!\left(\text{Duration.seconds}\!\left(\frac{\text{Double}(B_{\text{tail}})}{\text{Double}(R)}\right),\; \text{Duration.seconds}(60)\right)$$
    $$t_{\text{response}} = t_{\text{drain}} + \text{stallDetector.timeUntilStall()}$$
    clamped to `remainingTime` if bounded.
-   - Rationale: `4 MiB` matches typical GCP `net.ipv4.tcp_wmem` transmit buffer depth, allowing buffered bytes in the kernel socket to finish draining and committing on the server; the `60` second ceiling prevents low custom rates (such as `1 B/s`) from waiting $4 \times 10^6$ seconds for response headers while preserving full 4 MiB drain allowance for rates $\ge 68\text{ KiB/s}$.
+   - The `60`-second ceiling prevents low custom rates (such as `1 B/s`) from waiting $4 \times 10^6$ seconds (~48 days) on a dead connection while preserving the full `4 MiB` drain allowance for rates $\ge 68\text{ KiB/s}$:
+
+   | Config ($R$, $T$, body $\ge 4\text{ MiB}$) | $t_{\text{drain}}$ | $t_{\text{response}}$ (from healthy state) | Effect |
+   | :--- | :--- | :--- | :--- |
+   | `10 MiB/s`, `120s` (default) | `0.4s` | `120.4s` | Negligible (`+0.3%`) |
+   | `512 KiB/s`, `5s` (slower link, tight grace) | `8.0s` | `13.0s` | Prevents false stall while a healthy `600 KiB/s` link drains `4 MiB` buffered in kernel memory (~`6.8s`) |
+   | `1 B/s`, `120s` (very low custom rate) | `60.0s` (capped) | `180.0s` | Bounds dead-connection wait while still giving full `60s` drain headroom |
 
 ### 4.6 Cross-Chunk State Persistence in Chunked Resumable Uploads
 
@@ -422,11 +433,11 @@ When `options.stallTimeout` is enabled (`stallTimeout.isEnabled == true`) or `re
    - If `stallTimeout.isEnabled`: `min(stallDetector.timeUntilStall(), remainingTime ?? .seconds(86_400 * 365))` (or `stallDetector.timeUntilStall()` when `remainingTime == nil`).
    - If `!stallTimeout.isEnabled` and `let remaining = remainingTime`: `remaining`.
    - If neither is bounded: call `reader.pullOne()` directly without a timeout race.
-3. When `stepTimeout` is active, race `reader.pullOne()` against `clock.sleep(for: stepTimeout)` inside `withThrowingTaskGroup`:
+3. When `stepTimeout` is active, enforce `stepTimeout` on each active `reader.pullOne()` call without charging inter-call consumer pauses. To avoid per-chunk `TaskGroup` or sleep-timer allocation overhead on high-throughput downloads, implementations SHOULD use a single persistent per-attempt watchdog task (matching uploads) or amortized deadline checks rather than spawning a timer task per chunk:
    - Record `pullStart = clock.now` immediately before starting `reader.pullOne()`.
-   - **Case A — EOF (`chunk == nil`):** Cancel the timer task, validate checksums (`validateChecksumsAtEOFLocked`), mark finished, and return `nil`. An EOF MUST NEVER fail with a stall error.
+   - **Case A — EOF (`chunk == nil`):** Cancel or disarm any active wait timer for the step, validate checksums (`validateChecksumsAtEOFLocked`), mark finished, and return `nil`. An EOF MUST NEVER fail with a stall error.
    - **Case B — Chunk received (`chunk` of $B$ bytes):**
-     - Cancel the timer task and compute `waitElapsed = clock.now - pullStart`.
+     - Cancel or disarm any active wait timer for the step and compute `waitElapsed = clock.now - pullStart`.
      - If `stallTimeout.isEnabled`: evaluate `stallDetector.recordProgress(bytes: B, elapsed: waitElapsed)`.
      - Check completion exception: if `expectedTotalBytes` is known (`ReadObjectDetails.totalBytes`) and `bytesReceived + UInt64(B) == expectedTotalBytes`, the entire payload has already arrived; treat the chunk as `.healthy` rather than discarding a completed download.
      - If `.healthy` (or completed): record chunk progress (`bytesReceived += UInt64(B)`, `resumeState.details.bytesRead = bytesReceived`, `resumeLoop.onProgress(state: &resumeState)`, update CRC32C/MD5 calculators) and return `ByteChunk(chunk)`.
@@ -473,6 +484,7 @@ All five parameterless `request.execute()` calls in `StorageClient+WriteObject.s
 3. **Resumable vs. Simple Upload Recovery:**
    - On `TransferStalledError` during `sendStreamAttempt` or non-empty `sendChunk`: call `attemptReporter.reportStall()`, reset `StallDetector`, and pass `RequestError.io(stallError)` to `_ResumeLoop.handleError`, which backs off, executes `queryUploadStatus`, seeks/reconciles to the server's committed offset, and resumes on a fresh connection.
    - On `TransferStalledError` during `performSimpleUpload`: call `attemptReporter.reportStall()` and pass `RequestError.io(stallError)` to `_ResumeLoop.handleError`. Non-idempotent simple uploads (`idempotent == false`) fail immediately via `StorageResumePolicy`; idempotent simple uploads (`ifGenerationMatch != nil` or `options.idempotent == true`) rewind and retry with the same `x-goog-gcs-idempotency-token`.
+   - **Non-Idempotent Simple-Upload & Default-Tuning Documentation:** User guides and API docstrings MUST prominently explain that non-idempotent simple uploads (`totalSize < resumableUploadThreshold` without `ifGenerationMatch` or `idempotent = true`) fail immediately with `TransferStalledError` without retrying on stall, and that callers SHOULD configure `stallTimeout` (or pass `TransferStallTimeout.disabled`) when the `10 MiB/s` / `120s` default does not fit their workload.
    - **Simple-Upload Precondition Caveat:** Because GCS JSON simple uploads lack server-side client deadline clamping, a stalled simple upload using `ifGenerationMatch == 0` that commits as an orphan after a retry receives `412 Precondition Failed` and a concurrent delete occurs can create an unexpected object. Documentation MUST note that workloads sensitive to this race can set `WriteObjectOptions.resumableUploadThreshold = 0` so all uploads use resumable sessions (which preempt prior attempts).
 4. **Local Source Errors and Cancellation:** `WriteObjectError.sourceError` (and underlying `WriteObjectSourceError`) and `CancellationError` MUST propagate directly without recycling the connection slot or consuming `_ResumeLoop` attempts.
 
@@ -487,13 +499,14 @@ Refactor `pkgs/swift-google-cloud-storage/Sources/GoogleCloudStorage/StorageHTTP
 1. `ManagedHTTPClient` (internal `final class`) MUST own a single `AsyncHTTPClient.HTTPClient` configured with:
    - `redirectConfiguration: .disallow` (preserving existing security invariant for CSEK/API keys and HTTP `308 Resume Incomplete`), and
    - the default `.system` DNS resolver (`dnsResolver: .randomized` MUST NOT be enabled with `async-http-client` `1.36.0` / `swift-nio` `2.101.0` because `NIORandomizedDNSResolver` eagerly allocates `GetaddrinfoResolver` `EventLoopPromise`s that leak and fatal-error when connecting to IP-literal endpoints; swapping in a fresh `HTTPClient` still opens a new TCP socket / 5-tuple and performs a fresh `getaddrinfo` lookup).
-2. `ManagedHTTPClient.deinit` MUST trigger `copy.shutdown()` asynchronously in a detached `Task` (matching existing behavior).
+2. `ManagedHTTPClient.deinit` MUST trigger `copy.shutdown()` asynchronously in a detached `Task` (matching existing behavior). To make refcount-to-zero shutdown deterministically testable without wall-clock `Task.sleep`, `ManagedHTTPClient` MUST support an injectable internal `onShutdown` completion callback (invoked synchronously in mock `deinit` and after `try? await client.shutdown()` completes on live `AsyncHTTPClient.HTTPClient` backends).
 3. `StorageHTTPClientHolder` MUST store mutable state inside `Synchronization.Mutex<State>`:
    - `generation: UInt64` (starts at `0`)
    - `client: ManagedHTTPClient`
    - `lastRecycledAt: ContinuousClock.Instant?`
    plus an injectable `makeClient: @Sendable () -> any _HTTPClientProtocol` (or `ManagedHTTPClient`) factory, `recycleCooldown: Duration` (default `.seconds(5)`), and `clock` for deterministic testing.
 4. `StorageHTTPClientHolder.execute(request:timeout:)` MUST snapshot `(generation, client)` under the lock, register `{ [weak self] in self?.recycleIfCurrent(generation: generation) }` on `StorageAttemptContext.current`, call `client.execute(request:timeout:)`, and wrap the returned `HTTPClientResponse.body` in `RetainingResponseBody` holding a strong reference to `client` until EOF, stream error, or `RetainingResponseBody` deallocation.
+   - **Deterministic Reference Release:** `RetainingResponseBody` MUST drop its strong reference to `ManagedHTTPClient` deterministically via an explicit `ClientRetainer.release()` call on EOF or stream error (and via deallocation when dropped unread or cancelled mid-stream), rather than relying on ARC lifetime shortening.
    - **Sibling Stream Isolation Guarantee:** Because `ManagedHTTPClient.shutdown()` is only invoked in `ManagedHTTPClient.deinit`, healthy sibling HTTP/2 streams already executing on the old `ManagedHTTPClient` MUST continue draining to completion unimpeded while new requests after slot swap route to the fresh `ManagedHTTPClient`.
 
 ### 7.2 Generation-Tagged Cooldown Recycling and `@TaskLocal` Propagation
@@ -553,6 +566,7 @@ Unit tests MUST inject a virtual `TestClock` and mock/factory HTTP clients so ev
 | **`LimitedElapsedTimeResumePolicyTests`** | `withTimeLimit` bounds `_ResumeLoop` total elapsed time; `remainingTime` returns `min(local, inner)` and `.zero` after expiry; `onProgress` preserves `state.start`; composes with `StopOnConsecutiveErrors` and `LimitedTotalResumes`; `_ResumeLoop` throws immediately without calling `attempt` when `remainingTime <= .zero`. |
 | **`ReadObjectTimeoutTests`** | `T1`: `ReadObjectOptions.attemptTimeout` & `stallTimeout` inheritance (`op -> clientOptions.readObject -> clientOptions.client / default`); handshake `attemptTimeout` triggers retry and recycles slot; mid-stream silence & trickle stall triggers `TransferStalledError`, discards stalled state, pins `generation`, and resumes from `bytesReceived`; slow consumer pausing between `next()` iterations does NOT trigger stall; `withTimeLimit` clamps step timeouts and attributes expiry to `.exhausted(.elapsedTime(...))` without recycling; task cancellation throws `CancellationError`; `NeverResume` surfaces `TransferStalledError`. |
 | **`WriteObjectTimeoutTests`** | `T1`: `WriteObjectOptions.attemptTimeout` & `stallTimeout` inheritance; `startResumableSession` & `queryUploadStatus` honor `attemptTimeout`; streaming resumable upload (`chunkSize == nil`) > 60s virtual time succeeds without hitting `_HTTPClientRequest.defaultTimeout`; streaming stall triggers `TransferStalledError`, recycles slot, queries `bytes */*`, seeks, and resumes; chunked resumable upload persists `StallDetector` lag across consecutive chunks; slow `WriteObjectSource.read` does NOT trigger stall; post-final-byte wait honors 4 MiB drain ceiling (capped at 60s); non-idempotent simple upload fails immediately on stall while idempotent simple upload retries with same idempotency token; `withTimeLimit` clamps and attributes expiry cleanly. |
-| **`ConnectionRecyclingTests`** | Concurrent stalls on the same generation trigger exactly 1 slot replacement; healthy sibling stream continues reading old `ManagedHTTPClient` to EOF before `shutdown()`; 5s cooldown suppresses rapid repeated recycles; `CancellationError`, global deadline expiry, and HTTP 4xx/5xx responses do NOT recycle slots. |
+| **`ConnectionRecyclingTests`** | Concurrent stalls on the same generation trigger exactly 1 slot replacement; healthy sibling stream continues reading old `ManagedHTTPClient` to EOF before `deinit`; deterministic `ManagedHTTPClient.deinit` shutdown verification via `ClientRetainer` + `onShutdown` across sibling EOF, mid-stream error, mid-stream cancellation, unread body drop, and `P2CHTTPClient` nesting; live `ManagedHTTPClient` recycle test verifying real `AsyncHTTPClient.HTTPClient.shutdown()` completes cleanly on `deinit`; 5s cooldown suppresses rapid repeated recycles; `CancellationError`, global deadline expiry, and HTTP 4xx/5xx responses do NOT recycle slots. |
+| **`Throughput Verification (StorageW1R3Benchmark)`** | Compare `main` vs. feature branch using `StorageW1R3Benchmark` across single-shot, chunked, and streaming uploads as well as downloads to confirm upload sub-chunk slicing and active-network-time tracking introduce no measurable throughput regression. |
 | **Downstream Mocking Test (`T2`)** | Plain `import GoogleCloudStorage` (no `@testable`) verifying `TransferStallTimeout`, `TransferStalledError`, `ReadObjectOptions`, `WriteObjectOptions`, and `ResumePolicy.withTimeLimit(_:)` can be constructed and returned from a mock and forwarding decorator. |
-| **Documentation (`Doc1`–`Doc7`)** | Docstrings on all new public types, properties, and initializers; `@Snippet` demonstrating GCE-tuned `TransferStallTimeout` and `withTimeLimit`; `GoogleCloudStorage.docc/Troubleshooting.md` updated with stall troubleshooting and `resumableUploadThreshold = 0` guidance for `ifGenerationMatch == 0`. |
+| **Documentation (`Doc1`–`Doc7`)** | Docstrings on all new public types, properties, and initializers; prominently document immediate fail-fast without retry on stall for non-idempotent simple uploads and advise callers to configure or disable `TransferStallTimeout` when the `10 MiB/s` / `120s` default does not match their environment (across docstrings, `ConfiguringTimeoutsAndResumption.md`, `Troubleshooting.md`, and snippets); `@Snippet` demonstrating GCE-tuned `TransferStallTimeout` and `withTimeLimit`; `GoogleCloudStorage.docc/Troubleshooting.md` updated with stall troubleshooting and `resumableUploadThreshold = 0` guidance for `ifGenerationMatch == 0`. |
