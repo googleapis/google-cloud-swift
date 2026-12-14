@@ -509,7 +509,7 @@ private func makeWriteTimeoutClient(
       as: "long-stream",
       options: options,
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 10_000, timeout: .seconds(30))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 10_000, timeout: .seconds(30))
     )
 
     #expect(obj.size == UInt64(totalSize))
@@ -578,7 +578,7 @@ private func makeWriteTimeoutClient(
         as: "stream-stall",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: 100_000, timeout: .seconds(5))
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 100_000, timeout: .seconds(5))
       )
     }
 
@@ -670,7 +670,7 @@ private func makeWriteTimeoutClient(
       as: "chunked-lag",
       options: options,
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
     )
 
     #expect(obj.size == UInt64(totalSize))
@@ -714,7 +714,7 @@ private func makeWriteTimeoutClient(
       as: "slow-source",
       options: options,
       attemptTimeout: .seconds(15),
-      stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+      stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
     )
 
     #expect(obj.size == UInt64(totalSize))
@@ -769,7 +769,7 @@ private func makeWriteTimeoutClient(
         as: "drain-wait",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: rate, timeout: stallTimeout)
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: stallTimeout)
       )
     }
 
@@ -781,14 +781,15 @@ private func makeWriteTimeoutClient(
     await Task.yield()
     #expect(holder.currentGeneration == 0)
 
-    // Advancing the final 1s crosses t_drain + stallTimeout -> aborts with StallDetails.
+    // Advancing the final 1s crosses t_drain + stallTimeout -> aborts with TransferStalledError.
     clock.advance(by: advanceToTrigger)
     let err = await expectUploadError { try await task.value }
     #expect(holder.currentGeneration == 1)
     if case .requestError(.io(let underlying)) = err {
-      #expect(underlying is StallDetails)
+      #expect(underlying is TransferStalledError)
     } else {
-      Issue.record("Expected .requestError(.io(StallDetails)), got \(String(describing: err))")
+      Issue.record(
+        "Expected .requestError(.io(TransferStalledError)), got \(String(describing: err))")
     }
   }
 
@@ -821,7 +822,7 @@ private func makeWriteTimeoutClient(
         as: "simple-nonidempotent",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
       )
     }
 
@@ -833,9 +834,10 @@ private func makeWriteTimeoutClient(
     #expect(mock.attempts.count == 1)
     #expect(holder.currentGeneration == 1)
     if case .requestError(.io(let underlying)) = err {
-      #expect(underlying is StallDetails)
+      #expect(underlying is TransferStalledError)
     } else {
-      Issue.record("Expected .requestError(.io(StallDetails)), got \(String(describing: err))")
+      Issue.record(
+        "Expected .requestError(.io(TransferStalledError)), got \(String(describing: err))")
     }
   }
 
@@ -880,7 +882,7 @@ private func makeWriteTimeoutClient(
         as: "simple-idempotent",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(5))
       )
     }
 
@@ -939,7 +941,7 @@ private func makeWriteTimeoutClient(
         as: "time-limited",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
       )
     }
 
@@ -1008,7 +1010,7 @@ private func makeWriteTimeoutClient(
         as: "src-err-\(mode)",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
       )
     }
 
@@ -1067,7 +1069,7 @@ private func makeWriteTimeoutClient(
         as: "cancel-\(mode)",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10))
       )
     }
 
@@ -1157,7 +1159,7 @@ private func makeWriteTimeoutClient(
         as: "real-time-limit",
         options: options,
         attemptTimeout: .seconds(15),
-        stallConfig: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
+        stallConfig: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(120))
       )
     }
 
