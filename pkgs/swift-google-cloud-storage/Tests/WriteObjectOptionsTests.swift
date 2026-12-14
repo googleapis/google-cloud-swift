@@ -35,6 +35,9 @@ import Testing
     #expect(options.backoffPolicy == nil)
     #expect(options.quotaProject == nil)
     #expect(options.idempotent == nil)
+    #expect(options.attemptTimeout == nil)
+    #expect(options.stallTimeout == nil)
+    #expect(WriteObjectOptions.defaultStallTimeout == TransferStallTimeout())
 
     let effectiveOptions = options.withDefaults(.default)
     #expect(
@@ -43,6 +46,8 @@ import Testing
     )
     #expect(effectiveOptions.chunkSize == nil)
     #expect(effectiveOptions.checksums == .default)
+    #expect(effectiveOptions.attemptTimeout == nil)
+    #expect(effectiveOptions.stallTimeout == WriteObjectOptions.defaultStallTimeout)
   }
 
   @Test func writeObjectOptionsWithBuilder() throws {
@@ -94,6 +99,8 @@ import Testing
       $0.backoffPolicy = ExponentialBackoff()
       $0.quotaProject = "default-upload-quota"
       $0.idempotent = true
+      $0.attemptTimeout = .seconds(12)
+      $0.stallTimeout = TransferStallTimeout(minimumRateBytesPerSecond: 2048, timeout: .seconds(45))
     }
 
     let resolved = WriteObjectOptions().withDefaults(defaults)
@@ -111,6 +118,10 @@ import Testing
     #expect(resolved.requestOptions.quotaProject == "default-upload-quota")
     #expect(resolved.requestOptions.idempotent == nil)
     #expect(resolved.idempotent == true)
+    #expect(resolved.attemptTimeout == .seconds(12))
+    #expect(
+      resolved.stallTimeout
+        == TransferStallTimeout(minimumRateBytesPerSecond: 2048, timeout: .seconds(45)))
   }
 
   @Test func writeObjectOptionsWithDefaultsOverridesAllProperties() throws {
@@ -129,6 +140,8 @@ import Testing
       $0.backoffPolicy = ExponentialBackoff()
       $0.quotaProject = "default-upload-quota"
       $0.idempotent = true
+      $0.attemptTimeout = .seconds(12)
+      $0.stallTimeout = TransferStallTimeout(minimumRateBytesPerSecond: 2048, timeout: .seconds(45))
     }
 
     let options = WriteObjectOptions().with {
@@ -143,6 +156,8 @@ import Testing
       $0.resumePolicy = AlwaysResume<WriteObjectDetails>.unbounded()
       $0.quotaProject = "override-upload-quota"
       $0.idempotent = false
+      $0.attemptTimeout = .seconds(4)
+      $0.stallTimeout = .disabled
     }
 
     let resolved = options.withDefaults(defaults)
@@ -160,6 +175,8 @@ import Testing
     #expect(resolved.requestOptions.quotaProject == "override-upload-quota")
     #expect(resolved.requestOptions.idempotent == nil)
     #expect(resolved.idempotent == false)
+    #expect(resolved.attemptTimeout == .seconds(4))
+    #expect(resolved.stallTimeout == .disabled)
   }
 
   @Test func writeObjectOptionsConditionalIdempotency() {
