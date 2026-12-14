@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+import struct Logging.Logger
+
 /// Finite 1-year ceiling passed to `HTTPClientRequest.execute(timeout:)` when no shorter
 /// handshake or operation deadline applies (avoiding `NIODeadline` nanosecond overflow).
 let unboundedExecuteTimeout: Duration = .seconds(86_400 * 365)
@@ -76,4 +78,20 @@ struct StallDetector: Sendable {
     activeStallElapsed = .zero
     bytesInStallWindow = 0
   }
+}
+
+/// Emits a `.debug` log event when a read or write transfer stall is detected.
+func logTransferStall(logger: Logger?, phase: String, error: TransferStalledError) {
+  guard var logger else { return }
+  logger[metadataKey: "gcp.artifact.id"] = "google-cloud-storage"
+  logger[metadataKey: "gcp.client.service"] = "storage"
+  logger.debug(
+    "Transfer stalled",
+    metadata: [
+      "phase": .string(phase),
+      "bytesTransferred": .string("\(error.bytesTransferred)"),
+      "elapsed": .string("\(error.elapsed)"),
+      "minimumRateBytesPerSecond": .string("\(error.minimumRateBytesPerSecond)"),
+      "stallTimeout": .string("\(error.stallTimeout)"),
+    ])
 }

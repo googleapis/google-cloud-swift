@@ -30,6 +30,7 @@ to mock the clients in your tests.
 
 - ``StorageClientOptions``
 - ``StorageLoadBalancer``
+- ``TransferStallTimeout``
 
 ### Troubleshooting and Error Handling
 
@@ -37,4 +38,5 @@ to mock the clients in your tests.
 - ``ReadObjectError``
 - ``WriteObjectError``
 - ``WriteObjectSourceError``
+- ``TransferStalledError``
 - ``CustomerEncryptionKeyError``
