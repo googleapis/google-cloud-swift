@@ -43,7 +43,8 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
     self.pollingBackoffPolicy = options.pollingBackoffPolicy
   }
 
-  /// Lists ReportConfigs in a given project and location.
+  /// Lists the inventory report configurations in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportConfigs")
   ///
@@ -59,7 +60,8 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
     try await self.inner.listReportConfigs(request: request, options: options)
   }
 
-  /// Gets details of a single ReportConfig.
+  /// Gets the inventory report configuration in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_GetReportConfig")
   ///
@@ -73,7 +75,8 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
     try await self.inner.getReportConfig(request: request, options: options)
   }
 
-  /// Creates a new ReportConfig in a given project and location.
+  /// Creates a new inventory report configuration in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_CreateReportConfig")
   ///
@@ -87,7 +90,8 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
     try await self.inner.createReportConfig(request: request, options: options)
   }
 
-  /// Updates the parameters of a single ReportConfig.
+  /// Updates an existing inventory report configuration in a given project for a
+  /// given location.
   ///
   /// @Snippet(path: "StorageInsights_UpdateReportConfig")
   ///
@@ -101,7 +105,8 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
     try await self.inner.updateReportConfig(request: request, options: options)
   }
 
-  /// Deletes a single ReportConfig.
+  /// Deletes an existing inventory report configuration in a given project for a
+  /// given location.
   ///
   /// @Snippet(path: "StorageInsights_DeleteReportConfig")
   ///
@@ -115,7 +120,7 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
     try await self.inner.deleteReportConfig(request: request, options: options)
   }
 
-  /// Lists ReportDetails in a given project and location.
+  /// Lists the inventory reports in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportDetails")
   ///
@@ -131,7 +136,7 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
     try await self.inner.listReportDetails(request: request, options: options)
   }
 
-  /// Gets details of a single ReportDetail.
+  /// Gets an existing inventory report in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_GetReportDetail")
   ///
@@ -432,6 +437,23 @@ public final class StorageInsightsClient: Clients.StorageInsightsProtocol, Senda
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "StorageInsights_ListLocations")
   ///
   /// ## See Also
@@ -651,7 +673,8 @@ extension Clients {
 
 // Default implementations
 extension Clients.StorageInsightsProtocol {
-  /// Lists ReportConfigs in a given project and location.
+  /// Lists the inventory report configurations in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportConfigs")
   ///
@@ -670,7 +693,8 @@ extension Clients.StorageInsightsProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Lists ReportConfigs in a given project and location.
+  /// Lists the inventory report configurations in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportConfigs")
   ///
@@ -683,7 +707,8 @@ extension Clients.StorageInsightsProtocol {
     self.listReportConfigsByItems(request: request, options: .init())
   }
 
-  /// Lists ReportConfigs in a given project and location.
+  /// Lists the inventory report configurations in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportConfigs")
   ///
@@ -704,7 +729,8 @@ extension Clients.StorageInsightsProtocol {
       listRpc: listRpc, initialPageToken: request.pageToken)
   }
 
-  /// Lists ReportConfigs in a given project and location.
+  /// Lists the inventory report configurations in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportConfigs")
   ///
@@ -720,7 +746,8 @@ extension Clients.StorageInsightsProtocol {
     return self.listReportConfigsByItems(request: request)
   }
 
-  /// Gets details of a single ReportConfig.
+  /// Gets the inventory report configuration in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_GetReportConfig")
   ///
@@ -739,7 +766,8 @@ extension Clients.StorageInsightsProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Gets details of a single ReportConfig.
+  /// Gets the inventory report configuration in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_GetReportConfig")
   ///
@@ -755,7 +783,8 @@ extension Clients.StorageInsightsProtocol {
     return try await self.getReportConfig(request: request)
   }
 
-  /// Creates a new ReportConfig in a given project and location.
+  /// Creates a new inventory report configuration in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_CreateReportConfig")
   ///
@@ -774,7 +803,8 @@ extension Clients.StorageInsightsProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Creates a new ReportConfig in a given project and location.
+  /// Creates a new inventory report configuration in a given project for a given
+  /// location.
   ///
   /// @Snippet(path: "StorageInsights_CreateReportConfig")
   ///
@@ -792,7 +822,8 @@ extension Clients.StorageInsightsProtocol {
     return try await self.createReportConfig(request: request)
   }
 
-  /// Updates the parameters of a single ReportConfig.
+  /// Updates an existing inventory report configuration in a given project for a
+  /// given location.
   ///
   /// @Snippet(path: "StorageInsights_UpdateReportConfig")
   ///
@@ -811,7 +842,8 @@ extension Clients.StorageInsightsProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Updates the parameters of a single ReportConfig.
+  /// Updates an existing inventory report configuration in a given project for a
+  /// given location.
   ///
   /// @Snippet(path: "StorageInsights_UpdateReportConfig")
   ///
@@ -829,7 +861,8 @@ extension Clients.StorageInsightsProtocol {
     return try await self.updateReportConfig(request: request)
   }
 
-  /// Deletes a single ReportConfig.
+  /// Deletes an existing inventory report configuration in a given project for a
+  /// given location.
   ///
   /// @Snippet(path: "StorageInsights_DeleteReportConfig")
   ///
@@ -846,7 +879,8 @@ extension Clients.StorageInsightsProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Deletes a single ReportConfig.
+  /// Deletes an existing inventory report configuration in a given project for a
+  /// given location.
   ///
   /// @Snippet(path: "StorageInsights_DeleteReportConfig")
   ///
@@ -862,7 +896,7 @@ extension Clients.StorageInsightsProtocol {
     try await self.deleteReportConfig(request: request)
   }
 
-  /// Lists ReportDetails in a given project and location.
+  /// Lists the inventory reports in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportDetails")
   ///
@@ -881,7 +915,7 @@ extension Clients.StorageInsightsProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Lists ReportDetails in a given project and location.
+  /// Lists the inventory reports in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportDetails")
   ///
@@ -894,7 +928,7 @@ extension Clients.StorageInsightsProtocol {
     self.listReportDetailsByItems(request: request, options: .init())
   }
 
-  /// Lists ReportDetails in a given project and location.
+  /// Lists the inventory reports in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportDetails")
   ///
@@ -915,7 +949,7 @@ extension Clients.StorageInsightsProtocol {
       listRpc: listRpc, initialPageToken: request.pageToken)
   }
 
-  /// Lists ReportDetails in a given project and location.
+  /// Lists the inventory reports in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_ListReportDetails")
   ///
@@ -931,7 +965,7 @@ extension Clients.StorageInsightsProtocol {
     return self.listReportDetailsByItems(request: request)
   }
 
-  /// Gets details of a single ReportDetail.
+  /// Gets an existing inventory report in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_GetReportDetail")
   ///
@@ -950,7 +984,7 @@ extension Clients.StorageInsightsProtocol {
     throw GoogleGax.RequestError.unimplemented
   }
 
-  /// Gets details of a single ReportDetail.
+  /// Gets an existing inventory report in a given project for a given location.
   ///
   /// @Snippet(path: "StorageInsights_GetReportDetail")
   ///
@@ -1346,6 +1380,23 @@ extension Clients.StorageInsightsProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "StorageInsights_ListLocations")
   ///
   /// ## See Also
@@ -1365,6 +1416,23 @@ extension Clients.StorageInsightsProtocol {
 
   /// Lists information about the supported locations for this service.
   ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
+  ///
   /// @Snippet(path: "StorageInsights_ListLocations")
   ///
   /// ## See Also
@@ -1377,6 +1445,23 @@ extension Clients.StorageInsightsProtocol {
   }
 
   /// Lists information about the supported locations for this service.
+  ///
+  /// This method lists locations based on the resource scope provided in
+  /// the [ListLocationsRequest.name][google.cloud.location.ListLocationsRequest.name] field: *
+  /// **Global locations**: If `name` is empty, the method lists the
+  /// public locations available to all projects. * **Project-specific
+  /// locations**: If `name` follows the format
+  /// `projects/{project}`, the method lists locations visible to that
+  /// specific project. This includes public, private, or other
+  /// project-specific locations enabled for the project.
+  ///
+  /// For gRPC and client library implementations, the resource name is
+  /// passed as the `name` field. For direct service calls, the resource
+  /// name is
+  /// incorporated into the request path based on the specific service
+  /// implementation and version.
+  ///
+  /// [google.cloud.location.ListLocationsRequest.name]: https://www.google.com/search?q=Swift+google.cloud.location+GoogleCloudLocation.ListLocationsRequest/name
   ///
   /// @Snippet(path: "StorageInsights_ListLocations")
   ///

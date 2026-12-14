@@ -16,12 +16,11 @@
 
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Options to filter data on storage systems.
-/// Next ID: 2
+/// Filters buckets to generate inventory reports for Cloud Storage.
 public struct CloudStorageFilters: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Bucket for which the report will be generated.
+  /// Optional. Bucket for which the inventory report is generated.
   public var bucket: Swift.String = Swift.String()
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

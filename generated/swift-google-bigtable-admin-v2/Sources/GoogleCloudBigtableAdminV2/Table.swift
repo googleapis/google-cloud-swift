@@ -520,8 +520,9 @@ public struct Table: Codable, Equatable, GoogleWKT._AnyPackable,
   public struct AutomatedBackupPolicy: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
-    /// Required. How long the automated backups should be retained. Values must
-    /// be at least 3 days and at most 90 days.
+    /// Optional. How long the automated backups should be retained. Values must
+    /// be at least 3 days and at most 90 days. Required unless automated backups
+    /// are disabled.
     public var retentionPeriod: GoogleWKT.WKTDuration? = nil
 
     /// How frequently automated backups should occur. The only supported value

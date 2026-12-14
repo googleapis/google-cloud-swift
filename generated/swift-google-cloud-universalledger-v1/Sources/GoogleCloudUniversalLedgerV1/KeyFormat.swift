@@ -34,6 +34,12 @@ public enum KeyFormat: Codable, Equatable, Hashable, Sendable {
   /// A PEM-encoded elliptic curve signing key using the P-256 curve with
   /// SHA256 digest. Signatures must be provided in DER format.
   case pemEcP256Sha256
+  /// A PEM-encoded ML-DSA-44 signing key intended to meet NIST's level 2
+  /// security category for post-quantum cryptography.
+  case pemMlDsa44
+  /// A PEM-encoded ML-DSA-65 signing key intended to meet NIST's level 3
+  /// security category for post-quantum cryptography.
+  case pemMlDsa65
   /// Encodes an unknown integer value.
   ///
   /// The most common cause for an unknown value is for the service to send
@@ -65,6 +71,8 @@ public enum KeyFormat: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return 0
     case .tinkWireFormat: return 1
     case .pemEcP256Sha256: return 2
+    case .pemMlDsa44: return 5
+    case .pemMlDsa65: return 6
     case .unknownIntValue(let v): return v
     case .unknownStringValue: return nil
     }
@@ -78,6 +86,8 @@ public enum KeyFormat: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return "KEY_FORMAT_UNSPECIFIED"
     case .tinkWireFormat: return "KEY_FORMAT_TINK_WIRE_FORMAT"
     case .pemEcP256Sha256: return "KEY_FORMAT_PEM_EC_P256_SHA256"
+    case .pemMlDsa44: return "KEY_FORMAT_PEM_ML_DSA44"
+    case .pemMlDsa65: return "KEY_FORMAT_PEM_ML_DSA65"
     case .unknownIntValue: return nil
     case .unknownStringValue(let v): return v
     }
@@ -94,6 +104,8 @@ public enum KeyFormat: Codable, Equatable, Hashable, Sendable {
     case "KEY_FORMAT_UNSPECIFIED": self = .unspecified
     case "KEY_FORMAT_TINK_WIRE_FORMAT": self = .tinkWireFormat
     case "KEY_FORMAT_PEM_EC_P256_SHA256": self = .pemEcP256Sha256
+    case "KEY_FORMAT_PEM_ML_DSA44": self = .pemMlDsa44
+    case "KEY_FORMAT_PEM_ML_DSA65": self = .pemMlDsa65
     default: self = .unknownStringValue(stringValue)
     }
   }
@@ -109,6 +121,8 @@ public enum KeyFormat: Codable, Equatable, Hashable, Sendable {
     case 0: self = .unspecified
     case 1: self = .tinkWireFormat
     case 2: self = .pemEcP256Sha256
+    case 5: self = .pemMlDsa44
+    case 6: self = .pemMlDsa65
     default: self = .unknownIntValue(intValue)
     }
   }
@@ -137,6 +151,8 @@ public enum KeyFormat: Codable, Equatable, Hashable, Sendable {
     case .unspecified: return try container.encode("KEY_FORMAT_UNSPECIFIED")
     case .tinkWireFormat: return try container.encode("KEY_FORMAT_TINK_WIRE_FORMAT")
     case .pemEcP256Sha256: return try container.encode("KEY_FORMAT_PEM_EC_P256_SHA256")
+    case .pemMlDsa44: return try container.encode("KEY_FORMAT_PEM_ML_DSA44")
+    case .pemMlDsa65: return try container.encode("KEY_FORMAT_PEM_ML_DSA65")
     case .unknownIntValue(let v): return try container.encode(v)
     case .unknownStringValue(let v): return try container.encode(v)
     }

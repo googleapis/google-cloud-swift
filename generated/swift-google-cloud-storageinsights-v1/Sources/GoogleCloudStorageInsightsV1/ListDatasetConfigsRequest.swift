@@ -26,17 +26,17 @@ public struct ListDatasetConfigsRequest: Codable, Equatable, GoogleWKT._AnyPacka
   /// Required. Parent value for ListDatasetConfigsRequest
   public var parent: Swift.String = Swift.String()
 
-  /// Requested page size. Server might return fewer items than requested.
-  /// If unspecified, server picks an appropriate default.
+  /// Optional. Requested page size. Server might return fewer items than
+  /// requested. If unspecified, server picks an appropriate default.
   public var pageSize: Swift.Int32 = Swift.Int32()
 
-  /// A token identifying a page of results the server should return.
+  /// Optional. A token identifying a page of results the server should return.
   public var pageToken: Swift.String = Swift.String()
 
-  /// Filtering results
+  /// Optional. Filtering results
   public var filter: Swift.String = Swift.String()
 
-  /// Hint for how to order the results
+  /// Optional. Hint for how to order the results
   public var orderBy: Swift.String = Swift.String()
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

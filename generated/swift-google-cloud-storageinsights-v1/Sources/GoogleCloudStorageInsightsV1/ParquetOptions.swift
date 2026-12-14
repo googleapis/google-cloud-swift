@@ -16,7 +16,7 @@
 
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Options to configure Parquet formatted reports.
+/// Options to configure inventory reports in Parquet format.
 public struct ParquetOptions: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {

@@ -18,43 +18,43 @@ public import GoogleRpc
 public import GoogleType
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Message describing ReportDetail object. ReportDetail represents metadata of
-/// generated reports for a ReportConfig.
-/// Next ID: 10
+/// Message describing the `ReportDetail` object. `ReportDetail` represents the
+/// metadata of the generated inventory report for a report configuration.
 public struct ReportDetail: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Name of resource. It will be of form
-  /// projects/<project>/locations/<location>/reportConfigs/<report-config-id>/reportDetails/<report-detail-id>.
+  /// Identifier. Name of resource.
+  /// Format:
+  /// `projects/{project_number}/locations/{location}/reportConfigs/{report-config-id}/reportDetails/{report-detail-id}`.
   public var name: Swift.String = Swift.String()
 
-  /// The snapshot time.
-  /// All the report data is referenced at this point of time.
+  /// Output only. The snapshot time.
+  /// All the inventory report data is referenced at this point of time.
   public var snapshotTime: GoogleWKT.WKTTimestamp? = nil
 
-  /// Prefix of the object name of each report's shard. This will have full
-  /// prefix except the "extension" and "shard_id".
-  /// For example, if the `destination_path` is
-  /// `{{report-config-id}}/dt={{datetime}}`, the shard object name would be
+  /// Output only. Prefix of the object name of each report's shard. This has the
+  /// full prefix except the `extension` and `shard_id`. For example, if the
+  /// `destination_path` is
+  /// `{report-config-id}/dt={datetime}`, then the shard object name is
   /// `gs://my-insights/1A34-F2E456-12B456-1C3D/dt=2022-05-20T06:35/1A34-F2E456-12B456-1C3D_2022-05-20T06:35_5.csv`
-  /// and the value of `report_path_prefix` field would be
+  /// and the value of `reportPathPrefix` field is
   /// `gs://my-insights/1A34-F2E456-12B456-1C3D/dt=2022-05-20T06:35/1A34-F2E456-12B456-1C3D_2022-05-20T06:35_`.
   public var reportPathPrefix: Swift.String = Swift.String()
 
-  /// Total shards generated for the report.
+  /// Output only. Total shards generated for the inventory report.
   public var shardsCount: Swift.Int64 = Swift.Int64()
 
-  /// Status of the ReportDetail.
+  /// Output only. Status of the inventory report.
   public var status: GoogleRpc.Status? = nil
 
-  /// Labels as key value pairs
+  /// Output only. Labels as key value pairs
   public var labels: [Swift.String: Swift.String] = [:]
 
-  /// The date for which report is generated. The time part of target_datetime
-  /// will be zero till we support multiple reports per day.
+  /// Output only. The date and time of the inventory report generation. This
+  /// field is auto-populated. The time part of `target_datetime` is always `0`.
   public var targetDatetime: GoogleType.DateTime? = nil
 
-  /// Metrics of the report.
+  /// Output only. Metrics of the inventory report.
   public var reportMetrics: ReportDetail.Metrics? = nil
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()
@@ -146,11 +146,12 @@ public struct ReportDetail: Codable, Equatable, GoogleWKT._AnyPackable,
     }
   }
 
-  /// Different metrics associated with the generated report.
+  /// Metrics associated with the generated report.
   public struct Metrics: Codable, Equatable, GoogleWKT._AnyPackable,
     Sendable
   {
-    /// Count of Cloud Storage objects which are part of the report.
+    /// Output only. Count of Cloud Storage objects that are part of the
+    /// inventory report.
     public var processedRecordsCount: Swift.Int64 = Swift.Int64()
 
     @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

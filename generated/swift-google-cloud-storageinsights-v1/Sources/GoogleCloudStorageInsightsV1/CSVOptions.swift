@@ -16,17 +16,17 @@
 
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Options to configure CSV formatted reports.
+/// Options to configure inventory reports in CSV format.
 public struct CSVOptions: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
-  /// Record separator characters in CSV.
+  /// Optional. Record separator characters in CSV.
   public var recordSeparator: Swift.String = Swift.String()
 
-  /// Delimiter characters in CSV.
+  /// Optional. Delimiter characters in CSV.
   public var delimiter: Swift.String = Swift.String()
 
-  /// If set, will include a header row in the CSV report.
+  /// Optional. If set, includes a header row in the CSV report.
   public var headerRequired: Swift.Bool = Swift.Bool()
 
   @_spi(GoogleCloudInternal) public var _unknownFields: GoogleWKT._UnknownFields = .init()

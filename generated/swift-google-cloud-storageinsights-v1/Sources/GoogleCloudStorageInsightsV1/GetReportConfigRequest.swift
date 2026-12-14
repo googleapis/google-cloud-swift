@@ -16,7 +16,10 @@
 
 @_spi(GoogleCloudInternal) public import GoogleWKT
 
-/// Message for getting a ReportConfig
+/// Request message for
+/// [`GetReportConfig`][google.cloud.storageinsights.v1.StorageInsights.GetReportConfig]
+///
+/// [google.cloud.storageinsights.v1.StorageInsights.GetReportConfig]: <doc:StorageInsightsClient/getReportConfig(request:options:)>
 public struct GetReportConfigRequest: Codable, Equatable, GoogleWKT._AnyPackable,
   Sendable
 {
