@@ -28,17 +28,17 @@ let package = Package(
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-agentregistry-v1",
       path: "generated/swift-google-cloud-agentregistry-v1",
-      from: "0.3.0"
+      from: "0.4.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-gax",
       path: "pkgs/swift-google-gax",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-wkt",
       path: "pkgs/swift-google-wkt",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     .package(url: "https://github.com/apple/swift-log", from: "1.12.0"),
   ],

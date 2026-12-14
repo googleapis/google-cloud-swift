@@ -19,5 +19,5 @@
 // Defines concrete implementations of the client protocols.
 public enum Clients {
   static let clientHeader: GoogleGax._ApiClientHeader =
-    .gapic(packageVersion: "0.7.0")
+    .gapic(packageVersion: "0.8.0")
 }

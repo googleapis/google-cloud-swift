@@ -25,12 +25,12 @@ let package = Package(
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-auth",
       path: "pkgs/swift-google-auth",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-gax",
       path: "pkgs/swift-google-gax",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     .package(path: "../generated/swift-google-showcase-v1beta1"),
     .package(url: "https://github.com/apple/swift-nio", from: "2.101.0"),

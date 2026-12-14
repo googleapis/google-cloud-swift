@@ -54,7 +54,7 @@ section in the `google-cloud-swift` repository.
 Add `swift-google-iam-v3` as a package dependency:
 
 ```bash
-swift package add-dependency https://github.com/googleapis/swift-google-iam-v3.git --from 0.7.0
+swift package add-dependency https://github.com/googleapis/swift-google-iam-v3.git --from 0.8.0
 ```
 
 Then add `GoogleIAMV3` to your target's dependencies:
