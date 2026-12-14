@@ -16,36 +16,15 @@
 /// handshake or operation deadline applies (avoiding `NIODeadline` nanosecond overflow).
 let unboundedExecuteTimeout: Duration = .seconds(86_400 * 365)
 
-/// Internal stall timeout configuration (replaced by `TransferStallTimeout` in a later PR).
-struct StallConfig: Sendable, Hashable {
-  static var disabled: Self { Self(minimumRateBytesPerSecond: 0, timeout: .zero) }
-  var minimumRateBytesPerSecond: Int
-  var timeout: Duration
-  var isEnabled: Bool { minimumRateBytesPerSecond > 0 && timeout > .zero }
-
-  init(minimumRateBytesPerSecond: Int = 10 * 1024 * 1024, timeout: Duration = .seconds(120)) {
-    self.minimumRateBytesPerSecond = minimumRateBytesPerSecond
-    self.timeout = timeout
-  }
-}
-
-/// Internal stall error payload (replaced by `TransferStalledError` in a later PR).
-struct StallDetails: Error, Sendable, Equatable {
-  let minimumRateBytesPerSecond: Int
-  let stallTimeout: Duration
-  let bytesTransferred: Int
-  let elapsed: Duration
-}
-
 /// Continuous aggregate-lag progress detector for Cloud Storage data transfers.
 struct StallDetector: Sendable {
   /// Outcome of recording a single active network I/O progress step.
   enum ProgressResult: Sendable, Equatable {
     case healthy
-    case stalled(StallDetails)
+    case stalled(TransferStalledError)
   }
 
-  let config: StallConfig
+  let config: TransferStallTimeout
   private var lag: Duration = .zero
   private var activeStallElapsed: Duration = .zero
   private var bytesInStallWindow: Int = 0
@@ -53,7 +32,7 @@ struct StallDetector: Sendable {
   /// Bytes transferred during the active lagging interval (`lag > .zero`).
   var currentBytesInStallWindow: Int { bytesInStallWindow }
 
-  init(config: StallConfig = StallConfig()) { self.config = config }
+  init(config: TransferStallTimeout = TransferStallTimeout()) { self.config = config }
 
   /// Evaluates `bytes` transferred during `elapsed` active network I/O time.
   mutating func recordProgress(bytes: Int, elapsed: Duration) -> ProgressResult {
@@ -80,7 +59,7 @@ struct StallDetector: Sendable {
     lag = nextLag
     guard activeStallElapsed >= config.timeout else { return .healthy }
     return .stalled(
-      StallDetails(
+      TransferStalledError(
         minimumRateBytesPerSecond: config.minimumRateBytesPerSecond,
         stallTimeout: config.timeout, bytesTransferred: bytesInStallWindow,
         elapsed: activeStallElapsed))
