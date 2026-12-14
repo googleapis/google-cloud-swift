@@ -112,7 +112,7 @@ sequenceDiagram
     Old-->>Old: Shutdown in deinit
 ```
 
-Replacing the slot swaps in a new `HTTPClient` (opening a fresh TCP connection and DNS lookup) while leaving the old `HTTPClient` alive through reference counting on active response bodies. Healthy sibling streams keep draining on the old client until their last response body closes, at which point `deinit` shuts it down cleanly. Checking the generation tag and enforcing a 5-second per-slot cooldown prevents a burst of concurrent stalls or a local network drop from triggering a connection-creation storm. Task cancellations, global operation time limits, and normal HTTP error responses never recycle slots.
+Replacing the slot swaps in a new `HTTPClient` (opening a fresh TCP connection and DNS lookup) while leaving the old `HTTPClient` alive through reference counting on active response bodies. Healthy sibling streams keep draining on the old client until their last response body closes, at which point `deinit` shuts it down cleanly. Checking the generation tag and enforcing a 5-second per-slot cooldown prevents a burst of concurrent stalls or a local network drop from triggering a connection-creation storm. Task cancellations, global operation time limits, and normal HTTP error responses never recycle slots. Because missed `deinit` shutdowns or retained streams would manifest as resource leaks, we will also validate the full implementation with a long-running soak run monitoring open sockets/file descriptors, memory, and active tasks/threads in addition to deterministic unit tests.
 
 ### Retries, Errors, and Simple-Upload Safety
 
