@@ -43,7 +43,7 @@ public protocol ResumePolicy<Details>: Sendable {
 extension ResumePolicy {
   public func onProgress(state: inout ResumeState<Details>) {
     state.consecutiveErrorCount = 0
-    state.lastProgressTime = .now
+    state.lastProgressTime = StorageClockContext.current?.now() ?? .now
   }
 
   public func remainingTime(state: ResumeState<Details>) -> Duration? {
