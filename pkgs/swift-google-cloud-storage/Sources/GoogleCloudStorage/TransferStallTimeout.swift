@@ -20,9 +20,9 @@
 /// Default configuration (`10 MiB/s` over `120` seconds) targets server and cloud deployments
 /// where high bandwidth is expected. Callers on slower, edge, or heavily multiplexed links should
 /// configure ``minimumRateBytesPerSecond`` and ``timeout`` for their workload, or pass ``disabled``
-/// to opt out:
+/// to opt out (see <doc:ConfiguringTimeoutsAndResumption>):
 ///
-/// @Snippet(path: "ConfigureTimeouts")
+/// @Snippet(path: "ConfigureTimeouts", slice: "client")
 public struct TransferStallTimeout: Sendable, Hashable {
   /// Default minimum sustained transfer rate (`10 MiB/s`, `10 * 1024 * 1024` bytes/second).
   ///

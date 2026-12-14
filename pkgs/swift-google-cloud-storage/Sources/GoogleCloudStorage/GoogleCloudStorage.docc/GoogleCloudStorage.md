@@ -28,6 +28,7 @@ to mock the clients in your tests.
 
 ### Client Configuration
 
+- <doc:ConfiguringTimeoutsAndResumption>
 - ``StorageClientOptions``
 - ``StorageLoadBalancer``
 - ``TransferStallTimeout``
