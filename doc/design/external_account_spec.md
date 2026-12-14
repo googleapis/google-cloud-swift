@@ -28,7 +28,7 @@ The key words `MUST`, `MUST NOT`, `REQUIRED`, `SHALL`, `SHALL NOT`, `SHOULD`, `S
 
 ### 1.2 Compatibility, Dependencies, and Pre-1.0 Behavioral Cleanup
 
-1. All new public types, properties, cases, and initializers on `ExternalAccountConfig` MUST be purely additive with respect to existing `Credentials`, `CredentialsConfiguration`, `ADCConfig`, and `SubjectTokenProvider` signatures.
+1. All new public types, properties, cases, and initializers on `ExternalAccountConfig` MUST be purely additive with respect to existing `Credentials`, `CredentialsConfiguration`, `ADCConfig`, and `SubjectTokenProvider` signatures. Converting `ExternalAccountConfig`'s stored properties (`credentialSource`, `audience`, `subjectTokenType`) from `public let` to `public var` is source-compatible for Swift Package Manager consumers and aligns with Rule `I7`.
 2. **Pre-1.0 Behavioral Fix (`workforcePoolUserProject` vs. `quotaProjectID`):** Previously, `ExternalAccountCredentials.headers()` emitted `x-goog-user-project` from `workforcePoolUserProject` because `quotaProjectID` did not exist. Implementations MUST remove that fallback and emit `x-goog-user-project` exclusively from `quotaProjectID` (Section 3.3), matching `google-auth-library-java`, `google-auth-library-python`, `google-cloud-go`, and `google-cloud-rust`.
 3. **Crypto Dependency:** `pkgs/swift-google-auth/Package.swift` MUST declare `.package(url: "https://github.com/apple/swift-crypto.git", from: "4.0.0")` and link `.product(name: "Crypto", package: "swift-crypto")` directly on `GoogleAuth` for AWS Signature Version 4 HMAC-SHA256 / SHA256 signing (adding zero new transitive dependencies because `vapor/jwt-kit` already depends on `swift-crypto`).
 
@@ -46,10 +46,13 @@ In `pkgs/swift-google-auth/Sources/GoogleAuth/ExternalAccountConfig.swift` and `
 public struct ExternalAccountConfig: Sendable {
   /// Defines how the external subject token is supplied.
   ///
+  /// Both `description` and `debugDescription` redact programmatic ``SubjectTokenProvider``
+  /// instances and delegate to redacted descriptions for built-in credential sources.
+  ///
   /// - Note: As Google Cloud APIs and client libraries evolve, new cases may be added to this
   ///   enumeration in minor or patch releases. Always handle unexpected cases using an `@unknown default:`
   ///   clause in `switch` statements.
-  public enum CredentialSource: Sendable {
+  public enum CredentialSource: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     /// The subject token is resolved programmatically via a custom callback.
     case programmatic(subjectTokenProvider: any SubjectTokenProvider)
 
@@ -60,11 +63,18 @@ public struct ExternalAccountConfig: Sendable {
     case url(URLCredentialSource)
 
     /// The subject token is an AWS Signature Version 4 signed `GetCallerIdentity` request.
-    case aws(AWSCredentialSource)
+    case aws(AWSCredentialSource = AWSCredentialSource())
 
     /// The subject token is produced by executing an external command (Pluggable Auth).
     case executable(ExecutableCredentialSource)
+
+    public var description: String { get }
+    public var debugDescription: String { get }
   }
+
+  public var credentialSource: CredentialSource
+  public var audience: String
+  public var subjectTokenType: SubjectTokenType
 
   /// Optional Google Cloud project ID used for billing and quota attribution (`x-goog-user-project`).
   ///
@@ -78,9 +88,13 @@ public struct ExternalAccountConfig: Sendable {
 
   /// Parses an AIP-4117 `"type": "external_account"` JSON credential configuration payload.
   ///
+  /// This initializer performs no filesystem I/O, network requests, or subprocess execution, so
+  /// callers can inspect the parsed ``credentialSource``, ``tokenURL``, and
+  /// ``serviceAccountImpersonation`` before passing the configuration to ``Credentials``.
+  ///
   /// > Important: Applications accepting credential configurations from untrusted external sources
   /// > must validate them (including URLs, file paths, and executable configurations) before calling
-  /// > this initializer. See
+  /// > ``Credentials/init(configuration:)``. See
   /// > https://cloud.google.com/docs/authentication/external/externally-sourced-credentials.
   ///
   /// - Parameter configurationJSON: Raw UTF-8 JSON bytes of the `"external_account"` configuration.
@@ -94,7 +108,9 @@ public struct ExternalAccountConfig: Sendable {
 Normative requirements for `ExternalAccountConfig`:
 - `ExternalAccountConfig` and its newly added nested config structs MUST NOT conform to `Codable` (`E5`).
 - All non-JSON programmatic initializers on `ExternalAccountConfig` and its nested config structs MUST NOT `throw` (`E3`, `E4`); validation of programmatic configurations occurs when constructing `Credentials` / `ExternalAccountCredentials`.
-- `ExternalAccountConfig(configurationJSON:)` MUST validate required JSON fields, structural URL rules, `credential_source` format, `client_secret`-requires-`client_id`, `workforce_pool_user_project` audience constraint, impersonation lifetime `[1, 43_200]`, executable command syntax, and executable `timeout_millis` `[5_000, 120_000]` eagerly and throw `CredentialsError.parseError` or `CredentialsError.notSupported`.
+- All stored configuration properties on `ExternalAccountConfig` and its newly added nested config structs MUST be `public var` so callers can mutate any field inside `.with { ... }` (`I7`).
+- `CredentialSource.description` and `CredentialSource.debugDescription` MUST format `.programmatic` as `"CredentialSource.programmatic(subjectTokenProvider: SubjectTokenProvider)"` (never reflecting caller-supplied provider internals) and MUST delegate to redacted `debugDescription` values for the other cases.
+- `ExternalAccountConfig(configurationJSON:)` MUST perform no disk I/O, HTTP calls, or subprocess launches; it MUST eagerly validate required JSON fields, structural URL rules, `credential_source` format, `client_secret`-requires-`client_id`, `workforce_pool_user_project` audience constraint, impersonation lifetime `[1, 43_200]`, executable command syntax, and executable `timeout_millis` `[5_000, 120_000]`, throwing `CredentialsError.parseError` or `CredentialsError.notSupported`.
 - `ExternalAccountConfig.workforcePoolUserProject`'s docstring MUST document that it is passed only to STS (`options={"userProject": ...}`) and is never emitted as `x-goog-user-project`.
 
 ### 2.2 `ServiceAccountImpersonation`
@@ -102,12 +118,12 @@ Normative requirements for `ExternalAccountConfig`:
 ```swift
 extension ExternalAccountConfig {
   /// Configuration for impersonating a Google Cloud service account after STS token exchange.
-  public struct ServiceAccountImpersonation: Sendable, Equatable, Hashable {
+  public struct ServiceAccountImpersonation: Sendable, Hashable {
     /// Identifies the target of the service account impersonation request.
     ///
     /// - Note: New cases may be added in minor or patch releases. Handle unexpected cases using
     ///   `@unknown default:`.
-    public enum Target: Sendable, Equatable, Hashable {
+    public enum Target: Sendable, Hashable {
       /// Target service account email or resource name (`projects/{project}/serviceAccounts/{principal}`).
       ///
       /// Calls `https://iamcredentials.<universeDomain>/v1/<resourceName>:generateAccessToken`.
@@ -120,10 +136,11 @@ extension ExternalAccountConfig {
       case url(URL)
     }
 
-    public let target: Target
+    public var target: Target
     public var delegates: [String] = []
     public var lifetime: Duration = .seconds(3600)
 
+    public init(target: Target)
     public init(targetPrincipal: String)
     public init(url: URL)
 
@@ -135,6 +152,7 @@ extension ExternalAccountConfig {
 
 Normative requirements:
 - `Target` MUST make specifying both a principal and an explicit URL unrepresentable at compile time (`I6`).
+- `init(target: Target)` MUST be provided alongside `init(targetPrincipal:)` and `init(url:)` so callers holding an opaque `Target` value can construct `ServiceAccountImpersonation` without switching over a non-frozen enum.
 - `lifetime` MUST default to `.seconds(3600)` and MUST be validated by `ImpersonatedCredentials` / JSON parsing to lie within `1...43_200` seconds.
 
 ### 2.3 `CredentialSourceFormat`, `FileCredentialSource`, and `URLCredentialSource`
@@ -145,7 +163,7 @@ extension ExternalAccountConfig {
   ///
   /// - Note: New cases may be added in minor or patch releases. Handle unexpected cases using
   ///   `@unknown default:`.
-  public enum CredentialSourceFormat: Sendable, Equatable, Hashable {
+  public enum CredentialSourceFormat: Sendable, Hashable {
     /// Plain-text UTF-8 subject token (leading and trailing whitespace and newlines trimmed).
     case text
 
@@ -154,8 +172,8 @@ extension ExternalAccountConfig {
   }
 
   /// Configuration for reading a third-party subject token from a local file on each refresh.
-  public struct FileCredentialSource: Sendable, Equatable, Hashable {
-    public let path: String
+  public struct FileCredentialSource: Sendable, Hashable {
+    public var path: String
     public var format: CredentialSourceFormat = .text
 
     public init(path: String)
@@ -168,10 +186,10 @@ extension ExternalAccountConfig {
   ///
   /// Both `description` and `debugDescription` redact header values so bearer tokens or
   /// authorization secrets in ``headers`` are never leaked into logs.
-  public struct URLCredentialSource: Sendable, Equatable, Hashable,
+  public struct URLCredentialSource: Sendable, Hashable,
     CustomStringConvertible, CustomDebugStringConvertible
   {
-    public let url: URL
+    public var url: URL
     public var headers: [String: String] = [:]
     public var format: CredentialSourceFormat = .text
 
@@ -193,15 +211,21 @@ Normative requirements:
 
 ```swift
 extension ExternalAccountConfig {
-  /// Configuration for AWS Workload Identity Federation (`environment_id == "aws1"`).
-  public struct AWSCredentialSource: Sendable, Equatable, Hashable {
+  /// Configuration for AWS Workload Identity Federation (`aws1`).
+  ///
+  /// By default, ``regionURL``, ``securityCredentialsURL``, and ``imdsV2SessionTokenURL`` are
+  /// `nil`, so programmatic `.aws()` resolves AWS region and credentials solely from environment
+  /// variables (`AWS_REGION`/`AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+  /// `AWS_SESSION_TOKEN`) without probing `169.254.169.254`. Workloads running on EC2 instances
+  /// without AWS environment variables must configure the EC2 IMDS URLs or load a `gcloud` JSON
+  /// configuration.
+  public struct AWSCredentialSource: Sendable, Hashable {
     /// Default AWS regional STS `GetCallerIdentity` URL template.
-    public static let defaultRegionalCredVerificationURLTemplate =
+    public static let defaultRegionalCredentialVerificationURLTemplate =
       "https://sts.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15"
 
-    public var environmentID: String = "aws1"
-    public var regionalCredVerificationURLTemplate: String =
-      defaultRegionalCredVerificationURLTemplate
+    public var regionalCredentialVerificationURLTemplate: String =
+      defaultRegionalCredentialVerificationURLTemplate
     public var regionURL: URL? = nil
     public var securityCredentialsURL: URL? = nil
     public var imdsV2SessionTokenURL: URL? = nil
@@ -215,15 +239,21 @@ extension ExternalAccountConfig {
 ```
 
 Normative requirements:
-- Acronyms MUST be uniformly cased (`environmentID`, `regionalCredVerificationURLTemplate`, `regionURL`, `securityCredentialsURL`, `imdsV2SessionTokenURL`) per Rule `I2`.
-- The JSON wire key `"imdsv2_session_token_url"` MUST map to `AWSCredentialSource.imdsV2SessionTokenURL`.
+- `AWSCredentialSource` MUST NOT expose the JSON discriminator `environment_id` as a mutable property (`I1`, `I6`); `"aws1"` vs. unsupported `"aws<suffix>"` validation occurs during JSON decoding in `ExternalAccountConfig(configurationJSON:)`.
+- `regionalCredentialVerificationURLTemplate` MUST NOT abbreviate `Credential` to `Cred` (`I1`).
+- Acronyms MUST be uniformly cased (`regionalCredentialVerificationURLTemplate`, `regionURL`, `securityCredentialsURL`, `imdsV2SessionTokenURL`) per Rule `I2`.
+- In JSON decoding for `"environment_id": "aws1"`:
+  - `"regional_cred_verification_url"` MUST map to `AWSCredentialSource.regionalCredentialVerificationURLTemplate`.
+  - `"region_url"` MUST map to `AWSCredentialSource.regionURL`.
+  - `"url"` MUST map to `AWSCredentialSource.securityCredentialsURL`.
+  - `"imdsv2_session_token_url"` MUST map to `AWSCredentialSource.imdsV2SessionTokenURL`.
 
 ### 2.5 `ExecutableCredentialSource`
 
 ```swift
 extension ExternalAccountConfig {
   /// Configuration for executable-sourced (Pluggable Auth) credentials.
-  public struct ExecutableCredentialSource: Sendable, Equatable, Hashable {
+  public struct ExecutableCredentialSource: Sendable, Hashable {
     /// Default execution timeout (30 seconds).
     public static let defaultTimeout: Duration = .seconds(30)
 
@@ -233,7 +263,7 @@ extension ExternalAccountConfig {
     /// Maximum allowed execution timeout (120 seconds).
     public static let maximumTimeout: Duration = .seconds(120)
 
-    public let command: String
+    public var command: String
     public var timeout: Duration = defaultTimeout
     public var outputFile: String? = nil
 
@@ -289,7 +319,7 @@ All external account flows MUST comply with [universe_domain.md](universe_domain
 | Mechanism | Source & Precedence | Where Sent | Normative Constraints |
 | :--- | :--- | :--- | :--- |
 | **STS `options={"userProject": ...}`** | `nonEmpty(workforcePoolUserProject)` | Embedded in RFC 8693 STS `POST` form body | MUST ONLY be set when `audience` passes `isValidWorkforcePoolAudience` (otherwise `CredentialsError.parseError`). MUST NOT be sent when `clientAuthentication != nil`. MUST NEVER be emitted as `x-goog-user-project`. |
-| **Intermediate STS → IAM `:generateAccessToken`** | None | Intermediate IAM request | MUST emit `Authorization: <tokenType> <stsToken>` **only**. MUST NOT emit `x-goog-user-project`. |
+| **Intermediate STS → IAM `:generateAccessToken` (for `ExternalAccountConfig.serviceAccountImpersonation`)** | None | Intermediate IAM request | `STSCredentialsProvider` MUST emit `Authorization: <tokenType> <stsToken>` **only** and MUST NOT emit `x-goog-user-project`. (Note: When `"external_account"` is nested inside a separate `"impersonated_service_account"` JSON, header forwarding is governed by `ImpersonatedServiceAccountParser` / `ImpersonatedTokenProvider`.) |
 | **Outgoing `x-goog-user-project` HTTP header** | `nonEmpty(quotaProjectID)` (ADC precedence: `GOOGLE_CLOUD_QUOTA_PROJECT` → `ADCConfig.quotaProjectID` → JSON `quota_project_id`) | Outgoing GCP API `AuthHeaders` | MUST be attached in both direct and impersonated modes, across workload and workforce pools, when non-empty. MUST NEVER fall back to `workforcePoolUserProject`. |
 
 ---
@@ -335,17 +365,17 @@ Internal `struct ExternalAccountData: Decodable, Sendable, CustomStringConvertib
 | `workforce_pool_user_project` | Optional | `nonEmpty` -> validated against `isValidWorkforcePoolAudience(audience)`. |
 | `client_id` / `client_secret` | Optional | Non-empty `client_id` -> `ClientAuthentication(clientID:, clientSecret: nonEmpty(clientSecret))`. Non-empty `client_secret` without `client_id` MUST throw `CredentialsError.parseError`. |
 | `service_account_impersonation_url` | Optional | Non-empty -> validated via `AuthServiceEndpoint.fixed(..., requireNonRootPath: true, allowQuery: false)` -> `ServiceAccountImpersonation(url:)`. |
-| `service_account_impersonation.token_lifetime_seconds` | Optional | Applied when `service_account_impersonation_url` is set; MUST be in `1...43_200`, otherwise `CredentialsError.parseError`. |
+| `service_account_impersonation.token_lifetime_seconds` | Optional | Applied and validated to lie in `1...43_200` when `service_account_impersonation_url` is non-empty (throws `CredentialsError.parseError` if out of range); ignored when `service_account_impersonation_url` is omitted or empty. |
 | `universe_domain` | Optional | `nonEmpty` -> `ExternalAccountConfig.universeDomain`. |
 
-Nested `credential_source` keys: `file`, `url`, `headers`, `format` (`type`, `subject_token_field_name`), `environment_id`, `region_url`, `regional_cred_verification_url`, `imdsv2_session_token_url` (mapped to `AWSCredentialSource.imdsV2SessionTokenURL`), `executable` (`command`, `timeout_millis`, `output_file`), and `certificate` (recognized as opaque `WKTStruct?` to reject with `.notSupported`).
+Nested `credential_source` keys: `file`, `url` (maps to `AWSCredentialSource.securityCredentialsURL` when `environment_id == "aws1"`, and to `URLCredentialSource.url` for URL-sourced credentials), `headers`, `format` (`type`, `subject_token_field_name`), `environment_id`, `region_url`, `regional_cred_verification_url` (maps to `AWSCredentialSource.regionalCredentialVerificationURLTemplate`), `imdsv2_session_token_url` (maps to `AWSCredentialSource.imdsV2SessionTokenURL`), `executable` (`command`, `timeout_millis`, `output_file`), and `certificate` (recognized as opaque `WKTStruct?` to reject with `.notSupported`).
 
 ### 5.2 `credential_source` Disambiguation Precedence (AIP-4117)
 
 `ExternalAccountConfig(configurationJSON:)` MUST disambiguate `credential_source` in this exact order:
 
 1. Non-empty `environment_id`:
-   - `"aws1"` -> `.aws(AWSCredentialSource)` (validating `regional_cred_verification_url` after `{region}` substitution as `https` fixed endpoint, and `region_url`, `url`, `imdsv2_session_token_url` as external `http`/`https` URLs).
+   - `"aws1"` -> `.aws(AWSCredentialSource)` (validating `regional_cred_verification_url` after `{region}` substitution as an `https` fixed endpoint, and `region_url`, `url` -> `securityCredentialsURL`, and `imdsv2_session_token_url` -> `imdsV2SessionTokenURL` as external `http`/`https` URLs).
    - `"aws<suffix>"` (`hasPrefix("aws") && count > 3`) -> `CredentialsError.notSupported` advising library upgrade.
    - Any other `environment_id` -> `CredentialsError.notSupported`.
 2. Non-nil `executable` -> `.executable(ExecutableCredentialSource)` (validating non-empty `command`, quote syntax via `CommandLineParser.split`, and `timeout_millis` in `5_000...120_000` defaulting to `30s`).
@@ -356,13 +386,14 @@ Nested `credential_source` keys: `file`, `url`, `headers`, `format` (`type`, `su
 
 For `format` on `.file` and `.url`: omitted or empty `type` defaults to `"text"` (case-insensitive). `"json"` requires non-empty `subject_token_field_name`. Any other `type` throws `CredentialsError.parseError`.
 
-### 5.3 `ExternalAccountParser` and ADC Integration
+### 5.3 `ExternalAccountParser`, ADC, and `Credentials` Environment Threading
 
-`ExternalAccountParser` (`static let type = "external_account"`) MUST be registered in `CredentialParserRegistry` during `ADC.isInitialized` setup:
-1. Decode `ExternalAccountConfig(configurationJSON: data)`.
-2. Apply overrides when present: `nonEmpty(quotaProjectID)` overrides `config.quotaProjectID`; non-nil `universeDomain` overrides `config.universeDomain`; non-empty `scopes` overrides `config.scopes`.
-3. Construct `ExternalAccountCredentials(config: config, environment: environment)`.
-4. Because `ImpersonatedServiceAccountParser` dispatches `source_credentials` through `CredentialParserRegistry`, `"type": "external_account"` nested inside `"impersonated_service_account"` MUST work automatically.
+1. `ExternalAccountParser` (`static let type = "external_account"`) MUST be registered in `CredentialParserRegistry` during `ADC.isInitialized` setup:
+   - Decode `ExternalAccountConfig(configurationJSON: data)`.
+   - Apply overrides when present: `nonEmpty(quotaProjectID)` overrides `config.quotaProjectID`; non-nil `universeDomain` overrides `config.universeDomain`; non-empty `scopes` overrides `config.scopes`.
+   - Construct `ExternalAccountCredentials(config: config, environment: environment)`.
+2. Because `ImpersonatedServiceAccountParser` dispatches `source_credentials` through `CredentialParserRegistry`, `"type": "external_account"` nested inside `"impersonated_service_account"` MUST work automatically.
+3. `Credentials.resolveCredentialsProvider` MUST thread its `environment: [String: String]` argument into `Credentials.resolveExternalAccountProvider` (and on to `ExternalAccountCredentials(config:environment:)`) so programmatic `.aws` and `.executable` configs honor injected environments in `Credentials(configuration:environment:)`.
 
 ---
 
@@ -392,8 +423,7 @@ Shared internal parser for `.file` and `.url`:
 
 1. **HTTP PUT support:** Add `AuthHTTPClient.putString(url:headers:timeout:)` for IMDSv2 session token acquisition (inheriting `redirectConfiguration: .disallow`, `1 MB` cap, and response error mapping).
 2. **Initialization validation:**
-   - `environmentID == "aws1"` required; `"aws<suffix>"` (`count > 3`) throws `CredentialsError.notSupported`; any other value throws `CredentialsError.parseError`.
-   - `regionalCredVerificationURLTemplate` MUST be non-empty and, when `{region}` is substituted with a sample region (e.g. `"us-east-1"`), MUST pass `AuthServiceEndpoint.fixed(..., settingName: "regional_cred_verification_url")` (`https`-only).
+   - `regionalCredentialVerificationURLTemplate` MUST be non-empty and, when `{region}` is substituted with a sample region (e.g. `"us-east-1"`), MUST pass `AuthServiceEndpoint.fixed(..., settingName: "regional_cred_verification_url")` (`https`-only).
    - Non-nil `regionURL`, `securityCredentialsURL`, and `imdsV2SessionTokenURL` MUST pass `URLSubjectTokenProvider.validateExternalHTTPURL` (no link-local host allowlist).
 3. **Lazy IMDSv2 Session Token:**
    - Check whether `environment` already supplies **both** region (`AWS_REGION` or `AWS_DEFAULT_REGION`) and credentials (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`).
@@ -405,18 +435,18 @@ Shared internal parser for `.file` and `.url`:
    4. If none available, throw permanent `CredentialsError.parseError`.
 5. **Security Credentials Precedence:**
    1. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (with optional `AWS_SESSION_TOKEN`) from `environment`.
-   2. Otherwise, `GET securityCredentialsURL` -> trim whitespace to obtain non-empty `roleName` (rejecting `"."`, `".."`, `"/"`, `"\\"`, `"?"`, `"#"`, or whitespace with `CredentialsError.parseError`), then `GET <securityCredentialsURL>/<percent-encoded roleName>` -> decode PascalCase JSON (`AccessKeyId`, `SecretAccessKey`, optional `Token`) using a standard `JSONDecoder` (NOT `.convertFromSnakeCase`).
+   2. Otherwise, `GET securityCredentialsURL` -> trim whitespace to obtain non-empty `roleName` (rejecting `"."`, `".."`, `"/"`, `"\\"`, `"?"`, `"#"`, or whitespace with `CredentialsError.parseError`). Trim any trailing `"/"` from `securityCredentialsURL` before appending `/<percent-encoded roleName>`, then `GET` that URL and decode PascalCase JSON (`AccessKeyId`, `SecretAccessKey`, optional `Token`) using a standard `JSONDecoder` (NOT `.convertFromSnakeCase`).
    3. If neither is available, throw permanent `CredentialsError.parseError`.
 6. **`AWSSigV4Signer` (`AWS4-HMAC-SHA256`):**
-   - Substitute `{region}` in `regionalCredVerificationURLTemplate`, verify `https` scheme and valid host, and extract `serviceName` from the first dot-separated host label, stripping a trailing `"-fips"` suffix (e.g., `sts-fips.us-east-1.amazonaws.com` -> `"sts"`).
+   - Substitute `{region}` in `regionalCredentialVerificationURLTemplate`, verify `https` scheme and valid host, and extract `serviceName` from the first dot-separated host label, stripping a trailing `"-fips"` suffix (e.g., `sts-fips.us-east-1.amazonaws.com` -> `"sts"`).
    - Format UTC timestamp from injected `TimeSource` using POSIX/Gregorian UTC calendar (`amzDate = YYYYMMDD'T'HHMMSS'Z'`, `dateStamp = YYYYMMDD`).
-   - Canonicalize URI (empty path -> `"/"`), query parameters (RFC 3986 percent-encoded `(key, value)` pairs sorted lexicographically by `(key, value)`), and lowercased sorted headers:
-     - `host` (including non-default port if present)
+   - Canonicalize URI (empty path -> `"/"`), query parameters (RFC 3986 percent-encoded `(key, value)` pairs sorted lexicographically by `(key, value)`), and lowercased sorted signed headers:
+     - `host` (lowercased hostname, omitting the default HTTPS port `:443` while preserving non-default ports)
      - `x-amz-date`
      - `x-amz-security-token` (when session token is non-empty)
      - `x-goog-cloud-target-resource` (`audience`, REQUIRED in `SignedHeaders` per AIP-4117, Go, and Rust)
    - Hash empty `POST` payload (`SHA256("") = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`), derive `kDate -> kRegion -> kService -> kSigning` using `Crypto.HMAC<SHA256>`, and build the `Authorization` header (`AWS4-HMAC-SHA256 Credential=..., SignedHeaders=..., Signature=...`).
-   - Serialize `{"url": "<resolvedURL>", "method": "POST", "headers": [{"key": ..., "value": ...}, ...]}` with deterministic header ordering and `.withoutEscapingSlashes`, then RFC 3986 percent-encode the UTF-8 JSON string as the returned `subject_token`.
+   - Serialize `{"url": "<resolvedURL>", "method": "POST", "headers": [{"key": ..., "value": ...}, ...]}` containing `Authorization` alongside all signed headers in deterministic order with `.withoutEscapingSlashes`, then RFC 3986 percent-encode the UTF-8 JSON string as the returned `subject_token`.
 
 ### 6.5 `ExecutableSubjectTokenProvider` and `ProcessExecutableRunner`
 
@@ -428,10 +458,10 @@ Shared internal parser for `.file` and `.url`:
 3. **Cached `output_file` resolution:**
    - If `outputFile` is non-empty and readable: read up to `1 MB` (exceeding `1 MB` throws permanent `CredentialsError.parseError`).
    - If the file is missing, unreadable, empty, or whitespace-only -> proceed to execute `command`.
-   - Parse as v1 JSON (`isOutputFile: true`, requiring `expiration_time`).
+   - Parse as v1 JSON (`isOutputFile: true`, requiring `expiration_time` as an integer Unix epoch timestamp in **seconds**, `Int64`).
    - If `version == 1`, `success == true`, valid `token_type` + token, and `expiration_time > now`: return cached token without launching `command`.
-   - If `success == false` or `expiration_time <= now`: treat cache as stale and proceed to execute `command`.
-   - If JSON is malformed, `version != 1`, missing required schema fields, or unsupported `token_type`: throw permanent `CredentialsError.parseError` immediately without launching `command` (per AIP-4117).
+   - If `version == 1` and `success == false` (without requiring `code`/`message` in cached `output_file` per AIP-4117) or `expiration_time <= now`: treat cache as stale and proceed to execute `command`.
+   - If JSON is malformed, `version != 1`, missing required schema fields on `success == true`, or unsupported `token_type`: throw permanent `CredentialsError.parseError` immediately without launching `command` (per AIP-4117).
 4. **Environment variable injection:**
    - Copy `environment` and set:
      - `GOOGLE_EXTERNAL_ACCOUNT_AUDIENCE` = `audience`
@@ -442,15 +472,16 @@ Shared internal parser for `.file` and `.url`:
 5. **Subprocess runner (`ExecutableRunner` / `ProcessExecutableRunner`):**
    - Abstracted behind internal `protocol ExecutableRunner: Sendable` for deterministic unit testing alongside real POSIX subprocess tests.
    - MUST NOT invoke `/bin/sh -c`; resolves bare executable names (containing no `"/"`) against `environment["PATH"]`.
-   - Launches `Foundation.Process` off the Swift cooperative thread pool (`DispatchQueue.global(qos: .userInitiated)`), duplicates pipe read file descriptors as `Sendable` `Int32` values, and drains stdout and stderr concurrently up to `1 MB` each (draining remaining bytes if exceeded so the child never blocks on a full pipe; exceeding `1 MB` on stdout fails with permanent `CredentialsError.parseError`).
+   - Launches `Foundation.Process` off the Swift cooperative thread pool (`DispatchQueue.global(qos: .userInitiated)`), duplicates pipe read file descriptors as `Sendable` `Int32` values, and drains stdout and stderr concurrently via `FileHandle(fileDescriptor:closeOnDealloc: true)` (maintaining `.strictMemorySafety()` without unsafe raw buffer reads) up to `1 MB` each (draining remaining bytes if exceeded so the child never blocks on a full pipe).
    - Stores `(pid, finished, cancelled, timedOut)` inside `Synchronization.Mutex<ProcessState>` (zero `@unchecked Sendable`).
    - On timeout expiration or Swift `Task` cancellation (`withTaskCancellationHandler`): sends `SIGTERM` to `pid`, then schedules a `100 ms` grace check that sends `SIGKILL` if `!state.finished && state.pid == pid`. (On Linux, `Foundation.Process` launched from `libdispatch` worker threads can inherit `SIGTERM` masked in `SigBlk`; the `100 ms` `SIGKILL` escalation guarantees bounded termination.)
+   - Post-exit evaluation order MUST be: `cancelled` (`CancellationError`) -> `timedOut` (`ExecutableError.timedOut`) -> `stdoutCapture.exceededLimit` (permanent `CredentialsError.parseError`, taking precedence over exit status) -> return `ExecutableResult(exitCode:stdout:stderr:)`.
 6. **v1 JSON response validation (stdout):**
    - Non-zero exit code -> retryable `ExecutableError.nonZeroExitCode(exitCode)`.
    - Requires `version == 1` and `success: Bool` (permanent `CredentialsError.parseError` otherwise).
    - If `success == false`: requires non-empty `code` and `message` (permanent `CredentialsError.parseError` if missing; otherwise retryable `ExecutableError.unsuccessfulResponse(code:message:)`).
    - If `success == true`:
-     - Requires `expiration_time` whenever `outputFile` is configured (permanent `CredentialsError.parseError` if missing).
+     - Requires `expiration_time` (Unix epoch seconds, `Int64`) whenever `outputFile` is configured (permanent `CredentialsError.parseError` if missing).
      - Accepts `token_type` of `.jwt` or `.idToken` (requiring non-empty `id_token`) and `.saml2` (requiring non-empty `saml_response`); rejects any other `token_type` with permanent `CredentialsError.parseError`.
      - If `expiration_time` is present and `expiration_time <= now`: throws retryable `ExecutableError.tokenExpired`.
 
@@ -464,7 +495,7 @@ All runtime errors MUST implement `ClassifiedAuthError` (via `CredentialsError`,
 
 | Failure Mode | Error Type | `TokenErrorDisposition` | Latched in `TokenCache`? |
 | :--- | :--- | :--- | :--- |
-| Invalid config/JSON, missing fields, invalid `tokenURL`/`impersonationURL`, invalid timeout, empty `audience`/`path`, non-workforce `workforcePoolUserProject`, malformed `universeDomain` | `CredentialsError.parseError` | `.permanent` | N/A (fails at init) |
+| Invalid config/JSON, missing fields, invalid `tokenURL`/`impersonationURL`, invalid timeout, empty `audience`/`path`, non-workforce `workforcePoolUserProject`, malformed `universeDomain` when materializing dynamic service endpoints (`tokenURL == nil` or `.principal` impersonation) | `CredentialsError.parseError` | `.permanent` | N/A (fails at init) |
 | Unsupported `environment_id` (e.g., `aws2`), unsupported `certificate` source | `CredentialsError.notSupported` | `.permanent` | N/A (fails at init) |
 | `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES != "1"` | `CredentialsError.notSupported` (wrapped in `.cannotFetchToken`) | `.permanent` | **Yes** |
 | Missing or unreadable `FileCredentialSource` token file | `CredentialsError.cannotLoadFile` (wrapped in `.cannotFetchToken`) | `.permanent` | **Yes** |
@@ -474,6 +505,8 @@ All runtime errors MUST implement `ClassifiedAuthError` (via `CredentialsError`,
 | Executable launch failure, timeout, non-zero exit, `success == false` with `code`/`message`, or expired token from fresh run | `ExecutableError` (wrapped in `.cannotFetchToken`) | `.retryable` | **No** |
 | Swift `Task` cancellation during any I/O, HTTP request, or subprocess run | `CancellationError` | `.uncached` | **No** |
 
+*(Note: When both STS and impersonation use explicit fixed URLs, `universeDomain` is preserved verbatim without DNS-label validation at init per [universe_domain.md](universe_domain.md).)*
+
 Normative latching rules:
 1. When `ExternalAccountTokenProvider.fetchToken()` or `ImpersonatedTokenProvider.fetchToken()` fails with a `.permanent` error, `TokenCache` MUST latch that error. Subsequent `headers()` and `accessToken()` calls MUST immediately return the cached permanent error without performing any additional file read, HTTP call, IMDS call, STS call, IAM call, or subprocess launch.
 2. `.retryable` and `.uncached` (`CancellationError`) failures MUST NOT be latched in `TokenCache`; subsequent calls MUST attempt token acquisition fresh.
@@ -481,11 +514,11 @@ Normative latching rules:
 
 ### 7.2 Secret Hygiene and Redaction Invariants
 
-1. `ClientAuthentication`, `URLCredentialSource`, `URLSubjectTokenProvider`, and `ExternalAccountData` MUST implement both `CustomStringConvertible` and `CustomDebugStringConvertible` to redact `clientSecret` and all HTTP header values (`"[redacted]"`).
-2. `ExecutableSubjectTokenProvider` MUST implement `CustomStringConvertible` and `CustomDebugStringConvertible` omitting `environment` (which may contain unrelated process secrets).
+1. `ClientAuthentication`, `ExternalAccountConfig.CredentialSource`, `URLCredentialSource`, `URLSubjectTokenProvider`, and `ExternalAccountData` MUST implement both `CustomStringConvertible` and `CustomDebugStringConvertible` to redact `clientSecret`, programmatic `SubjectTokenProvider` instances, and all HTTP header values (`"[redacted]"`).
+2. `AWSSubjectTokenProvider` and `ExecutableSubjectTokenProvider` MUST implement `CustomStringConvertible` and `CustomDebugStringConvertible` omitting `environment` (which may contain `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, or unrelated process secrets).
 3. `ExternalAccountCredentials` MUST implement `CustomStringConvertible` and `CustomDebugStringConvertible` omitting `environment` and delegating to redacted child descriptions.
 4. Parser and provider error messages MUST NOT include raw subject tokens, `id_token`, `saml_response`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, IMDSv2 session tokens, or raw 2xx file/HTTP/stdout response bodies.
-5. `ExternalAccountConfig(configurationJSON:)` and ADC documentation MUST warn applications accepting external account JSON files from untrusted sources to validate URLs, file paths, and executable commands before passing them to the SDK.
+5. `ExternalAccountConfig(configurationJSON:)` and ADC documentation MUST warn applications accepting external account JSON files from untrusted sources to validate URLs, file paths, and executable commands before passing them to `Credentials`.
 
 ---
 
@@ -495,10 +528,10 @@ All unit test suites MUST use Swift Testing (`import Testing`, `@Suite struct`, 
 
 | Suite / Artifact | Required Test Cases & Normative Coverage |
 | :--- | :--- |
-| **`ExternalAccountTests`** | Direct STS exchange (default and custom universe, fixed `tokenURL`, `quotaProjectID` vs. `workforcePoolUserProject` strict separation); service account impersonation via `.principal` (dynamic `iamcredentials.<universe>`) and `.url` (fixed verbatim), `delegates`, `lifetime`, two-tier `TokenCache` reuse (re-impersonation without re-fetching STS), intermediate STS→IAM omitting `x-goog-user-project`, `accessToken()` in both modes; **`headers()` × 2 permanent-error `TokenCache` latching** for STS 4xx and IAM 403 (`T3`, `T4`). |
+| **`ExternalAccountTests`** | Direct STS exchange (default and custom universe, fixed `tokenURL`, `quotaProjectID` vs. `workforcePoolUserProject` strict separation); service account impersonation via `.principal` (dynamic `iamcredentials.<universe>`) and `.url` (fixed verbatim), `init(target:)`, `delegates`, `lifetime`, two-tier `TokenCache` reuse (re-impersonation without re-fetching STS), intermediate STS→IAM omitting `x-goog-user-project`, `accessToken()` in both modes; `CredentialSource` redaction; **`headers()` × 2 permanent-error `TokenCache` latching** for STS 4xx and IAM 403 (`T3`, `T4`). |
 | **`ExternalAccountSourcesTests`** | `FileSubjectTokenProvider` (`.text` with whitespace/newline trim, `.json`, live file rotation across refreshes, `1 MB` cap, missing file `.cannotLoadFile`, **`headers()` × 2 permanent-error `TokenCache` latching** verifying no second file read or STS call after file is later created); `URLSubjectTokenProvider` (custom headers, `.text`/`.json`, HTTP 503 retry recovery, header CR/LF/NUL scalar injection rejection, URL validation, redaction in `description`/`debugDescription`, **`headers()` × 2 permanent-error `TokenCache` latching** on URL 403 and malformed JSON response). |
-| **`ExternalAccountJSONTests` & `ADCTests`** | `ExternalAccountConfig(configurationJSON:)` decoding all fields (including `"imdsv2_session_token_url"` -> `imdsV2SessionTokenURL`), `credential_source` disambiguation (`file` over `url`, `aws1`, `aws2` -> `.notSupported`, `certificate` -> `.notSupported`), `client_secret` without `client_id`, invalid `workforce_pool_user_project`, `token_lifetime_seconds` bounds, `timeout_millis` bounds; `ADC.resolve()` loading `"external_account"` with `GOOGLE_CLOUD_QUOTA_PROJECT`, `ADCConfig.quotaProjectID`, `ADCConfig.universeDomain`, and `scopes` override precedence; nested `"external_account"` inside `"impersonated_service_account"` including universe-domain conflict rejection (`T1`). |
-| **`AWSSubjectTokenProviderTests` & `AWSSigV4SignerTests`** | Environment variable precedence over IMDS; lazy IMDSv2 (skipped when env satisfies region + creds, single `PUT` reused across IMDS `GET`s when needed); AZ suffix stripping (`us-east-1b` -> `us-east-1`, `us-east-1` intact); role name path-traversal rejection; PascalCase IMDS credential JSON decoding; deterministic SigV4 golden vectors (with/without session token, query sorting, `-fips` service stripping, `x-goog-cloud-target-resource` in `SignedHeaders`, custom universe audience verbatim); **`headers()` × 2 permanent-error `TokenCache` latching** on IMDS 403 (`imdsCalls == 1`). |
-| **`ExecutableSubjectTokenProviderTests`** | `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1` security gate checked before `output_file` or execution; `output_file` valid cache hit, expired/unsuccessful stale fallback, malformed permanent error, >1 MB error; `CommandLineParser` quoting/escaping/error cases; AIP-4117 env injection and host-agnostic `GOOGLE_EXTERNAL_ACCOUNT_IMPERSONATED_EMAIL` extraction across custom universes & proxies; v1 JSON schema (`jwt`, `id_token`, `saml2`, `success: false`, missing `expiration_time` with `output_file`); real POSIX subprocess tests (success, non-zero exit, timeout termination, Swift `Task` cancellation termination `T5`, stdout >1 MB cap); **`headers()` × 2 permanent-error `TokenCache` latching** for disabled security gate and malformed `output_file`. |
-| **`ExternalAccountPublicAPITests` (`T2`)** | Plain `import GoogleAuth` (NO `@testable import`) constructing every new public type (`ServiceAccountImpersonation`, `FileCredentialSource`, `URLCredentialSource`, `AWSCredentialSource` with `imdsV2SessionTokenURL`, `ExecutableCredentialSource`, `CredentialSourceFormat`, `SubjectTokenType.saml2`/`.aws4Request`), `ExternalAccountConfig(configurationJSON:)`, `.with(_:)`, `URLCredentialSource` redaction, and `Credentials(configuration: .externalAccount(...))`. |
+| **`ExternalAccountJSONTests` & `ADCTests`** | `ExternalAccountConfig(configurationJSON:)` decoding all fields (including `"url"` -> `securityCredentialsURL`, `"regional_cred_verification_url"` -> `regionalCredentialVerificationURLTemplate`, `"imdsv2_session_token_url"` -> `imdsV2SessionTokenURL`), `credential_source` disambiguation (`file` over `url`, `aws1`, `aws2` -> `.notSupported`, `certificate` -> `.notSupported`), `client_secret` without `client_id`, invalid `workforce_pool_user_project`, `token_lifetime_seconds` bounds, `timeout_millis` bounds; `ADC.resolve()` loading `"external_account"` with `GOOGLE_CLOUD_QUOTA_PROJECT`, `ADCConfig.quotaProjectID`, `ADCConfig.universeDomain`, and `scopes` override precedence; nested `"external_account"` inside `"impersonated_service_account"` including universe-domain conflict rejection (`T1`). |
+| **`AWSSubjectTokenProviderTests` & `AWSSigV4SignerTests`** | Environment variable precedence over IMDS; lazy IMDSv2 (skipped when env satisfies region + creds, single `PUT` reused across IMDS `GET`s when needed); trailing slash trimming on `securityCredentialsURL`; AZ suffix stripping (`us-east-1b` -> `us-east-1`, `us-east-1` intact); role name path-traversal rejection; PascalCase IMDS credential JSON decoding; deterministic SigV4 golden vectors (with/without session token, lowercased `host` omitting `:443`, query sorting, `-fips` service stripping, `x-goog-cloud-target-resource` in `SignedHeaders`, `Authorization` in envelope `headers`, custom universe audience verbatim); `AWSSubjectTokenProvider` environment redaction; **`headers()` × 2 permanent-error `TokenCache` latching** on IMDS 403 (`imdsCalls == 1`). |
+| **`ExecutableSubjectTokenProviderTests`** | `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1` security gate checked before `output_file` or execution; `output_file` valid cache hit, expired/unsuccessful stale fallback (including `success: false` without `code`/`message`), malformed permanent error, >1 MB error; `CommandLineParser` quoting/escaping/error cases; AIP-4117 env injection and host-agnostic `GOOGLE_EXTERNAL_ACCOUNT_IMPERSONATED_EMAIL` extraction across custom universes & proxies; v1 JSON schema (`jwt`, `id_token`, `saml2`, `success: false`, missing `expiration_time` with `output_file`); real POSIX subprocess tests (success, non-zero exit, timeout termination, Swift `Task` cancellation termination `T5`, stdout >1 MB cap); **`headers()` × 2 permanent-error `TokenCache` latching** for disabled security gate and malformed `output_file`, plus non-latching retryable non-zero exit. |
+| **`ExternalAccountPublicAPITests` (`T2`)** | Plain `import GoogleAuth` (NO `@testable import`) constructing every new public type (`ServiceAccountImpersonation` with `init(target:)`, `init(targetPrincipal:)`, `init(url:)`, `FileCredentialSource`, `URLCredentialSource`, `.aws()` default and `AWSCredentialSource` with `regionalCredentialVerificationURLTemplate` and `imdsV2SessionTokenURL`, `ExecutableCredentialSource`, `CredentialSourceFormat`, `SubjectTokenType.saml2`/`.aws4Request`), `ExternalAccountConfig(configurationJSON:)`, mutating `var` properties via `.with(_:)`, `CredentialSource` & `URLCredentialSource` redaction, and `Credentials(configuration: .externalAccount(...))`. |
 | **Documentation & Snippets (`Doc1`–`Doc6`)** | Docstrings on every new public symbol; `ExternalAccountConfigSample` snippet compiling cleanly under `-warnings-as-errors` and exercising programmatic, JSON, file, URL, AWS, executable, and impersonation APIs; untrusted-config security warning on `ExternalAccountConfig(configurationJSON:)`. |
