@@ -4,7 +4,7 @@ description: >-
   Use this skill to prepare a plan and implement a fix for an issue in google-cloud-swift
   (e.g., https://github.com/googleapis/google-cloud-swift/issues/NNNN or issue number NNNN).
   Enforces worktree isolation, adherence to AGENTS.md in google-cloud-swift and librarian,
-  subagent PR review for librarian changes, a two-commit rule when code generator changes are involved,
+  subagent PR review for google-cloud-swift and librarian changes, a two-commit rule when code generator changes are involved,
   and commit titles strictly under 50 characters.
 ---
 
@@ -17,7 +17,7 @@ It enforces:
 2. **Project Guidelines**:
    - Follow [`AGENTS.md`](../../../AGENTS.md) in `google-cloud-swift`.
    - Follow `AGENTS.md` in `librarian` whenever generator changes are involved.
-3. **Subagent Code Review**: Use a subagent to run the `review-pr` skill on `librarian` changes.
+3. **Subagent Code Review**: Use a subagent to run the [`review-pr`](../review-pr/SKILL.md) skill on `google-cloud-swift` changes (and on `librarian` changes when the generator is modified).
 4. **Two-Commit Rule for Librarian Changes**: Split generator output and Swift tests/edits into separate commits.
 5. **Commit Title Constraint**: Keep all commit titles strictly **under 50 characters**.
 
@@ -203,6 +203,17 @@ Before presenting the work or opening a PR, verify:
    # Or targeted: GOOGLE_CLOUD_SWIFT_LOCAL_DEPS=true -Xswiftc -warnings-as-errors --package-path pkgs/<pkg>
    ```
 
-4. **User Confirmation Before Push**:
+4. **Subagent Code Review for `google-cloud-swift`**:
+   Ask a subagent via `invoke_subagent` to run the [`review-pr`](../review-pr/SKILL.md) skill on the `google-cloud-swift` worktree:
+   ```json
+   {
+     "TypeName": "self",
+     "Role": "Swift PR Reviewer",
+     "Prompt": "Run the review-pr skill in <path-to-google-cloud-swift-worktree> to review the local changes for issue <NNNN> against project conventions."
+   }
+   ```
+   Address any actionable feedback identified by the subagent review, then re-run linting and tests if files were updated.
+
+5. **User Confirmation Before Push**:
    - Never automatically push to remote or open a PR without asking the user.
    - Summarize the commits and validation results, and ask the user if they want to push and open a PR.
