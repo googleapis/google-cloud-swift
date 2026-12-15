@@ -32,86 +32,6 @@ import Testing
     var testDescription: String { name }
   }
 
-  static func nonAPIKeyCases() throws -> [ConfigurationCase] {
-    let anonymousCredentials = try Credentials(configuration: .anonymous)
-    let adcConfig = ADCConfig().with { $0.quotaProjectID = "adc-quota-project" }
-    let serviceAccountConfig = ServiceAccountConfig(keyJSON: Data("{}".utf8)).with {
-      $0.quotaProjectID = "sa-quota-project"
-    }
-    let userConfig = UserConfig(keyJSON: Data("{}".utf8)).with {
-      $0.quotaProjectID = "user-quota-project"
-    }
-    let externalAccountConfig = ExternalAccountConfig(
-      credentialSource: .programmatic(subjectTokenProvider: DummySubjectTokenProvider()),
-      audience: "//iam.googleapis.com/locations/global/workforcePools/pool/providers/provider",
-      subjectTokenType: .idToken
-    ).with {
-      $0.clientAuthentication = ClientAuthentication(
-        clientID: "ext-client-id",
-        clientSecret: "ext-secret-value"
-      )
-    }
-    let impersonatedConfig = ImpersonatedServiceAccountConfig(
-      sourceCredentials: anonymousCredentials,
-      targetPrincipal: "target@example.iam.gserviceaccount.com"
-    )
-    let mdsConfig = MDSConfig().with { $0.quotaProjectID = "mds-quota-project" }
-    let accessTokenConfig = AccessTokenConfig(token: "raw-access-token-secret").with {
-      $0.quotaProjectID = "token-quota-project"
-    }
-
-    return [
-      ConfigurationCase(
-        name: "adc",
-        configuration: .adc(adcConfig),
-        expectedPrefix: "CredentialsConfiguration.adc(",
-        expectedSubstring: "adc-quota-project"
-      ),
-      ConfigurationCase(
-        name: "anonymous",
-        configuration: .anonymous,
-        expectedPrefix: "CredentialsConfiguration.anonymous",
-        expectedSubstring: nil
-      ),
-      ConfigurationCase(
-        name: "serviceAccount",
-        configuration: .serviceAccount(serviceAccountConfig),
-        expectedPrefix: "CredentialsConfiguration.serviceAccount(",
-        expectedSubstring: "sa-quota-project"
-      ),
-      ConfigurationCase(
-        name: "user",
-        configuration: .user(userConfig),
-        expectedPrefix: "CredentialsConfiguration.user(",
-        expectedSubstring: "user-quota-project"
-      ),
-      ConfigurationCase(
-        name: "externalAccount",
-        configuration: .externalAccount(externalAccountConfig),
-        expectedPrefix: "CredentialsConfiguration.externalAccount(",
-        expectedSubstring: "ext-client-id"
-      ),
-      ConfigurationCase(
-        name: "impersonatedServiceAccount",
-        configuration: .impersonatedServiceAccount(impersonatedConfig),
-        expectedPrefix: "CredentialsConfiguration.impersonatedServiceAccount(",
-        expectedSubstring: "target@example.iam.gserviceaccount.com"
-      ),
-      ConfigurationCase(
-        name: "mds",
-        configuration: .mds(mdsConfig),
-        expectedPrefix: "CredentialsConfiguration.mds(",
-        expectedSubstring: "mds-quota-project"
-      ),
-      ConfigurationCase(
-        name: "accessToken",
-        configuration: .accessToken(accessTokenConfig),
-        expectedPrefix: "CredentialsConfiguration.accessToken(",
-        expectedSubstring: "token-quota-project"
-      ),
-    ]
-  }
-
   @Test(
     arguments: [
       "super-secret-api-key-12345",
@@ -148,7 +68,87 @@ import Testing
     }
   }
 
-  @Test(arguments: try CredentialsConfigurationTests.nonAPIKeyCases())
+  @Test(
+    arguments: try [
+      ConfigurationCase(
+        name: "adc",
+        configuration: .adc(ADCConfig().with { $0.quotaProjectID = "adc-quota-project" }),
+        expectedPrefix: "CredentialsConfiguration.adc(",
+        expectedSubstring: "adc-quota-project"
+      ),
+      ConfigurationCase(
+        name: "anonymous",
+        configuration: .anonymous,
+        expectedPrefix: "CredentialsConfiguration.anonymous",
+        expectedSubstring: nil
+      ),
+      ConfigurationCase(
+        name: "serviceAccount",
+        configuration: .serviceAccount(
+          ServiceAccountConfig(keyJSON: Data("{}".utf8)).with {
+            $0.quotaProjectID = "sa-quota-project"
+          }
+        ),
+        expectedPrefix: "CredentialsConfiguration.serviceAccount(",
+        expectedSubstring: "sa-quota-project"
+      ),
+      ConfigurationCase(
+        name: "user",
+        configuration: .user(
+          UserConfig(keyJSON: Data("{}".utf8)).with {
+            $0.quotaProjectID = "user-quota-project"
+          }
+        ),
+        expectedPrefix: "CredentialsConfiguration.user(",
+        expectedSubstring: "user-quota-project"
+      ),
+      ConfigurationCase(
+        name: "externalAccount",
+        configuration: .externalAccount(
+          ExternalAccountConfig(
+            credentialSource: .programmatic(subjectTokenProvider: DummySubjectTokenProvider()),
+            audience:
+              "//iam.googleapis.com/locations/global/workforcePools/pool/providers/provider",
+            subjectTokenType: .idToken
+          ).with {
+            $0.clientAuthentication = ClientAuthentication(
+              clientID: "ext-client-id",
+              clientSecret: "ext-secret-value"
+            )
+          }
+        ),
+        expectedPrefix: "CredentialsConfiguration.externalAccount(",
+        expectedSubstring: "ext-client-id"
+      ),
+      ConfigurationCase(
+        name: "impersonatedServiceAccount",
+        configuration: .impersonatedServiceAccount(
+          ImpersonatedServiceAccountConfig(
+            sourceCredentials: Credentials(configuration: .anonymous),
+            targetPrincipal: "target@example.iam.gserviceaccount.com"
+          )
+        ),
+        expectedPrefix: "CredentialsConfiguration.impersonatedServiceAccount(",
+        expectedSubstring: "target@example.iam.gserviceaccount.com"
+      ),
+      ConfigurationCase(
+        name: "mds",
+        configuration: .mds(MDSConfig().with { $0.quotaProjectID = "mds-quota-project" }),
+        expectedPrefix: "CredentialsConfiguration.mds(",
+        expectedSubstring: "mds-quota-project"
+      ),
+      ConfigurationCase(
+        name: "accessToken",
+        configuration: .accessToken(
+          AccessTokenConfig(token: "raw-access-token-secret").with {
+            $0.quotaProjectID = "token-quota-project"
+          }
+        ),
+        expectedPrefix: "CredentialsConfiguration.accessToken(",
+        expectedSubstring: "token-quota-project"
+      ),
+    ]
+  )
   func nonAPIKeyCasesPreserveExpectedMetadata(testCase: ConfigurationCase) {
     let described = String(describing: testCase.configuration)
     let reflected = String(reflecting: testCase.configuration)
