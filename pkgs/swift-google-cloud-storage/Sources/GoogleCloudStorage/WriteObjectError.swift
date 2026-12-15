@@ -17,8 +17,8 @@ public import GoogleGax
 /// Errors thrown by the write object API.
 ///
 /// `WriteObjectError` is thrown by `StorageClient.writeObject(_:to:as:options:)` and its
-/// overloads when an object upload fails due to a service error, transport interruption, local
-/// data source failure, or unrecoverable resumption state.
+/// overloads when an object upload fails due to invalid upload arguments, a service error,
+/// transport interruption, local data source failure, or unrecoverable resumption state.
 ///
 /// For end-to-end error handling patterns and recovery strategies, see <doc:Troubleshooting>.
 ///
@@ -61,6 +61,17 @@ public enum WriteObjectError: Error, Sendable, CustomStringConvertible,
   /// many bytes have been durably committed. An invalid `Range` header typically indicates an
   /// intermediary proxy or gateway modifying HTTP headers.
   case invalidRangeHeader(String)
+
+  /// One or more caller-supplied upload options or metadata values cannot be represented in the
+  /// upload wire format.
+  ///
+  /// ## Troubleshooting
+  ///
+  /// This error is thrown before any network request is sent when an upload parameter would
+  /// produce a malformed request—for example, when ``WriteObjectMetadata/contentType`` contains
+  /// carriage return (`\r`), line feed (`\n`), or NUL (`\0`) bytes during a single-shot multipart
+  /// upload. Inspect the associated message and sanitize caller-supplied metadata before retrying.
+  case invalidArgument(String)
 
   /// A request or service error occurred during the write operation.
   ///
@@ -112,6 +123,8 @@ public enum WriteObjectError: Error, Sendable, CustomStringConvertible,
       return "Internal error in upload library: \(message)"
     case .invalidRangeHeader(let header):
       return "Invalid range header: '\(header)'"
+    case .invalidArgument(let message):
+      return "Invalid upload argument: \(message)"
     case .requestError(let error):
       return "\(error)"
     case .sourceError(let error):
@@ -128,6 +141,8 @@ public enum WriteObjectError: Error, Sendable, CustomStringConvertible,
       return "WriteObjectError.internalError(\(String(reflecting: message)))"
     case .invalidRangeHeader(let header):
       return "WriteObjectError.invalidRangeHeader(\(String(reflecting: header)))"
+    case .invalidArgument(let message):
+      return "WriteObjectError.invalidArgument(\(String(reflecting: message)))"
     case .requestError(let error):
       return "WriteObjectError.requestError(\(String(reflecting: error)))"
     case .sourceError(let error):

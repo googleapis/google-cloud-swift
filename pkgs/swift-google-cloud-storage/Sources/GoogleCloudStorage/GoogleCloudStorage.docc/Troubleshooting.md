@@ -192,6 +192,10 @@ func uploadFileAtomically(
       print("Malformed Range header from server: \(header)")
       throw error
 
+    case .invalidArgument(let message):
+      print("Invalid upload argument: \(message)")
+      throw error
+
     case .unexpectedServerResponse(let statusCode, let message):
       print("Unexpected HTTP \(statusCode): \(message)")
       throw error

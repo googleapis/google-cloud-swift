@@ -188,6 +188,9 @@ public enum WriteObjectError: Error, Sendable {
     /// The range header returned by GCS is invalid.
     case invalidRangeHeader(String)
 
+    /// One or more caller-supplied upload options or metadata values are invalid for the wire format.
+    case invalidArgument(String)
+
     /// A request or service error occurred during the write operation.
     case requestError(RequestError)
 

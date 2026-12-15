@@ -42,13 +42,28 @@ struct MultipartUploadStream: AsyncSequence, Sendable {
     contentType: String,
     totalSize: UInt64,
     chunkSize: Int = Self.defaultChunkSize
-  ) {
+  ) throws {
+    try Self.validateContentType(contentType)
     self.source = source
     self.boundary = boundary
     self.metadataJson = metadataJson
     self.contentType = contentType
     self.totalSize = totalSize
     self.chunkSize = chunkSize
+  }
+
+  /// Validates that `contentType` contains no CR (`0x0D`), LF (`0x0A`), or NUL (`0x00`) bytes
+  /// that could inject MIME headers or terminate the multipart header block prematurely.
+  static func validateContentType(_ contentType: String) throws {
+    guard
+      !contentType.utf8.contains(where: {
+        $0 == UInt8(ascii: "\r") || $0 == UInt8(ascii: "\n") || $0 == 0
+      })
+    else {
+      throw WriteObjectError.invalidArgument(
+        "Multipart upload Content-Type must not contain CR, LF, or NUL bytes."
+      )
+    }
   }
 
   /// Rewinds the underlying source to offset 0 if it is seekable.
@@ -89,6 +104,8 @@ struct MultipartUploadStream: AsyncSequence, Sendable {
     options: ChecksumOptions,
     chunkSize: Int = Self.defaultChunkSize
   ) async throws -> PreparedMultipartUpload {
+    try Self.validateContentType(contentType)
+
     var calculators = options.makeUploadCalculators()
     var preparedSource: any WriteObjectSource = source
 
@@ -128,7 +145,7 @@ struct MultipartUploadStream: AsyncSequence, Sendable {
       ? nil
       : calculators.map { "\($0.algorithmName)=\($0.finalize())" }.joined(separator: ", ")
 
-    let stream = MultipartUploadStream(
+    let stream = try MultipartUploadStream(
       source: preparedSource,
       boundary: boundary,
       metadataJson: metadataJson,
