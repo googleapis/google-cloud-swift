@@ -706,25 +706,257 @@ import Testing
     #expect(try await mdsCreds.universeDomain().rawValue == "custom.universe.com")
   }
 
-  @Test func rejectsConflictingSourceUniverseDomainInImpersonatedADC() async throws {
+  private func makeImpersonatedServiceAccountJSON(
+    outerUniverseDomain: String? = nil,
+    sourceUniverseDomain: String? = nil,
+    impersonationURL: String =
+      "https://iamcredentials.universe-a.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
+  ) -> Data {
+    let outerField = outerUniverseDomain.map { #""universe_domain": "\#($0)","# } ?? ""
+    let sourceField = sourceUniverseDomain.map { #","universe_domain": "\#($0)""# } ?? ""
     let json = """
       {
         "type": "impersonated_service_account",
-        "service_account_impersonation_url": "https://iamcredentials.universe-b.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
-        "universe_domain": "universe-b.com",
+        "service_account_impersonation_url": "\(impersonationURL)",
+        \(outerField)
         "source_credentials": {
           "type": "service_account",
           "project_id": "test-project-id",
           "private_key_id": "test-private-key-id",
           "private_key": "\(TestKeys.escapedPKCS8PEM)",
-          "client_email": "source@gserviceaccount.com",
-          "universe_domain": "universe-a.com"
+          "client_email": "source@gserviceaccount.com"\(sourceField)
+        }
+      }
+      """
+    return Data(json.utf8)
+  }
+
+  struct ImpersonatedUniverseResolutionCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let adcOverride: String?
+    let outerUniverse: String?
+    let sourceUniverse: String?
+    let expectedUniverse: String
+
+    var testDescription: String { name }
+  }
+
+  @Test(
+    arguments: [
+      ImpersonatedUniverseResolutionCase(
+        name: "omitted everywhere defaults to googleapis.com",
+        adcOverride: nil,
+        outerUniverse: nil,
+        sourceUniverse: nil,
+        expectedUniverse: "googleapis.com"
+      ),
+      ImpersonatedUniverseResolutionCase(
+        name: "omitted outer inherits source universe_domain",
+        adcOverride: nil,
+        outerUniverse: nil,
+        sourceUniverse: "universe-a.com",
+        expectedUniverse: "universe-a.com"
+      ),
+      ImpersonatedUniverseResolutionCase(
+        name: "empty outer inherits source universe_domain",
+        adcOverride: nil,
+        outerUniverse: "",
+        sourceUniverse: "universe-a.com",
+        expectedUniverse: "universe-a.com"
+      ),
+      ImpersonatedUniverseResolutionCase(
+        name: "outer propagates to omitted source",
+        adcOverride: nil,
+        outerUniverse: "universe-a.com",
+        sourceUniverse: nil,
+        expectedUniverse: "universe-a.com"
+      ),
+      ImpersonatedUniverseResolutionCase(
+        name: "outer propagates to empty source",
+        adcOverride: nil,
+        outerUniverse: "universe-a.com",
+        sourceUniverse: "",
+        expectedUniverse: "universe-a.com"
+      ),
+      ImpersonatedUniverseResolutionCase(
+        name: "matching outer and source",
+        adcOverride: nil,
+        outerUniverse: "universe-a.com",
+        sourceUniverse: "universe-a.com",
+        expectedUniverse: "universe-a.com"
+      ),
+      ImpersonatedUniverseResolutionCase(
+        name: "ADC override propagates when JSON omits universe_domain",
+        adcOverride: "universe-a.com",
+        outerUniverse: nil,
+        sourceUniverse: nil,
+        expectedUniverse: "universe-a.com"
+      ),
+      ImpersonatedUniverseResolutionCase(
+        name: "ADC override matches source when outer is omitted",
+        adcOverride: "universe-a.com",
+        outerUniverse: nil,
+        sourceUniverse: "universe-a.com",
+        expectedUniverse: "universe-a.com"
+      ),
+    ]
+  )
+  func resolvesImpersonatedADCUniverseDomainPrecedence(
+    testCase: ImpersonatedUniverseResolutionCase
+  ) async throws {
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json")
+    try makeImpersonatedServiceAccountJSON(
+      outerUniverseDomain: testCase.outerUniverse,
+      sourceUniverseDomain: testCase.sourceUniverse
+    ).write(to: tempFile)
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+
+    let provider = try ADC.resolve(
+      universeDomain: testCase.adcOverride,
+      environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path]
+    )
+    guard let impersonated = provider as? ImpersonatedCredentials else {
+      Issue.record("Expected ImpersonatedCredentials, got \(type(of: provider))")
+      return
+    }
+    #expect(try await impersonated.universeDomain().rawValue == testCase.expectedUniverse)
+    #expect(
+      try await impersonated.provider.sourceCredentials.universeDomain().rawValue
+        == testCase.expectedUniverse
+    )
+  }
+
+  struct ImpersonatedUniverseConflictCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let adcOverride: String?
+    let outerUniverse: String?
+    let sourceUniverse: String?
+    let expectedErrorSubstrings: [String]
+
+    var testDescription: String { name }
+  }
+
+  @Test(
+    arguments: [
+      ImpersonatedUniverseConflictCase(
+        name: "outer conflicts with source",
+        adcOverride: nil,
+        outerUniverse: "universe-b.com",
+        sourceUniverse: "universe-a.com",
+        expectedErrorSubstrings: ["universe-a.com", "universe-b.com"]
+      ),
+      ImpersonatedUniverseConflictCase(
+        name: "explicit default outer conflicts with custom source",
+        adcOverride: nil,
+        outerUniverse: "googleapis.com",
+        sourceUniverse: "universe-a.com",
+        expectedErrorSubstrings: ["universe-a.com", "googleapis.com"]
+      ),
+      ImpersonatedUniverseConflictCase(
+        name: "custom outer conflicts with explicit default source",
+        adcOverride: nil,
+        outerUniverse: "universe-b.com",
+        sourceUniverse: "googleapis.com",
+        expectedErrorSubstrings: ["googleapis.com", "universe-b.com"]
+      ),
+      ImpersonatedUniverseConflictCase(
+        name: "ADC override conflicts with outer",
+        adcOverride: "universe-b.com",
+        outerUniverse: "universe-a.com",
+        sourceUniverse: nil,
+        expectedErrorSubstrings: ["universe-b.com", "universe-a.com"]
+      ),
+      ImpersonatedUniverseConflictCase(
+        name: "ADC override conflicts with source when outer is omitted",
+        adcOverride: "universe-b.com",
+        outerUniverse: nil,
+        sourceUniverse: "universe-a.com",
+        expectedErrorSubstrings: ["universe-a.com", "universe-b.com"]
+      ),
+    ]
+  )
+  func rejectsConflictingUniverseDomainsInImpersonatedADC(
+    testCase: ImpersonatedUniverseConflictCase
+  ) throws {
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json")
+    try makeImpersonatedServiceAccountJSON(
+      outerUniverseDomain: testCase.outerUniverse,
+      sourceUniverseDomain: testCase.sourceUniverse
+    ).write(to: tempFile)
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+
+    let error = #expect(throws: CredentialsError.self) {
+      _ = try ADC.resolve(
+        universeDomain: testCase.adcOverride,
+        environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path]
+      )
+    }
+    guard case let .parseError(message) = error else {
+      Issue.record("Expected CredentialsError.parseError, got \(String(describing: error))")
+      return
+    }
+    for substring in testCase.expectedErrorSubstrings {
+      #expect(message.contains(substring))
+    }
+  }
+
+  @Test func nestedImpersonatedADCInheritsInnerSourceUniverseDomain() async throws {
+    let inheritedJSON = """
+      {
+        "type": "impersonated_service_account",
+        "service_account_impersonation_url": "https://iamcredentials.universe-a.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
+        "source_credentials": {
+          "type": "impersonated_service_account",
+          "service_account_impersonation_url": "https://iamcredentials.universe-a.com/v1/projects/-/serviceAccounts/inner@project.iam.gserviceaccount.com:generateAccessToken",
+          "source_credentials": {
+            "type": "service_account",
+            "project_id": "test-project-id",
+            "private_key_id": "test-private-key-id",
+            "private_key": "\(TestKeys.escapedPKCS8PEM)",
+            "client_email": "source@gserviceaccount.com",
+            "universe_domain": "universe-a.com"
+          }
         }
       }
       """
     let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
       UUID().uuidString + ".json")
-    try Data(json.utf8).write(to: tempFile)
+    try Data(inheritedJSON.utf8).write(to: tempFile)
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+
+    let resolved = try ADC.resolve(environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path])
+    guard let outer = resolved as? ImpersonatedCredentials else {
+      Issue.record("Expected ImpersonatedCredentials, got \(type(of: resolved))")
+      return
+    }
+    #expect(try await outer.universeDomain().rawValue == "universe-a.com")
+  }
+
+  @Test func nestedImpersonatedADCRejectsConflictingOuterUniverseDomain() throws {
+    let conflictingJSON = """
+      {
+        "type": "impersonated_service_account",
+        "service_account_impersonation_url": "https://iamcredentials.universe-b.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
+        "universe_domain": "universe-b.com",
+        "source_credentials": {
+          "type": "impersonated_service_account",
+          "service_account_impersonation_url": "https://iamcredentials.universe-b.com/v1/projects/-/serviceAccounts/inner@project.iam.gserviceaccount.com:generateAccessToken",
+          "source_credentials": {
+            "type": "service_account",
+            "project_id": "test-project-id",
+            "private_key_id": "test-private-key-id",
+            "private_key": "\(TestKeys.escapedPKCS8PEM)",
+            "client_email": "source@gserviceaccount.com",
+            "universe_domain": "universe-a.com"
+          }
+        }
+      }
+      """
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json")
+    try Data(conflictingJSON.utf8).write(to: tempFile)
     defer { try? FileManager.default.removeItem(at: tempFile) }
 
     let error = #expect(throws: CredentialsError.self) {
@@ -736,44 +968,21 @@ import Testing
     }
     #expect(message.contains("universe-a.com"))
     #expect(message.contains("universe-b.com"))
+  }
 
-    let omittedOuterJSON = """
-      {
-        "type": "impersonated_service_account",
-        "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
-        "source_credentials": {
-          "type": "service_account",
-          "project_id": "test-project-id",
-          "private_key_id": "test-private-key-id",
-          "private_key": "\(TestKeys.escapedPKCS8PEM)",
-          "client_email": "source@gserviceaccount.com",
-          "universe_domain": "universe-a.com"
-        }
-      }
-      """
-    try Data(omittedOuterJSON.utf8).write(to: tempFile)
-    #expect(throws: CredentialsError.self) {
-      _ = try ADC.resolve(environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path])
-    }
-
+  @Test func preservesFixedImpersonationURLInImpersonatedADC() async throws {
     // Explicit `service_account_impersonation_url` is treated as a fixed URL (not substituted or
     // hostname-classified) when outer and source `universe_domain` values agree.
-    let fixedURLJSON = """
-      {
-        "type": "impersonated_service_account",
-        "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
-        "universe_domain": "universe-a.com",
-        "source_credentials": {
-          "type": "service_account",
-          "project_id": "test-project-id",
-          "private_key_id": "test-private-key-id",
-          "private_key": "\(TestKeys.escapedPKCS8PEM)",
-          "client_email": "source@gserviceaccount.com",
-          "universe_domain": "universe-a.com"
-        }
-      }
-      """
-    try Data(fixedURLJSON.utf8).write(to: tempFile)
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json")
+    try makeImpersonatedServiceAccountJSON(
+      outerUniverseDomain: "universe-a.com",
+      sourceUniverseDomain: "universe-a.com",
+      impersonationURL:
+        "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
+    ).write(to: tempFile)
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+
     let resolvedFixed = try ADC.resolve(
       environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path]
     )

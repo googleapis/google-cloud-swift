@@ -61,13 +61,18 @@ struct ImpersonatedServiceAccountParser: CredentialSourceParser {
         "The configured universe_domain (\(universeDomain)) does not match the impersonated_service_account universe_domain (\(payloadUniverse))."
       )
     }
-    let effectiveUniverseDomain = universeDomain ?? payloadUniverse ?? .default
-    if case let .string(sourceUniverseRaw)? = payload.sourceCredentials["universe_domain"],
+    let explicitUniverseDomain = universeDomain ?? payloadUniverse
+    if let explicitUniverseDomain,
+      case let .string(sourceUniverseRaw)? = payload.sourceCredentials["universe_domain"],
       let sourceUniverse = _UniverseDomain(nonEmpty: sourceUniverseRaw),
-      sourceUniverse != effectiveUniverseDomain
+      sourceUniverse != explicitUniverseDomain
     {
+      let explicitSource =
+        universeDomain != nil
+        ? "the configured universe_domain"
+        : "the impersonated_service_account universe_domain"
       throw CredentialsError.parseError(
-        "The universe_domain in source_credentials (\(sourceUniverse)) does not match the impersonated_service_account universe_domain (\(effectiveUniverseDomain))."
+        "The universe_domain in source_credentials (\(sourceUniverse)) does not match \(explicitSource) (\(explicitUniverseDomain))."
       )
     }
     let effectiveQuotaProjectID =
@@ -76,6 +81,9 @@ struct ImpersonatedServiceAccountParser: CredentialSourceParser {
     // Resolve the underlying source credential provider via the registry:
     // - Pass `quotaProjectID: nil` so the outer quota project applies to the impersonated
     //   credentials rather than overriding the source credential's own quota project.
+    // - Pass `universeDomain: explicitUniverseDomain` (without defaulting early to `.default`) so
+    //   embedded `source_credentials` can supply its own `universe_domain` when neither the ADC
+    //   override nor the outer JSON specifies one.
     // - Pass `scopes: []` so `authorized_user` refresh token exchanges use their bound scopes
     //   while `service_account` and `external_account` providers default to `cloud-platform`.
     guard
@@ -83,7 +91,7 @@ struct ImpersonatedServiceAccountParser: CredentialSourceParser {
         type: sourceType,
         data: sourceData,
         quotaProjectID: nil,
-        universeDomain: effectiveUniverseDomain,
+        universeDomain: explicitUniverseDomain,
         scopes: [],
         environment: environment
       )
@@ -100,7 +108,7 @@ struct ImpersonatedServiceAccountParser: CredentialSourceParser {
       scopes: scopes,
       lifetime: .seconds(3600),
       quotaProjectID: effectiveQuotaProjectID,
-      universeDomain: effectiveUniverseDomain.rawValue
+      universeDomain: explicitUniverseDomain?.rawValue
     )
   }
 }
@@ -163,7 +171,7 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
     httpClient: AuthHTTPClient = AuthHTTPClient(),
     retryConfiguration: RetryConfiguration = .defaultConfiguration
   ) throws {
-    let effectiveUniverse = _UniverseDomain.resolveAuth(configured: universeDomain)
+    let normalizedUniverse = _UniverseDomain(nonEmpty: universeDomain)
     let endpoint = try AuthServiceEndpoint.fixed(
       impersonationURLString,
       settingName: "service_account_impersonation_url",
@@ -178,7 +186,7 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
       scopes: scopes,
       lifetime: lifetime,
       quotaProjectID: quotaProjectID,
-      universeDomainOverride: effectiveUniverse,
+      universeDomainOverride: normalizedUniverse,
       httpClient: httpClient,
       retryConfiguration: retryConfiguration
     )

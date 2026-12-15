@@ -299,7 +299,7 @@ All external account flows MUST comply with [universe_domain.md](universe_domain
 1. `GoogleAuth` MUST NOT consult `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (that environment variable governs client transports only).
 2. **Programmatic resolution:** `ExternalAccountCredentials` MUST resolve `_UniverseDomain.resolveAuth(configured: config.universeDomain)`, normalizing `nil` or `""` to `"googleapis.com"`.
 3. **Top-level ADC resolution:** `ExternalAccountParser` MUST allow a non-nil `ADCConfig.universeDomain` override to take precedence over JSON `"universe_domain"` (matching `ServiceAccountCredentials`, Go, and Rust).
-4. **Nested `impersonated_service_account` resolution:** `ImpersonatedServiceAccountParser` MUST enforce conflict rejection across explicit `ADC` override, outer `"universe_domain"`, and `source_credentials["universe_domain"]`, then pass the resolved `effectiveUniverseDomain` into `ExternalAccountParser.parse(...)`.
+4. **Nested `impersonated_service_account` resolution:** `ImpersonatedServiceAccountParser` MUST enforce conflict rejection across explicit `ADC` override, outer `"universe_domain"`, and `source_credentials["universe_domain"]`, then pass any explicit `universeDomain` (or `nil` when neither the `ADC` override nor the outer JSON specifies one, so `ExternalAccountParser` can resolve its own `"universe_domain"`) into `ExternalAccountParser.parse(...)`.
 5. **Transport validation:** `ExternalAccountCredentials.universeDomain()` MUST return `effectiveUniverse` in both direct and impersonated modes so `validateUniverseDomain(_:)` enforces exact case-sensitive `==` equality before `GoogleGax` / `GoogleGaxGRPC` attaches headers.
 
 ### 3.2 Endpoint Resolution Rules
