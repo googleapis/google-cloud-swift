@@ -1097,4 +1097,73 @@ import Testing
     let bodyString = String(data: req.httpBody ?? Data(), encoding: .utf8) ?? ""
     #expect(bodyString.contains("\"contentType\":\"text/plain\""))
   }
+
+  /// Tests that simple uploads reject CR, LF, and NUL bytes in `WriteObjectMetadata.contentType`
+  /// with `WriteObjectError.invalidArgument` without reading the source or sending any HTTP request.
+  @Test(
+    arguments: [
+      "text/plain\r\nX-Injected: evil",
+      "text/plain\r\n\r\nInjectedBody",
+      "text/plain\rX-Injected: evil",
+      "text/plain\nX-Injected: evil",
+      "text/plain\0; charset=utf-8",
+    ]
+  )
+  func simpleUploadRejectsInvalidContentType(contentType: String) async throws {
+    let registry = MockRegistry.create()
+    let source = MockUploadSource(totalSize: 16)
+    let client = try makeClient(
+      registry: registry,
+      uploadResumePolicy: AlwaysResume<WriteObjectDetails>()
+    )
+    let options = WriteObjectOptions().with {
+      $0.metadata = WriteObjectMetadata().with {
+        $0.contentType = contentType
+      }
+    }
+
+    let error = await #expect(throws: WriteObjectError.self) {
+      _ = try await client.writeObject(
+        source, to: "test-bucket", as: "test-object", options: options
+      )
+    }
+    if case .invalidArgument(let message) = error {
+      #expect(message.contains("Content-Type"))
+    } else {
+      Issue.record("Expected WriteObjectError.invalidArgument, got \(String(describing: error))")
+    }
+    #expect(registry.recordedRequests().isEmpty)
+  }
+
+  /// Tests that the non-seekable `WriteObjectSource` simple upload overload also rejects invalid
+  /// `WriteObjectMetadata.contentType` before reading the stream or sending any HTTP request.
+  @Test func simpleUploadNonSeekableSourceRejectsInvalidContentType() async throws {
+    struct FailIfReadSource: WriteObjectSource {
+      struct UnexpectedReadError: Error {}
+      var totalSize: UInt64? { 16 }
+      mutating func read(maxBytes: Int) async throws -> ByteChunk? {
+        throw UnexpectedReadError()
+      }
+    }
+
+    let registry = MockRegistry.create()
+    let client = try makeClient(registry: registry)
+    let options = WriteObjectOptions().with {
+      $0.metadata = WriteObjectMetadata().with {
+        $0.contentType = "text/plain\r\nX-Injected: evil"
+      }
+    }
+
+    let error = await #expect(throws: WriteObjectError.self) {
+      _ = try await client.writeObject(
+        FailIfReadSource(), to: "test-bucket", as: "test-object", options: options
+      )
+    }
+    if case .invalidArgument(let message) = error {
+      #expect(message.contains("Content-Type"))
+    } else {
+      Issue.record("Expected WriteObjectError.invalidArgument, got \(String(describing: error))")
+    }
+    #expect(registry.recordedRequests().isEmpty)
+  }
 }

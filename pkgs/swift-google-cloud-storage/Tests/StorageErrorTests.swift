@@ -122,6 +122,16 @@ import Testing
     #expect(error.debugDescription == "WriteObjectError.invalidRangeHeader(\"invalid\")")
   }
 
+  @Test func invalidArgument() {
+    let error = WriteObjectError.invalidArgument("invalid content type")
+    let anyError: any Error = error
+    #expect(error.description == "Invalid upload argument: invalid content type")
+    #expect(
+      error.debugDescription == "WriteObjectError.invalidArgument(\"invalid content type\")"
+    )
+    #expect(String(reflecting: anyError) == error.debugDescription)
+  }
+
   @Test func requestError() {
     let requestError = RequestError.service(
       ServiceError(

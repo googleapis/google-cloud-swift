@@ -25,7 +25,7 @@ import Testing
     let payload = Data("Hello, World!".utf8)
     let source = BytesSource(data: payload)
 
-    let stream = MultipartUploadStream(
+    let stream = try MultipartUploadStream(
       source: source,
       boundary: boundary,
       metadataJson: metadataJson,
@@ -157,7 +157,7 @@ import Testing
       ]
     )
 
-    let stream = MultipartUploadStream(
+    let stream = try MultipartUploadStream(
       source: source,
       boundary: boundary,
       metadataJson: metadataJson,
@@ -185,7 +185,7 @@ import Testing
     let payload = Data("Testing multiple iterations".utf8)
     let source = BytesSource(data: payload)
 
-    let stream = MultipartUploadStream(
+    let stream = try MultipartUploadStream(
       source: source,
       boundary: boundary,
       metadataJson: metadataJson,
@@ -214,7 +214,7 @@ import Testing
   @Test func existentialCastMutationDoesNotMutateStreamSource() async throws {
     let payload = Data([1, 2, 3, 4, 5, 6, 7, 8])
     let source = BytesSource(data: payload)
-    let stream = MultipartUploadStream(
+    let stream = try MultipartUploadStream(
       source: source,
       boundary: "Boundary123",
       metadataJson: Data("{}".utf8),
@@ -273,7 +273,7 @@ import Testing
     // Read 4 bytes beforehand
     _ = try await source.read(maxBytes: 4)
 
-    var stream = MultipartUploadStream(
+    var stream = try MultipartUploadStream(
       source: source,
       boundary: "BoundaryRewind",
       metadataJson: Data("{}".utf8),
@@ -299,7 +299,7 @@ import Testing
     let payload = Data("Hello, World!".utf8)
     let source = BytesSource(data: payload)
 
-    let stream = MultipartUploadStream(
+    let stream = try MultipartUploadStream(
       source: source,
       boundary: "BoundaryDefault",
       metadataJson: Data("{}".utf8),
@@ -318,5 +318,86 @@ import Testing
     )
     #expect(prepared.stream.chunkSize == 2 * 1024 * 1024)
     #expect(prepared.checksum == "crc32c=TVUQaA==")
+  }
+
+  /// Tests that `MultipartUploadStream.prepare` and `init` reject CR, LF, and NUL bytes in
+  /// `contentType` before reading or seeking the source.
+  @Test(
+    arguments: [
+      "text/plain\r\nX-Injected: evil",
+      "text/plain\r\n\r\nInjectedBody",
+      "text/plain\rX-Injected: evil",
+      "text/plain\nX-Injected: evil",
+      "text/plain\0; charset=utf-8",
+      "\r\n",
+    ]
+  )
+  func multipartUploadStreamRejectsInvalidContentType(contentType: String) async {
+    let source = MockUploadSource(totalSize: 16)
+
+    let prepareError = await #expect(throws: WriteObjectError.self) {
+      _ = try await MultipartUploadStream.prepare(
+        source: source,
+        boundary: "BoundaryInvalid",
+        metadataJson: Data("{}".utf8),
+        contentType: contentType,
+        totalSize: 16,
+        options: .default
+      )
+    }
+    if case .invalidArgument(let message) = prepareError {
+      #expect(message.contains("Content-Type"))
+    } else {
+      Issue.record(
+        "Expected WriteObjectError.invalidArgument, got \(String(describing: prepareError))"
+      )
+    }
+
+    let initError = #expect(throws: WriteObjectError.self) {
+      _ = try MultipartUploadStream(
+        source: source,
+        boundary: "BoundaryInvalid",
+        metadataJson: Data("{}".utf8),
+        contentType: contentType,
+        totalSize: 16
+      )
+    }
+    if case .invalidArgument = initError {
+      // Expected
+    } else {
+      Issue.record(
+        "Expected WriteObjectError.invalidArgument, got \(String(describing: initError))"
+      )
+    }
+  }
+
+  /// Tests that valid `Content-Type` header values (including parameters) are accepted.
+  @Test(
+    arguments: [
+      "application/octet-stream",
+      "text/plain; charset=utf-8",
+      "application/vnd.api+json; charset=\"utf-8\"",
+      "text/plain;\tcharset=utf-8",
+    ]
+  )
+  func multipartUploadStreamAcceptsValidContentType(contentType: String) async throws {
+    let payload = Data("hello".utf8)
+    let prepared = try await MultipartUploadStream.prepare(
+      source: BytesSource(data: payload),
+      boundary: "BoundaryValid",
+      metadataJson: Data("{}".utf8),
+      contentType: contentType,
+      totalSize: UInt64(payload.count),
+      options: .off
+    )
+
+    var collected = NIOCore.ByteBuffer()
+    for try await chunk in prepared.stream {
+      var copy = chunk
+      collected.writeBuffer(&copy)
+    }
+    let body = String(buffer: collected)
+    #expect(body.contains("\r\n--BoundaryValid\r\nContent-Type: \(contentType)\r\n\r\n"))
+    #expect(UInt64(collected.readableBytes) == prepared.stream.bodyLength)
   }
 }
