@@ -23,21 +23,41 @@ package import GoogleGax
 package struct _ResumeLoop<Details: Sendable>: Sendable {
   package let resumePolicy: any ResumePolicy<Details>
   package let backoffPolicy: any BackoffPolicy
+  let clock: any StorageClock
 
   /// Creates a new `_ResumeLoop` with the specified resume and backoff policies.
   package init(
     resumePolicy: any ResumePolicy<Details>,
     backoffPolicy: any BackoffPolicy
   ) {
+    self.init(resumePolicy: resumePolicy, backoffPolicy: backoffPolicy, clock: SystemStorageClock())
+  }
+
+  init(
+    resumePolicy: any ResumePolicy<Details>,
+    backoffPolicy: any BackoffPolicy,
+    clock: any StorageClock
+  ) {
     self.resumePolicy = resumePolicy
     self.backoffPolicy = backoffPolicy
+    self.clock = clock
+  }
+
+  /// Queries `resumePolicy.remainingTime(state:)` with this clock's context bound.
+  func remainingTime(state: ResumeState<Details>) -> Duration? {
+    clock.withCurrentContext { resumePolicy.remainingTime(state: state) }
   }
 
   /// Updates forward progress, resetting consecutive errors and updating the last progress timestamp.
   ///
   /// - Parameter state: The `ResumeState` to update.
   package func onProgress(state: inout ResumeState<Details>) {
-    resumePolicy.onProgress(state: &state)
+    clock.withCurrentContext { resumePolicy.onProgress(state: &state) }
+  }
+
+  /// Handles an error encountered during a step of a resumable operation using `clock.sleep(for:)`.
+  package func handleError(state: inout ResumeState<Details>, error: any Error) async throws {
+    try await handleError(state: &state, error: error) { try await clock.sleep(for: $0) }
   }
 
   /// Handles an error encountered during a step of a resumable operation.
@@ -48,12 +68,12 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
   /// - Parameters:
   ///   - state: The `ResumeState` to update.
   ///   - error: The error encountered.
-  ///   - sleep: The sleep closure used to apply backoff delay. Defaults to `Task.sleep(for:)`.
+  ///   - sleep: The sleep closure used to apply backoff delay.
   /// - Throws: The error if non-recoverable, or if the policy limits are exhausted.
   package func handleError(
     state: inout ResumeState<Details>,
     error: any Error,
-    sleep: (Duration) async throws -> Void = { (d: Duration) in try await Task.sleep(for: d) }
+    sleep: (Duration) async throws -> Void
   ) async throws {
     guard let requestError = error as? RequestError else {
       throw error
@@ -64,11 +84,18 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
     if Task.isCancelled {
       throw CancellationError()
     }
+    if case .exhausted = requestError {
+      throw requestError
+    }
     state.consecutiveErrorCount += 1
     state.totalResumeCount += 1
 
-    let remainingTime = resumePolicy.remainingTime(state: state)
-    let decision = resumePolicy.onError(state: state, error: requestError)
+    let (remainingTime, decision) = clock.withCurrentContext {
+      (
+        resumePolicy.remainingTime(state: state),
+        resumePolicy.onError(state: state, error: requestError)
+      )
+    }
 
     switch decision {
     case .permanent(let e), .exhausted(let e):
@@ -78,8 +105,8 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
         $0.attemptCount = state.consecutiveErrorCount
       }
       let delay = backoffPolicy.backoffDelay(for: retryState)
-      if let remaining = remainingTime, remaining < delay {
-        throw e
+      if let remaining = remainingTime, remaining <= .zero || remaining < delay {
+        throw RequestError.exhausted(.elapsedTime(underlyingError: e))
       }
       if delay > .zero {
         try await sleep(delay)
@@ -100,7 +127,7 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
   ) async throws -> Response {
     try await run(
       state: &state, attempt: attempt,
-      sleep: { (d: Duration) in try await Task.sleep(for: d) })
+      sleep: { (d: Duration) in try await clock.sleep(for: d) })
   }
 
   /// Runs an async attempt closure with a custom sleep function.
@@ -109,12 +136,21 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
     attempt: (_ remainingTime: Duration?) async throws -> Response,
     sleep: (Duration) async throws -> Void
   ) async throws -> Response {
+    var lastError: RequestError? = nil
     while true {
-      let remainingTime = resumePolicy.remainingTime(state: state)
+      let remainingTime = remainingTime(state: state)
+      if let remaining = remainingTime, remaining <= .zero {
+        throw RequestError.exhausted(.elapsedTime(underlyingError: lastError))
+      }
       do {
-        let response = try await attempt(remainingTime)
+        let response = try await clock.withCurrentContext {
+          try await attempt(remainingTime)
+        }
         return response
       } catch {
+        if let reqError = error as? RequestError {
+          lastError = reqError
+        }
         try await handleError(state: &state, error: error, sleep: sleep)
       }
     }
