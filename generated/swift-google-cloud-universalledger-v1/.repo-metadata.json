@@ -2,7 +2,7 @@
     "api_description": "Universal Ledger API.",
     "api_id": "universalledger.googleapis.com",
     "api_shortname": "universalledger",
-    "client_documentation": "https://swiftpackageindex.com/googleapis/swift-google-cloud-universalledger-v1/0.7.0/documentation",
+    "client_documentation": "https://swiftpackageindex.com/googleapis/swift-google-cloud-universalledger-v1/0.8.0/documentation",
     "distribution_name": "swift-google-cloud-universalledger-v1",
     "issue_tracker": "https://issuetracker.google.com/issues/new?component=1674474",
     "language": "swift",

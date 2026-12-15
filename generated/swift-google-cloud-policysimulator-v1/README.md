@@ -16,7 +16,7 @@ compares those results to determine how your members' access might change
 under the
 proposed policy.
 
-[google.cloud.policysimulator.v1.Replay]: https://swiftpackageindex.com/googleapis/swift-google-cloud-policysimulator-v1/0.7.0/documentation/googlecloudpolicysimulatorv1/replay
+[google.cloud.policysimulator.v1.Replay]: https://swiftpackageindex.com/googleapis/swift-google-cloud-policysimulator-v1/0.8.0/documentation/googlecloudpolicysimulatorv1/replay
 
 ## Overview
 
@@ -59,7 +59,7 @@ section in the `google-cloud-swift` repository.
 Add `swift-google-cloud-policysimulator-v1` as a package dependency:
 
 ```bash
-swift package add-dependency https://github.com/googleapis/swift-google-cloud-policysimulator-v1.git --from 0.7.0
+swift package add-dependency https://github.com/googleapis/swift-google-cloud-policysimulator-v1.git --from 0.8.0
 ```
 
 Then add `GoogleCloudPolicySimulatorV1` to your target's dependencies:

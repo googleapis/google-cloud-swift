@@ -50,7 +50,7 @@ section in the `google-cloud-swift` repository.
 Add `swift-google-identity-accesscontextmanager-v1` as a package dependency:
 
 ```bash
-swift package add-dependency https://github.com/googleapis/swift-google-identity-accesscontextmanager-v1.git --from 0.7.0
+swift package add-dependency https://github.com/googleapis/swift-google-identity-accesscontextmanager-v1.git --from 0.8.0
 ```
 
 Then add `GoogleIdentityAccessContextManagerV1` to your target's dependencies:

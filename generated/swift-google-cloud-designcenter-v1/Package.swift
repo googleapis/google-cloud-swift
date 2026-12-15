@@ -27,42 +27,42 @@ let package = Package(
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-apphub-v1",
       path: "generated/swift-google-cloud-apphub-v1",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-config-v1",
       path: "generated/swift-google-cloud-config-v1",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-cloud-location",
       path: "generated/swift-google-cloud-location",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-gax",
       path: "pkgs/swift-google-gax",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-iam-v1",
       path: "generated/swift-google-iam-v1",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-longrunning",
       path: "generated/swift-google-longrunning",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-rpc",
       path: "generated/swift-google-rpc",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     localOrRemotePackage(
       url: "https://github.com/googleapis/swift-google-wkt",
       path: "pkgs/swift-google-wkt",
-      from: "0.7.0"
+      from: "0.8.0"
     ),
     .package(url: "https://github.com/apple/swift-log", from: "1.12.0"),
   ],
