@@ -62,7 +62,7 @@ struct StallDetector: Sendable {
     let clampedElapsed = max(.zero, elapsed)
     let expectedSec = Double(clampedBytes) / Double(config.minimumRateBytesPerSecond)
     let expected: Duration =
-      (!expectedSec.isFinite || expectedSec > Double(86_400 * 365))
+      (!expectedSec.isFinite || expectedSec > Double(unboundedExecuteTimeout.components.seconds))
       ? unboundedExecuteTimeout : .seconds(expectedSec)
     let nextLag = max(.zero, lag + (clampedElapsed - expected))
     if nextLag == .zero {
