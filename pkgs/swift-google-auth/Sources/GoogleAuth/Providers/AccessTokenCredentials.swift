@@ -15,7 +15,7 @@
 import Synchronization
 
 /// An authentication provider backed by an ``AccessTokenProvider``.
-final class AccessTokenCredentials: CredentialsProvider, AccessTokenProvider, Sendable,
+final class AccessTokenCredentials: CredentialsProvider, AccessTokenProvider,
   CustomStringConvertible,
   CustomDebugStringConvertible
 {
