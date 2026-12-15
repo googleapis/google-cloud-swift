@@ -166,6 +166,40 @@ public enum CredentialsConfiguration: Sendable {
   case accessToken(AccessTokenConfig)
 }
 
+extension CredentialsConfiguration: CustomStringConvertible, CustomDebugStringConvertible {
+  /// A textual representation of the credentials configuration with sensitive values redacted.
+  ///
+  /// Both ``description`` and ``debugDescription`` are explicitly implemented so string
+  /// interpolation and `String(reflecting:)` do not leak raw API keys in logs.
+  public var description: String {
+    debugDescription
+  }
+
+  /// A debug textual representation of the credentials configuration with sensitive values redacted.
+  public var debugDescription: String {
+    switch self {
+    case let .adc(config):
+      "CredentialsConfiguration.adc(\(String(reflecting: config)))"
+    case .anonymous:
+      "CredentialsConfiguration.anonymous"
+    case let .serviceAccount(config):
+      "CredentialsConfiguration.serviceAccount(\(String(reflecting: config)))"
+    case let .user(config):
+      "CredentialsConfiguration.user(\(String(reflecting: config)))"
+    case let .externalAccount(config):
+      "CredentialsConfiguration.externalAccount(\(String(reflecting: config)))"
+    case .apiKey:
+      "CredentialsConfiguration.apiKey(\"[redacted]\")"
+    case let .impersonatedServiceAccount(config):
+      "CredentialsConfiguration.impersonatedServiceAccount(\(String(reflecting: config)))"
+    case let .mds(config):
+      "CredentialsConfiguration.mds(\(String(reflecting: config)))"
+    case let .accessToken(config):
+      "CredentialsConfiguration.accessToken(\(String(reflecting: config)))"
+    }
+  }
+}
+
 /// A type that can provide authentication headers for Google Cloud API requests.
 ///
 /// Internal protocol implemented by concrete credential backends (e.g. Service Accounts, User Accounts,
