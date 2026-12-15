@@ -15,13 +15,15 @@
 import Foundation
 import enum NIOCore.SocketAddress
 
-/// A validated, fixed origin-only client endpoint (`http` or `https` scheme, non-empty `host`,
-/// empty `path`, and `nil` `queryItems`) that never undergoes universe-domain substitution.
+/// A validated fixed client endpoint (`http` or `https` scheme, non-empty `host`, normalized
+/// base `percentEncodedPath` with trailing slashes stripped, and `nil` `queryItems`) that never
+/// undergoes universe-domain substitution.
 ///
 /// Used internally for caller-provided `ClientOptions.endpoint` overrides and for fixed
 /// non-universe default endpoints (such as local emulators, Showcase servers, or custom proxies).
 struct FixedEndpoint: Sendable, Equatable {
-  /// Validated origin-only `URLComponents`.
+  /// Validated `URLComponents` with normalized scheme, host, port, optional base path prefix, and
+  /// `nil` `queryItems`.
   let baseURL: URLComponents
 
   /// Validated target hostname or unbracketed IP address (for example, `"::1"` for
@@ -30,6 +32,11 @@ struct FixedEndpoint: Sendable, Equatable {
 
   /// RFC 3986 URI host preserving brackets for IPv6 literals (for example, `"[::1]"`).
   let uriHost: String
+
+  /// Whether this endpoint includes a non-root base path prefix (for example, `"/prefix"`).
+  var hasBasePath: Bool {
+    !baseURL.percentEncodedPath.isEmpty
+  }
 
   /// Whether this endpoint uses TLS (`https`).
   var isSecure: Bool {
@@ -52,7 +59,9 @@ struct FixedEndpoint: Sendable, Equatable {
     port == defaultPort ? uriHost : "\(uriHost):\(port)"
   }
 
-  /// Parses and validates a raw fixed endpoint string into clean origin-only `URLComponents`.
+  /// Parses and validates a raw fixed endpoint string into normalized `URLComponents`
+  /// (preserving any non-root base path prefix with trailing slashes stripped and clearing query
+  /// parameters).
   ///
   /// - Parameters:
   ///   - rawEndpoint: The endpoint string to parse (e.g. `"https://us-central1-storage.googleapis.com"`
@@ -85,10 +94,28 @@ struct FixedEndpoint: Sendable, Equatable {
     }
     parsed.scheme = scheme
     parsed.queryItems = nil
-    parsed.path = ""
+    var basePath = parsed.percentEncodedPath
+    while basePath.hasSuffix("/") {
+      basePath.removeLast()
+    }
+    if !basePath.isEmpty {
+      guard Self.hasSafePathSegments(basePath) else {
+        throw ClientError.invalidEndpoint(rawEndpoint)
+      }
+    }
+    parsed.percentEncodedPath = basePath
     self.baseURL = parsed
     self.host = parsedHost.host
     self.uriHost = parsedHost.uriHost
+  }
+
+  /// Returns `true` when `percentEncodedPath` decodes as valid UTF-8 and contains no `.` or `..`
+  /// dot segments (including across percent-encoded slashes or dots).
+  static func hasSafePathSegments(_ percentEncodedPath: String) -> Bool {
+    guard let decoded = percentEncodedPath.removingPercentEncoding else {
+      return false
+    }
+    return !decoded.split(separator: "/").contains { $0 == "." || $0 == ".." }
   }
 
   /// Extracts and validates the target host from `components`, returning both the unbracketed

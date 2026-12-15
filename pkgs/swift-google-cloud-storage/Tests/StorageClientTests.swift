@@ -723,6 +723,16 @@ import Testing
       expectedStartHost: "my-proxy.example.com:8443",
       expectedChunkHost: "my-proxy.example.com:8443"
     ),
+    // Custom HTTPS proxy with base path prefix: start and chunk requests stay under prefix
+    (
+      endpoint: "https://my-proxy.example.com:8443/gcs-proxy/",
+      universeDomain: "googleapis.com",
+      expectedStartBase: "https://my-proxy.example.com:8443/gcs-proxy",
+      locationBase: "https://my-proxy.example.com:8443/gcs-proxy",
+      expectedChunkBase: "https://my-proxy.example.com:8443/gcs-proxy",
+      expectedStartHost: "my-proxy.example.com:8443",
+      expectedChunkHost: "my-proxy.example.com:8443"
+    ),
   ])
   func resumableWriteObjectRoutingAndHostHeader(
     endpoint: String?,

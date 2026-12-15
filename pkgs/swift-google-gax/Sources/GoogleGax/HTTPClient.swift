@@ -174,8 +174,7 @@ public import Foundation
     query: [URLQueryItem],
     options: RequestOptions = .init()
   ) async throws -> _HTTPClientRequest {
-    var components = self.endpoint.baseURL
-    components.path = path
+    var components = self.endpoint.requestURL(path: path)
     components.encodeQuery(query)
     var request = _HTTPClientRequest(self.inner, url: components)
     try await self.configureHeaders(on: &request, options: options)
@@ -189,9 +188,8 @@ public import Foundation
   ) async throws
     -> _HTTPClientRequest
   {
-    var components = self.endpoint.baseURL
+    var components = self.endpoint.requestURL(percentEncodedPath: percentEncodedPath)
     components.encodeQuery(query)
-    components.percentEncodedPath = percentEncodedPath
     var request = _HTTPClientRequest(self.inner, url: components)
     try await self.configureHeaders(on: &request, options: options)
     return request
