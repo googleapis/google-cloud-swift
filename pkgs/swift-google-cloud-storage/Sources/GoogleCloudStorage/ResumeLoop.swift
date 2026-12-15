@@ -43,30 +43,16 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
     self.clock = clock
   }
 
-  private func withClockContext<T>(_ body: () throws -> T) rethrows -> T {
-    clock is SystemStorageClock
-      ? try body() : try StorageClockContext.$current.withValue(clock, operation: body)
-  }
-
-  private func withClockContext<T>(_ body: () async throws -> T) async rethrows -> T {
-    clock is SystemStorageClock
-      ? try await body() : try await StorageClockContext.$current.withValue(clock, operation: body)
-  }
-
-  /// Queries `resumePolicy.remainingTime(state:)` with `StorageClockContext` bound when needed.
+  /// Queries `resumePolicy.remainingTime(state:)` with this clock's context bound.
   func remainingTime(state: ResumeState<Details>) -> Duration? {
-    withClockContext { resumePolicy.remainingTime(state: state) }
+    clock.withCurrentContext { resumePolicy.remainingTime(state: state) }
   }
 
   /// Updates forward progress, resetting consecutive errors and updating the last progress timestamp.
   ///
   /// - Parameter state: The `ResumeState` to update.
   package func onProgress(state: inout ResumeState<Details>) {
-    if clock is SystemStorageClock {
-      resumePolicy.onProgress(state: &state)
-    } else {
-      StorageClockContext.$current.withValue(clock) { resumePolicy.onProgress(state: &state) }
-    }
+    clock.withCurrentContext { resumePolicy.onProgress(state: &state) }
   }
 
   /// Handles an error encountered during a step of a resumable operation using `clock.sleep(for:)`.
@@ -104,7 +90,7 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
     state.consecutiveErrorCount += 1
     state.totalResumeCount += 1
 
-    let (remainingTime, decision) = withClockContext {
+    let (remainingTime, decision) = clock.withCurrentContext {
       (
         resumePolicy.remainingTime(state: state),
         resumePolicy.onError(state: state, error: requestError)
@@ -157,7 +143,7 @@ package struct _ResumeLoop<Details: Sendable>: Sendable {
         throw RequestError.exhausted(.elapsedTime(underlyingError: lastError))
       }
       do {
-        let response = try await withClockContext {
+        let response = try await clock.withCurrentContext {
           try await attempt(remainingTime)
         }
         return response

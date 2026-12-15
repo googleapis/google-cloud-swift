@@ -19,6 +19,22 @@ protocol StorageClock: Sendable {
 
   /// Suspends the current task for at least the given duration.
   func sleep(for duration: Duration) async throws
+
+  /// Executes `body` with this clock visible via ``StorageClockContext/current``.
+  func withCurrentContext<T>(_ body: () throws -> T) rethrows -> T
+
+  /// Executes an async `body` with this clock visible via ``StorageClockContext/current``.
+  func withCurrentContext<T>(_ body: () async throws -> T) async rethrows -> T
+}
+
+extension StorageClock {
+  func withCurrentContext<T>(_ body: () throws -> T) rethrows -> T {
+    try StorageClockContext.$current.withValue(self, operation: body)
+  }
+
+  func withCurrentContext<T>(_ body: () async throws -> T) async rethrows -> T {
+    try await StorageClockContext.$current.withValue(self, operation: body)
+  }
 }
 
 /// Default production clock backed by `ContinuousClock`.
@@ -29,6 +45,14 @@ struct SystemStorageClock: StorageClock {
 
   func sleep(for duration: Duration) async throws {
     try await ContinuousClock().sleep(for: duration)
+  }
+
+  func withCurrentContext<T>(_ body: () throws -> T) rethrows -> T {
+    try body()
+  }
+
+  func withCurrentContext<T>(_ body: () async throws -> T) async rethrows -> T {
+    try await body()
   }
 }
 
