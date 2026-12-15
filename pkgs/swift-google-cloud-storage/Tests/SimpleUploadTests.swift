@@ -1166,4 +1166,82 @@ import Testing
     }
     #expect(registry.recordedRequests().isEmpty)
   }
+
+  @Test(arguments: [
+    ("my.domain.bucket", "my.domain.bucket"),
+    ("projects/_/buckets/my.domain.bucket", "my.domain.bucket"),
+    ("projects/_/buckets/a?b#c", "a%3Fb%23c"),
+    ("projects/_/buckets/%2e%2e", "%252e%252e"),
+  ])
+  func simpleUploadEncodesBucketPathSegment(
+    bucket: String, encodedBucket: String
+  ) async throws {
+    let registry = MockRegistry.create()
+    let objectName = "test-object"
+    let payload = Data("bucket-encoded".utf8)
+    let source = BytesSource(data: payload)
+    let uploadUrl = registry.url(
+      "/upload/storage/v1/b/\(encodedBucket)/o?uploadType=multipart&name=\(objectName)"
+    )
+
+    let responseJson = """
+      {
+        "name": "\(objectName)",
+        "bucket": "test-bucket",
+        "size": "\(payload.count)"
+      }
+      """
+    registry.register(
+      response: .success(statusCode: 200, data: Data(responseJson.utf8), headers: [:]),
+      for: uploadUrl
+    )
+
+    let client = try makeClient(registry: registry)
+    let object = try await client.writeObject(source, to: bucket, as: objectName)
+    #expect(object.name == objectName)
+    #expect(registry.recordedRequests().count == 1)
+    #expect(registry.recordedRequests()[0].url?.absoluteString == uploadUrl.absoluteString)
+  }
+
+  @Test(arguments: [
+    "",
+    ".",
+    "..",
+    "../other-bucket",
+    "a/b",
+    "projects/_/buckets/",
+    "projects/_/buckets/.",
+    "projects/_/buckets/..",
+    "projects/_/buckets/../other-bucket",
+    "projects/my-project/buckets/my-bucket",
+  ])
+  func simpleUploadRejectsInvalidBucketWithoutReadingOrSending(bucket: String) async throws {
+    struct FailIfReadSource: SeekableWriteObjectSource {
+      struct UnexpectedReadError: Error {}
+      var totalSize: UInt64? { 16 }
+      mutating func read(maxBytes: Int) async throws -> ByteChunk? {
+        throw UnexpectedReadError()
+      }
+      mutating func seek(to offset: UInt64) async throws {
+        throw UnexpectedReadError()
+      }
+    }
+
+    let registry = MockRegistry.create()
+    let client = try makeClient(
+      registry: registry,
+      uploadResumePolicy: AlwaysResume<WriteObjectDetails>.unbounded()
+    )
+
+    let error = await #expect(throws: WriteObjectError.self) {
+      _ = try await client.writeObject(FailIfReadSource(), to: bucket, as: "test-object")
+    }
+    guard case .requestError(.binding) = error else {
+      Issue.record(
+        "Expected WriteObjectError.requestError(.binding), got \(String(describing: error))"
+      )
+      return
+    }
+    #expect(registry.recordedRequests().isEmpty)
+  }
 }

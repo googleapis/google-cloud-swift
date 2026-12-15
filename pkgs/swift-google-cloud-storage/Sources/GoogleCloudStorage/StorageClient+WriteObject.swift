@@ -176,13 +176,13 @@ extension StorageClient {
     totalSize: UInt64,
     resumeLoop: _ResumeLoop<WriteObjectDetails>
   ) async throws -> Object {
+    let encodedBucket = try BucketName.encodedBucketID(bucket)
     let queryItems = buildUploadQueryItems(
       uploadType: "multipart",
       objectName: objectName,
       options: options
     )
 
-    let bucketId = BucketName.extractBucketName(bucket)
     let boundary = "Boundary-\(UUID().uuidString)"
     let metadataJson = try GoogleWKT._ProtoJSONEncoder().encode(metadata ?? WriteObjectMetadata())
     let dataPartContentType = metadata?.contentType ?? "application/octet-stream"
@@ -211,7 +211,7 @@ extension StorageClient {
       try await stream.rewind()
 
       var request = try await httpClient.newRequest(
-        path: "/upload/storage/v1/b/\(bucketId)/o", query: queryItems,
+        percentEncodedPath: "/upload/storage/v1/b/\(encodedBucket)/o", query: queryItems,
         options: requestOptions)
       request.setMethod(.POST)
       if let checksum = checksum {
@@ -531,6 +531,10 @@ extension StorageClient {
       throw WriteObjectError.internalError(
         "Missing bucket or object name to start resumable upload")
     }
+    // Validate the destination bucket path segment upfront before entering `resumeLoop` (which
+    // would otherwise retry `RequestError.binding` under unconstrained policies such as
+    // `AlwaysResume`).
+    _ = try BucketName.encodedBucketID(bucket)
     // Resumable uploads are always treated as idempotent (regardless of preconditions or
     // `options.idempotent`), so stamp the deduplication token once before the retry loop to
     // ensure every attempt at creating the session reuses the same `x-goog-gcs-idempotency-token`.
@@ -1091,15 +1095,16 @@ extension StorageClient {
     options: WriteObjectOptions,
     requestOptions: RequestOptions
   ) async throws -> GoogleGax._HTTPClientRequest {
+    let encodedBucket = try BucketName.encodedBucketID(bucket)
     let queryItems = buildUploadQueryItems(
       uploadType: "resumable",
       objectName: objectName,
       options: options
     )
 
-    let bucketId = BucketName.extractBucketName(bucket)
     var request = try await httpClient.newRequest(
-      path: "/upload/storage/v1/b/\(bucketId)/o", query: queryItems, options: requestOptions
+      percentEncodedPath: "/upload/storage/v1/b/\(encodedBucket)/o", query: queryItems,
+      options: requestOptions
     )
     request.setMethod(.POST)
     request.setHeader(name: "Content-Type", value: "application/json; charset=UTF-8")

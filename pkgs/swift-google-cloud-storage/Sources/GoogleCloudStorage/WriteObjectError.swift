@@ -87,6 +87,8 @@ public enum WriteObjectError: Error, Sendable, CustomStringConvertible,
   ///     or a missing ``WriteObjectOptions/quotaProject`` on a Requester Pays bucket.
   ///   - `.notFound` (HTTP 404): The destination bucket does not exist, or a resumable upload
   ///     session URI expired.
+  /// - `.binding(let bindingError)`: The destination bucket name could not be bound into a valid
+  ///   request URL path (for example, an empty name, `.` or `..`, or a bucket name containing `/`).
   /// - `.io(let ioError)` on single-shot uploads: Uploads with a known size smaller than
   ///   ``WriteObjectOptions/resumableUploadThreshold`` (8 MB by default) use single-shot multipart
   ///   uploads. Without an `ifGenerationMatch` precondition, single-shot uploads are treated as

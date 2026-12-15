@@ -283,12 +283,14 @@ import Testing
   @Test(arguments: [
     ("folder/subfolder/file.json", "folder%2Fsubfolder%2Ffile.json"),
     ("file with spaces.txt", "file%20with%20spaces.txt"),
-    ("file&name.txt", "file&name.txt"),
+    ("file&name.txt", "file%26name.txt"),
     ("file?name.txt", "file%3Fname.txt"),
     ("file#name.txt", "file%23name.txt"),
+    ("a/../b", "a%2F..%2Fb"),
+    ("%2e%2e", "%252e%252e"),
     (
       "folder/subfolder/file with & and ?.json",
-      "folder%2Fsubfolder%2Ffile%20with%20&%20and%20%3F.json"
+      "folder%2Fsubfolder%2Ffile%20with%20%26%20and%20%3F.json"
     ),
   ])
   func downloadObjectWithSpecialCharactersInPath(
@@ -2267,5 +2269,183 @@ import Testing
         #expect(passed)
       }
     }
+  }
+
+  @Test(arguments: [
+    ("my.domain.bucket", "my.domain.bucket"),
+    ("projects/_/buckets/my.domain.bucket", "my.domain.bucket"),
+    ("projects/_/buckets/bucket%2Fb", "bucket%252Fb"),
+    ("projects/_/buckets/a?b#c", "a%3Fb%23c"),
+  ])
+  func downloadObjectEncodesBucketPathSegment(
+    bucket: String, encodedBucket: String
+  ) async throws {
+    let registry = MockRegistry.create()
+    let objectName = "file.txt"
+    let payload = Data("bucket-encoded".utf8)
+    let downloadUrl = registry.url("/storage/v1/b/\(encodedBucket)/o/\(objectName)?alt=media")
+
+    registry.register(
+      response: .success(statusCode: 200, data: payload, headers: nil),
+      for: downloadUrl
+    )
+
+    let client = try makeClient(registry: registry)
+    let result = client.readObject(from: bucket, object: objectName)
+    let metadata = try await result.metadata
+    #expect(metadata.bucket == BucketName.formatResourceName(bucket))
+
+    var downloaded = Data()
+    for try await chunk in result.body {
+      downloaded.append(contentsOf: chunk)
+    }
+    #expect(downloaded == payload)
+  }
+
+  @Test(arguments: [
+    "",
+    ".",
+    "..",
+    "../other-bucket",
+    "a/b",
+    "projects/_/buckets/",
+    "projects/_/buckets/.",
+    "projects/_/buckets/..",
+    "projects/_/buckets/../other-bucket",
+    "projects/my-project/buckets/my-bucket",
+  ])
+  func downloadObjectRejectsInvalidBucketWithoutHTTPRequest(bucket: String) async throws {
+    let registry = MockRegistry.create()
+    let readOptions = ReadObjectOptions().with {
+      $0.resumePolicy = AlwaysResume<ReadObjectDetails>.unbounded()
+    }
+    let client = try makeClient(registry: registry, readObjectOptions: readOptions)
+
+    let handleForMetadata = client.readObject(from: bucket, object: "file.txt")
+    let metadataError = await #expect(throws: ReadObjectError.self) {
+      _ = try await handleForMetadata.metadata
+    }
+    guard case .requestError(.binding) = metadataError else {
+      Issue.record(
+        "Expected ReadObjectError.requestError(.binding), got \(String(describing: metadataError))"
+      )
+      return
+    }
+
+    let handleForBody = client.readObject(from: bucket, object: "file.txt")
+    let bodyError = await #expect(throws: ReadObjectError.self) {
+      for try await _ in handleForBody.body {}
+    }
+    guard case .requestError(.binding) = bodyError else {
+      Issue.record(
+        "Expected ReadObjectError.requestError(.binding), got \(String(describing: bodyError))"
+      )
+      return
+    }
+    #expect(registry.recordedRequests().isEmpty)
+  }
+
+  @Test(arguments: ["", ".", ".."])
+  func downloadObjectRejectsInvalidObjectWithoutHTTPRequest(object: String) async throws {
+    let registry = MockRegistry.create()
+    let readOptions = ReadObjectOptions().with {
+      $0.resumePolicy = AlwaysResume<ReadObjectDetails>.unbounded()
+    }
+    let client = try makeClient(registry: registry, readObjectOptions: readOptions)
+
+    let handleForMetadata = client.readObject(from: "test-bucket", object: object)
+    let metadataError = await #expect(throws: ReadObjectError.self) {
+      _ = try await handleForMetadata.metadata
+    }
+    guard case .requestError(.binding) = metadataError else {
+      Issue.record(
+        "Expected ReadObjectError.requestError(.binding), got \(String(describing: metadataError))"
+      )
+      return
+    }
+
+    let handleForBody = client.readObject(from: "test-bucket", object: object)
+    let bodyError = await #expect(throws: ReadObjectError.self) {
+      for try await _ in handleForBody.body {}
+    }
+    guard case .requestError(.binding) = bodyError else {
+      Issue.record(
+        "Expected ReadObjectError.requestError(.binding), got \(String(describing: bodyError))"
+      )
+      return
+    }
+    #expect(registry.recordedRequests().isEmpty)
+  }
+
+  @Test func encodedObjectNameOnlyKeepsUnreservedASCII() throws {
+    let unreserved = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~".utf8)
+    let input = String((UInt8(0)...0x7F).map { Character(UnicodeScalar($0)) })
+    let expected = (UInt8(0)...0x7F).map { byte in
+      if unreserved.contains(byte) {
+        return String(UnicodeScalar(byte))
+      }
+      let hex = String(byte, radix: 16, uppercase: true)
+      return hex.count == 1 ? "%0\(hex)" : "%\(hex)"
+    }.joined()
+
+    #expect(try StorageClient.encodedObjectName(input) == expected)
+  }
+
+  @Test(arguments: [
+    ("my-object", "my-object"),
+    ("/", "%2F"),
+    ("./foo", ".%2Ffoo"),
+    ("../foo", "..%2Ffoo"),
+    ("a/./b", "a%2F.%2Fb"),
+    ("a/../b", "a%2F..%2Fb"),
+    ("a/.", "a%2F."),
+    ("a/..", "a%2F.."),
+    ("...", "..."),
+    (".hidden", ".hidden"),
+    ("a.", "a."),
+    ("..a", "..a"),
+    ("a..", "a.."),
+    ("a..b", "a..b"),
+    ("%2e", "%252e"),
+    (".%2e", ".%252e"),
+    ("%2e%2e", "%252e%252e"),
+    (".\t.", ".%09."),
+    (".\n.", ".%0A."),
+    ("..\r", "..%0D"),
+    ("file&name.txt", "file%26name.txt"),
+    ("test-\u{e9} \u{1F600}", "test-%C3%A9%20%F0%9F%98%80"),
+  ])
+  func encodedObjectNameValidTests(input: String, expected: String) throws {
+    #expect(try StorageClient.encodedObjectName(input) == expected)
+  }
+
+  @Test func encodedObjectNameRejectsEmpty() {
+    let error = #expect(throws: RequestError.self) {
+      _ = try StorageClient.encodedObjectName("")
+    }
+    guard case .binding(let bindingError) = error else {
+      Issue.record("Expected RequestError.binding, got \(String(describing: error))")
+      return
+    }
+    #expect(
+      bindingError
+        == BindingError(paths: [
+          PathMismatch(substitutions: [
+            SubstitutionMismatch(fieldName: "object", problem: .unset)
+          ])
+        ])
+    )
+  }
+
+  @Test(arguments: [".", ".."])
+  func encodedObjectNameRejectsDotSegments(input: String) {
+    let error = #expect(throws: RequestError.self) {
+      _ = try StorageClient.encodedObjectName(input)
+    }
+    guard case .binding(let bindingError) = error else {
+      Issue.record("Expected RequestError.binding, got \(String(describing: error))")
+      return
+    }
+    #expect(bindingError == BindingError(fieldName: "object", invalidValue: input))
   }
 }
