@@ -28,6 +28,7 @@ final class ChecksumTracker: Sendable {
     var calculators: [any ChecksumCalculator]
     var bytesHashed: UInt64 = 0
     var finalizedChecksum: String? = nil
+    var hasReachedEOF: Bool = false
   }
 
   private let state: Mutex<State>
@@ -40,8 +41,31 @@ final class ChecksumTracker: Sendable {
     state.withLock { $0.bytesHashed }
   }
 
-  var hasCalculators: Bool {
-    state.withLock { !$0.calculators.isEmpty }
+  var hasDynamicCalculators: Bool {
+    state.withLock { s in
+      s.calculators.contains { !($0 is ProvidedChecksumCalculator) }
+    }
+  }
+
+  var hasReachedEOF: Bool {
+    state.withLock { $0.hasReachedEOF }
+  }
+
+  func markEOF() {
+    state.withLock { $0.hasReachedEOF = true }
+  }
+
+  /// Returns `true` if at least one dynamic (streaming) checksum calculator can be validated
+  /// against a digest reported in `object.checksums`.
+  func hasDynamicCalculatorMatching(object: Object) -> Bool {
+    let hasServerCRC = object.checksums?.crc32C != nil
+    let hasServerMD5 = !(object.checksums?.md5Hash.isEmpty ?? true)
+    return state.withLock { s in
+      s.calculators.contains { calc in
+        (hasServerCRC && calc is CRC32CCalculator)
+          || (hasServerMD5 && calc is MD5Calculator)
+      }
+    }
   }
 
   func update(data: ByteChunk, startOffset: UInt64) {
@@ -62,12 +86,15 @@ final class ChecksumTracker: Sendable {
         s.calculators[i].update(unhashedData)
       }
       s.bytesHashed = endOffset
+      s.finalizedChecksum = nil
     }
   }
 
   func seedCRC32C(seed: UInt32, bytesHashed: UInt64) {
     state.withLock { s in
       s.bytesHashed = bytesHashed
+      s.finalizedChecksum = nil
+      s.hasReachedEOF = false
       s.calculators = s.calculators.compactMap { calc in
         if calc is CRC32CCalculator {
           return CRC32CCalculator(seed: seed)
@@ -91,30 +118,35 @@ final class ChecksumTracker: Sendable {
     }
   }
 
-  func finalizeCRC32C() -> UInt32? {
-    state.withLock { s in
+  func validate(object: Object) throws {
+    let snapshot = state.withLock {
+      s -> (
+        computedCRC: UInt32?,
+        computedMD5: Data?,
+        providedCRC: String?,
+        providedMD5: String?
+      ) in
+      var computedCRC: UInt32?
+      var computedMD5: Data?
+      var providedCRC: String?
+      var providedMD5: String?
       for calc in s.calculators {
         if let crc = calc as? CRC32CCalculator {
-          return crc.finalizeCRC32C()
+          computedCRC = crc.finalizeCRC32C()
+        } else if let md5 = calc as? MD5Calculator {
+          computedMD5 = md5.finalizeMD5()
+        } else if let provided = calc as? ProvidedChecksumCalculator {
+          if provided.algorithmName == "crc32c" {
+            providedCRC = provided.value
+          } else if provided.algorithmName == "md5" {
+            providedMD5 = provided.value
+          }
         }
       }
-      return nil
+      return (computedCRC, computedMD5, providedCRC, providedMD5)
     }
-  }
 
-  func finalizeMD5() -> Data? {
-    state.withLock { s in
-      for calc in s.calculators {
-        if let md5 = calc as? MD5Calculator {
-          return md5.finalizeMD5()
-        }
-      }
-      return nil
-    }
-  }
-
-  func validate(object: Object) throws {
-    if let computedCRC = finalizeCRC32C(), let serverCRC = object.checksums?.crc32C {
+    if let computedCRC = snapshot.computedCRC, let serverCRC = object.checksums?.crc32C {
       if computedCRC != serverCRC {
         throw WriteObjectError.unexpectedServerResponse(
           statusCode: 200,
@@ -123,7 +155,16 @@ final class ChecksumTracker: Sendable {
         )
       }
     }
-    if let computedMD5 = finalizeMD5(),
+    if let providedCRC = snapshot.providedCRC, let serverCRC = object.checksums?.crc32C {
+      if crc32cFromBase64(providedCRC) != serverCRC {
+        throw WriteObjectError.unexpectedServerResponse(
+          statusCode: 200,
+          message:
+            "Checksum mismatch: provided CRC32C \(providedCRC) does not match server returned \(crc32cBase64(serverCRC))"
+        )
+      }
+    }
+    if let computedMD5 = snapshot.computedMD5,
       let serverMD5 = object.checksums?.md5Hash, !serverMD5.isEmpty
     {
       if computedMD5 != serverMD5 {
@@ -131,6 +172,17 @@ final class ChecksumTracker: Sendable {
           statusCode: 200,
           message:
             "Checksum mismatch: calculated MD5 \(computedMD5.base64EncodedString()) does not match server returned \(serverMD5.base64EncodedString())"
+        )
+      }
+    }
+    if let providedMD5 = snapshot.providedMD5,
+      let serverMD5 = object.checksums?.md5Hash, !serverMD5.isEmpty
+    {
+      if Data(base64Encoded: providedMD5) != serverMD5 {
+        throw WriteObjectError.unexpectedServerResponse(
+          statusCode: 200,
+          message:
+            "Checksum mismatch: provided MD5 \(providedMD5) does not match server returned \(serverMD5.base64EncodedString())"
         )
       }
     }
@@ -213,6 +265,7 @@ where S: Sendable {
     }
 
     guard let currentChunk = nextChunk, !currentChunk.isEmpty else {
+      tracker.markEOF()
       return nil
     }
 
@@ -229,6 +282,9 @@ where S: Sendable {
     let isLast = nextChunk?.isEmpty ?? true
 
     tracker.update(data: currentChunk, startOffset: currentChunkOffset)
+    if isLast {
+      tracker.markEOF()
+    }
 
     let checksumStr = isLast ? finalizeChecksum() : nil
     return ChunkInfo(data: currentChunk, isLast: isLast, checksum: checksumStr)
@@ -236,6 +292,10 @@ where S: Sendable {
 
   mutating func finalizeChecksum() -> String? {
     tracker.finalizeChecksum()
+  }
+
+  func hasDynamicCalculatorMatching(object: Object) -> Bool {
+    tracker.hasDynamicCalculatorMatching(object: object)
   }
 
   func validate(object: Object) throws {
@@ -279,6 +339,82 @@ where S: Sendable {
       return chunk.byteBuffer
     }
   }
+
+  /// Ensures all remaining bytes of a sequential (non-seekable) source have been hashed before
+  /// validating an object.
+  ///
+  /// Hashes any buffered lookahead chunk first, then reads remaining bytes through `totalSize`
+  /// (when known) or EOF (when unknown). Returns immediately without I/O when no dynamic
+  /// calculators are active or all bytes have already been hashed.
+  mutating func hashRemainingBytes() async throws {
+    guard tracker.hasDynamicCalculators else {
+      return
+    }
+    if let totalSize = source.totalSize {
+      guard tracker.bytesHashed < totalSize else {
+        return
+      }
+      var currentOffset = nextChunkOffset
+      var bytesRemaining = totalSize > currentOffset ? totalSize - currentOffset : 0
+      let bufferSize: UInt64 = 8 * 1024 * 1024
+      while bytesRemaining > 0 {
+        try Task.checkCancellation()
+        let toRead = Int(Swift.min(bytesRemaining, bufferSize))
+        let chunk: ByteChunk?
+        do {
+          chunk = try await source.read(maxBytes: toRead)
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch {
+          throw WriteObjectError.fromSourceError(error)
+        }
+        guard let chunk, !chunk.isEmpty else {
+          throw WriteObjectError.sourceError(
+            WriteObjectSourceError.offsetOutOfBounds(offset: totalSize, size: currentOffset))
+        }
+        let chunkCount = UInt64(chunk.count)
+        let effectiveCount = Swift.min(chunkCount, bytesRemaining)
+        let effectiveChunk =
+          chunkCount > effectiveCount ? chunk.subdata(in: 0..<Int(effectiveCount)) : chunk
+        tracker.update(data: effectiveChunk, startOffset: currentOffset)
+        currentOffset += effectiveCount
+        nextChunkOffset = currentOffset
+        bytesRemaining -= effectiveCount
+      }
+      return
+    }
+
+    guard !tracker.hasReachedEOF else {
+      return
+    }
+
+    if let buffered = nextChunk, !buffered.isEmpty {
+      let offset = nextChunkOffset
+      nextChunkOffset += UInt64(buffered.count)
+      nextChunk = nil
+      tracker.update(data: buffered, startOffset: offset)
+    }
+
+    let bufferSize = 8 * 1024 * 1024
+    while true {
+      try Task.checkCancellation()
+      let chunk: ByteChunk?
+      do {
+        chunk = try await source.read(maxBytes: bufferSize)
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        throw WriteObjectError.fromSourceError(error)
+      }
+      guard let chunk, !chunk.isEmpty else {
+        tracker.markEOF()
+        return
+      }
+      let offset = nextChunkOffset
+      nextChunkOffset += UInt64(chunk.count)
+      tracker.update(data: chunk, startOffset: offset)
+    }
+  }
 }
 
 extension ChecksummedSource where S: SeekableWriteObjectSource {
@@ -296,7 +432,7 @@ extension ChecksummedSource where S: SeekableWriteObjectSource {
     nextChunkOffset = offset
     streamBytesRead = 0
 
-    guard offset > tracker.bytesHashed && tracker.hasCalculators else {
+    guard offset > tracker.bytesHashed && tracker.hasDynamicCalculators else {
       do {
         try await source.seek(to: offset)
       } catch is CancellationError {
@@ -319,6 +455,7 @@ extension ChecksummedSource where S: SeekableWriteObjectSource {
     var bytesRemaining = offset - tracker.bytesHashed
     let bufferSize: UInt64 = 8 * 1024 * 1024
     while bytesRemaining > 0 {
+      try Task.checkCancellation()
       let toRead = Int(Swift.min(bytesRemaining, bufferSize))
       let chunk: ByteChunk?
       do {
@@ -339,6 +476,63 @@ extension ChecksummedSource where S: SeekableWriteObjectSource {
       tracker.update(data: effectiveChunk, startOffset: currentSeekOffset)
       currentSeekOffset += effectiveCount
       bytesRemaining -= effectiveCount
+    }
+  }
+
+  /// Ensures all bytes of the seekable source have been hashed before validating an object.
+  ///
+  /// - If `totalSize` is known and `bytesHashed < totalSize`, catches up by reading and hashing
+  ///   `bytesHashed ..< totalSize` without re-seeking if all bytes are already hashed.
+  /// - If `totalSize` is `nil` and EOF has not yet been observed, seeks to `bytesHashed` and
+  ///   reads remaining bytes through EOF.
+  mutating func hashRemainingBytes(totalSize: UInt64?) async throws {
+    guard tracker.hasDynamicCalculators else {
+      return
+    }
+    if let totalSize {
+      guard tracker.bytesHashed < totalSize else {
+        return
+      }
+      try await seek(to: totalSize)
+      return
+    }
+
+    guard !tracker.hasReachedEOF else {
+      return
+    }
+
+    let startOffset = tracker.bytesHashed
+    nextChunk = nil
+    isInitialized = false
+    nextChunkOffset = startOffset
+    streamBytesRead = 0
+    do {
+      try await source.seek(to: startOffset)
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      throw WriteObjectError.fromSourceError(error)
+    }
+
+    var currentOffset = startOffset
+    let bufferSize = 8 * 1024 * 1024
+    while true {
+      try Task.checkCancellation()
+      let chunk: ByteChunk?
+      do {
+        chunk = try await source.read(maxBytes: bufferSize)
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        throw WriteObjectError.fromSourceError(error)
+      }
+      guard let chunk, !chunk.isEmpty else {
+        tracker.markEOF()
+        return
+      }
+      tracker.update(data: chunk, startOffset: currentOffset)
+      currentOffset += UInt64(chunk.count)
+      nextChunkOffset = currentOffset
     }
   }
 }

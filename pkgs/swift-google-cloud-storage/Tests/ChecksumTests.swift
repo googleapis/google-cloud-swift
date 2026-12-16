@@ -18,6 +18,7 @@ import GoogleAuth
 @_spi(GoogleCloudInternal) import GoogleGax
 @_spi(GoogleCloudInternal) @testable import GoogleCloudStorage
 import NIOCore
+import Synchronization
 import Testing
 
 @Suite struct ChecksumTests {
@@ -635,5 +636,345 @@ import Testing
     #expect(chunk2?.isLast == true)
     // Total bytes read equals total size (0 redundant reads)
     #expect(tracking.totalBytesRead == 100)
+  }
+
+  /// Thread-safe tracking seekable source for verifying seek/read counts during tail catch-up.
+  private final class LockedTrackingSeekableSource: SeekableWriteObjectSource, Sendable {
+    private struct State: Sendable {
+      var offset: UInt64 = 0
+      var readCount: Int = 0
+      var bytesRead: Int = 0
+      var seekCount: Int = 0
+    }
+
+    let data: Data
+    let totalSize: UInt64?
+    private let state = Mutex(State())
+
+    init(data: Data, exposeTotalSize: Bool = true) {
+      self.data = data
+      self.totalSize = exposeTotalSize ? UInt64(data.count) : nil
+    }
+
+    var readCount: Int { state.withLock { $0.readCount } }
+    var bytesRead: Int { state.withLock { $0.bytesRead } }
+    var seekCount: Int { state.withLock { $0.seekCount } }
+
+    func read(maxBytes: Int) async throws -> ByteChunk? {
+      state.withLock { s in
+        s.readCount += 1
+        guard s.offset < UInt64(data.count) else { return nil }
+        let toRead = Swift.min(maxBytes, Int(UInt64(data.count) - s.offset))
+        let chunk = ByteChunk(data.subdata(in: Int(s.offset)..<(Int(s.offset) + toRead)))
+        s.offset += UInt64(toRead)
+        s.bytesRead += toRead
+        return chunk
+      }
+    }
+
+    func seek(to offset: UInt64) async throws {
+      try state.withLock { s in
+        s.seekCount += 1
+        guard offset <= UInt64(data.count) else {
+          throw WriteObjectSourceError.offsetOutOfBounds(offset: offset, size: UInt64(data.count))
+        }
+        s.offset = offset
+      }
+    }
+  }
+
+  /// Tests that `hashRemainingBytes(totalSize:)` performs zero seeks or reads when all bytes are
+  /// already hashed.
+  @Test func testHashRemainingBytesSkipsIOWhenAlreadyHashed() async throws {
+    let payload = Data("Hello, World!".utf8)
+    let tracking = LockedTrackingSeekableSource(data: payload)
+    var checksummed = ChecksummedSource(source: tracking, options: .default)
+
+    _ = try await checksummed.readChunk(maxBytes: payload.count)
+    let readsBefore = tracking.readCount
+    let seeksBefore = tracking.seekCount
+    #expect(checksummed.bytesHashed == UInt64(payload.count))
+
+    try await checksummed.hashRemainingBytes(totalSize: UInt64(payload.count))
+    #expect(tracking.readCount == readsBefore)
+    #expect(tracking.seekCount == seeksBefore)
+  }
+
+  /// Tests that `hashRemainingBytes(totalSize:)` hashes only the remaining tail when partially
+  /// hashed and validates against the full-object CRC32C.
+  @Test func testHashRemainingBytesCatchesUpTail() async throws {
+    let payload = Data("Hello, World!".utf8)  // CRC32C: 0x4D55_1068 ("TVUQaA==")
+    let tracking = LockedTrackingSeekableSource(data: payload)
+    var checksummed = ChecksummedSource(source: tracking, options: .default)
+
+    let firstChunk = try await checksummed.readChunk(maxBytes: 5)
+    #expect(firstChunk?.data.count == 5)
+    #expect(checksummed.bytesHashed == 5)
+    #expect(tracking.bytesRead == 5)
+
+    try await checksummed.hashRemainingBytes(totalSize: UInt64(payload.count))
+    #expect(checksummed.bytesHashed == UInt64(payload.count))
+    #expect(tracking.bytesRead == payload.count)
+
+    let matchingObject = Object().with {
+      $0.checksums = ObjectChecksums().with { $0.crc32C = 0x4D55_1068 }
+    }
+    #expect(throws: Never.self) {
+      try checksummed.validate(object: matchingObject)
+    }
+  }
+
+  /// Tests that `hashRemainingBytes(totalSize: nil)` hashes through EOF for a partially read
+  /// unknown-size seekable source.
+  @Test func testHashRemainingBytesUnknownSizeCatchesUpTail() async throws {
+    let payload = Data("Hello, World!".utf8)
+    let matchingObject = Object().with {
+      $0.checksums = ObjectChecksums().with { $0.crc32C = 0x4D55_1068 }
+    }
+
+    let partialSource = LockedTrackingSeekableSource(data: payload, exposeTotalSize: false)
+    var partialChecksummed = ChecksummedSource(source: partialSource, options: .default)
+    let firstChunk = try await partialChecksummed.readChunk(maxBytes: 5)
+    #expect(firstChunk?.isLast == false)
+    #expect(partialChecksummed.bytesHashed == 5)
+
+    try await partialChecksummed.hashRemainingBytes(totalSize: nil)
+    #expect(partialChecksummed.bytesHashed == UInt64(payload.count))
+    #expect(throws: Never.self) {
+      try partialChecksummed.validate(object: matchingObject)
+    }
+  }
+
+  /// Tests that `hashRemainingBytes(totalSize: nil)` skips I/O when EOF was already observed by
+  /// `readChunk` on an unknown-size seekable source.
+  @Test func testHashRemainingBytesUnknownSizeSkipsIOWhenAlreadyAtEOF() async throws {
+    let payload = Data("Hello, World!".utf8)
+    let matchingObject = Object().with {
+      $0.checksums = ObjectChecksums().with { $0.crc32C = 0x4D55_1068 }
+    }
+
+    let exhaustedSource = LockedTrackingSeekableSource(data: payload, exposeTotalSize: false)
+    var exhaustedChecksummed = ChecksummedSource(source: exhaustedSource, options: .default)
+    let allChunk = try await exhaustedChecksummed.readChunk(maxBytes: 100)
+    #expect(allChunk?.isLast == true)
+    let readsBefore = exhaustedSource.readCount
+    let seeksBefore = exhaustedSource.seekCount
+
+    try await exhaustedChecksummed.hashRemainingBytes(totalSize: nil)
+    #expect(exhaustedSource.readCount == readsBefore)
+    #expect(exhaustedSource.seekCount == seeksBefore)
+    #expect(throws: Never.self) {
+      try exhaustedChecksummed.validate(object: matchingObject)
+    }
+  }
+
+  /// Tests that `hashRemainingBytes(totalSize:)` performs zero seeks or reads when only
+  /// precomputed `.value(...)` checksums are configured.
+  @Test func testHashRemainingBytesSkipsIOWhenOnlyProvidedChecksumsConfigured() async throws {
+    let payload = Data("Hello, World!".utf8)
+    let tracking = LockedTrackingSeekableSource(data: payload)
+    var checksummed = ChecksummedSource(
+      source: tracking,
+      options: ChecksumOptions(crc32c: .value("TVUQaA=="), md5: .value("ZajifYh5KDgxtmS9i38K1A=="))
+    )
+
+    try await checksummed.hashRemainingBytes(totalSize: UInt64(payload.count))
+    #expect(tracking.readCount == 0)
+    #expect(tracking.seekCount == 0)
+  }
+
+  /// Thread-safe tracking non-seekable source for verifying sequential tail catch-up.
+  private final class LockedNonSeekableSource: WriteObjectSource, Sendable {
+    private struct State: Sendable {
+      var index = 0
+      var readCount = 0
+    }
+
+    let chunks: [Data]
+    let totalSize: UInt64?
+    private let state = Mutex(State())
+
+    init(chunks: [Data], totalSize: UInt64? = nil) {
+      self.chunks = chunks
+      self.totalSize = totalSize
+    }
+
+    var readCount: Int { state.withLock { $0.readCount } }
+
+    func read(maxBytes: Int) async throws -> ByteChunk? {
+      state.withLock { s in
+        s.readCount += 1
+        guard s.index < chunks.count else { return nil }
+        let chunk = chunks[s.index]
+        s.index += 1
+        return ByteChunk(chunk)
+      }
+    }
+  }
+
+  /// Tests that non-seekable `hashRemainingBytes()` hashes any buffered lookahead chunk plus
+  /// remaining stream bytes through EOF, and skips I/O once EOF has already been reached.
+  @Test func testHashRemainingBytesNonSeekableCatchesUpBufferedAndRemainingChunks() async throws {
+    let source = LockedNonSeekableSource(chunks: [
+      Data("Hello".utf8),
+      Data(", ".utf8),
+      Data("World!".utf8),
+    ])
+    var checksummed = ChecksummedSource(source: source, options: .default)
+
+    // Reading chunk 1 also prefetches chunk 2 (", ") into the lookahead buffer.
+    let chunk1 = try await checksummed.readChunk(maxBytes: 16)
+    #expect(chunk1?.data == ByteChunk(Data("Hello".utf8)))
+    #expect(chunk1?.isLast == false)
+    #expect(checksummed.bytesHashed == 5)
+
+    try await checksummed.hashRemainingBytes()
+    #expect(checksummed.bytesHashed == 13)
+
+    let matchingObject = Object().with {
+      $0.checksums = ObjectChecksums().with { $0.crc32C = 0x4D55_1068 }
+    }
+    #expect(throws: Never.self) {
+      try checksummed.validate(object: matchingObject)
+    }
+
+    // Calling again after EOF performs zero additional reads.
+    let readsAtEOF = source.readCount
+    try await checksummed.hashRemainingBytes()
+    #expect(source.readCount == readsAtEOF)
+  }
+
+  /// Tests that non-seekable `hashRemainingBytes()` catches up remaining tail bytes when
+  /// `totalSize` is known and skips I/O once `bytesHashed` reaches `totalSize`.
+  @Test func testHashRemainingBytesNonSeekableKnownSizeCatchesUpTail() async throws {
+    let source = LockedNonSeekableSource(
+      chunks: [
+        Data("Hello".utf8),
+        Data(", ".utf8),
+        Data("World!".utf8),
+      ],
+      totalSize: 13
+    )
+    var checksummed = ChecksummedSource(source: source, options: .default)
+
+    let chunk1 = try await checksummed.readChunk(maxBytes: 16)
+    #expect(chunk1?.data == ByteChunk(Data("Hello".utf8)))
+    #expect(chunk1?.isLast == false)
+    #expect(checksummed.bytesHashed == 5)
+
+    try await checksummed.hashRemainingBytes()
+    #expect(checksummed.bytesHashed == 13)
+
+    let matchingObject = Object().with {
+      $0.checksums = ObjectChecksums().with { $0.crc32C = 0x4D55_1068 }
+    }
+    #expect(throws: Never.self) {
+      try checksummed.validate(object: matchingObject)
+    }
+
+    // Calling again once all `totalSize` bytes are hashed performs zero additional reads.
+    let readsAfterCatchUp = source.readCount
+    try await checksummed.hashRemainingBytes()
+    #expect(source.readCount == readsAfterCatchUp)
+  }
+
+  /// Tests that non-seekable known-size `hashRemainingBytes()` slices chunks that exceed the
+  /// remaining byte count so only up to `totalSize` bytes are hashed.
+  @Test func testHashRemainingBytesNonSeekableKnownSizeSlicesOversizedTailChunk() async throws {
+    let source = LockedNonSeekableSource(
+      chunks: [
+        Data("Hello".utf8),
+        Data(", World!EXTRA_TRAILING".utf8),
+      ],
+      totalSize: 13
+    )
+    var checksummed = ChecksummedSource(source: source, options: .default)
+
+    let chunk1 = try await checksummed.readChunk(maxBytes: 16)
+    #expect(chunk1?.data == ByteChunk(Data("Hello".utf8)))
+    #expect(checksummed.bytesHashed == 5)
+
+    try await checksummed.hashRemainingBytes()
+    #expect(checksummed.bytesHashed == 13)
+
+    let matchingObject = Object().with {
+      $0.checksums = ObjectChecksums().with { $0.crc32C = 0x4D55_1068 }
+    }
+    #expect(throws: Never.self) {
+      try checksummed.validate(object: matchingObject)
+    }
+  }
+
+  /// Tests that non-seekable known-size `hashRemainingBytes()` throws
+  /// `WriteObjectSourceError.offsetOutOfBounds` when the stream ends before `totalSize`.
+  @Test func testHashRemainingBytesNonSeekableKnownSizePrematureEOFThrows() async throws {
+    let source = LockedNonSeekableSource(
+      chunks: [
+        Data("Hello".utf8),
+        Data(", ".utf8),
+      ],
+      totalSize: 13
+    )
+    var checksummed = ChecksummedSource(source: source, options: .default)
+
+    let chunk1 = try await checksummed.readChunk(maxBytes: 16)
+    #expect(chunk1?.data == ByteChunk(Data("Hello".utf8)))
+    #expect(checksummed.bytesHashed == 5)
+
+    let error = await expectError(WriteObjectError.self) {
+      try await checksummed.hashRemainingBytes()
+    }
+    if case .sourceError(WriteObjectSourceError.offsetOutOfBounds(let offset, let size)) = error {
+      #expect(offset == 13)
+      #expect(size == 7)
+    } else {
+      Issue.record(
+        "Expected WriteObjectError.sourceError(.offsetOutOfBounds(offset: 13, size: 7)), got \(String(describing: error))"
+      )
+    }
+  }
+
+  /// Tests that `ChecksummedSource.validate(object:)` accepts matching precomputed `.value(...)`
+  /// CRC32C and MD5 digests (including algorithm-prefixed forms).
+  @Test(arguments: [
+    ChecksumOptions(crc32c: .value("TVUQaA=="), md5: nil),
+    ChecksumOptions(crc32c: .value("crc32c=TVUQaA=="), md5: nil),
+    ChecksumOptions(crc32c: nil, md5: .value("ZajifYh5KDgxtmS9i38K1A==")),
+    ChecksumOptions(crc32c: nil, md5: .value("md5=ZajifYh5KDgxtmS9i38K1A==")),
+    ChecksumOptions(crc32c: .value("TVUQaA=="), md5: .value("ZajifYh5KDgxtmS9i38K1A==")),
+  ])
+  func testValidateProvidedChecksumsMatch(options: ChecksumOptions) throws {
+    let checksummed = ChecksummedSource(source: BytesSource(data: Data()), options: options)
+    let object = Object().with {
+      $0.checksums = ObjectChecksums().with {
+        $0.crc32C = 0x4D55_1068
+        $0.md5Hash = Data(base64Encoded: "ZajifYh5KDgxtmS9i38K1A==")!
+      }
+    }
+    #expect(throws: Never.self) {
+      try checksummed.validate(object: object)
+    }
+  }
+
+  /// Tests that `ChecksummedSource.validate(object:)` rejects mismatched or invalid Base64
+  /// precomputed `.value(...)` CRC32C and MD5 digests.
+  @Test(arguments: [
+    ChecksumOptions(crc32c: .value("AAAAAA=="), md5: nil),
+    ChecksumOptions(crc32c: .value("not-valid-base64!!!"), md5: nil),
+    ChecksumOptions(
+      crc32c: nil, md5: .value(Data(repeating: 0xAA, count: 16).base64EncodedString())),
+    ChecksumOptions(crc32c: nil, md5: .value("not-valid-base64!!!")),
+  ])
+  func testValidateProvidedChecksumsMismatchThrows(options: ChecksumOptions) {
+    let checksummed = ChecksummedSource(source: BytesSource(data: Data()), options: options)
+    let object = Object().with {
+      $0.checksums = ObjectChecksums().with {
+        $0.crc32C = 0x4D55_1068
+        $0.md5Hash = Data(base64Encoded: "ZajifYh5KDgxtmS9i38K1A==")!
+      }
+    }
+    #expect(throws: WriteObjectError.self) {
+      try checksummed.validate(object: object)
+    }
   }
 }
