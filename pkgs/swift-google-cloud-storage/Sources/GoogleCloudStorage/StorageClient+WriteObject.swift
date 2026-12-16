@@ -470,7 +470,6 @@ extension StorageClient {
     let statusCode = Int(uploadResponse.status.code)
     if statusCode == 200 || statusCode == 201 {
       let object = try await handleObjectResponse(response: uploadResponse)
-      try source.validate(object: object)
       return (.done(object), nil)
     } else if statusCode == 308 {
       if hasDisallowedRedirectLocation(httpClient: httpClient, headers: uploadResponse.headers) {
@@ -684,6 +683,10 @@ extension StorageClient {
       case .unknown:
         throw WriteObjectError.internalError("queryUploadStatus returned unknown status")
       case .done(let object):
+        if checksummedSource.hasDynamicCalculatorMatching(object: object) {
+          try await checksummedSource.hashRemainingBytes()
+        }
+        try checksummedSource.validate(object: object)
         return object
       case .inprogress(let committedBytes):
         if let total = totalSize, committedBytes > total {
@@ -790,6 +793,10 @@ extension StorageClient {
         }
 
         if case .done(let object) = chunkResult.status {
+          if checksummedSource.hasDynamicCalculatorMatching(object: object) {
+            try await checksummedSource.hashRemainingBytes()
+          }
+          try checksummedSource.validate(object: object)
           return object
         }
         uploadStatus = chunkResult.status
@@ -818,6 +825,24 @@ extension StorageClient {
         }
       }
     }
+  }
+
+  /// Validates the checksums on a finalized `Object` against the local seekable source,
+  /// catching up any unhashed tail bytes if needed before comparing digests.
+  fileprivate static func validateCompletedObject<S: SeekableWriteObjectSource>(
+    object: Object,
+    checksummedSource: ChecksummedSource<S>?,
+    source: S,
+    totalSize: UInt64?,
+    options: WriteObjectOptions
+  ) async throws {
+    var cs =
+      checksummedSource
+      ?? ChecksummedSource(source: source, options: options.checksums ?? .default)
+    if cs.hasDynamicCalculatorMatching(object: object) {
+      try await cs.hashRemainingBytes(totalSize: totalSize)
+    }
+    try cs.validate(object: object)
   }
 
   fileprivate static func prepareChecksummedSource<S: SeekableWriteObjectSource>(
@@ -915,6 +940,13 @@ extension StorageClient {
       case .unknown:
         throw WriteObjectError.internalError("queryUploadStatus returned unknown status")
       case .done(let object):
+        try await validateCompletedObject(
+          object: object,
+          checksummedSource: checksummedSource,
+          source: source,
+          totalSize: totalSize,
+          options: options
+        )
         return object
       case .inprogress(let committedBytes):
         if let total = totalSize, committedBytes > total {
@@ -977,6 +1009,13 @@ extension StorageClient {
         }
 
         if case .done(let object) = uploadResult.status {
+          try await validateCompletedObject(
+            object: object,
+            checksummedSource: checksummedSource,
+            source: source,
+            totalSize: totalSize,
+            options: options
+          )
           return object
         }
         uploadStatus = uploadResult.status
