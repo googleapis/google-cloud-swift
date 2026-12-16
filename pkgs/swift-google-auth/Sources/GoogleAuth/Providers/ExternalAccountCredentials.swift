@@ -278,6 +278,16 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       )
       subjectTokenProvider = provider
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
+    case let .url(urlSource):
+      let provider = try URLSubjectTokenProvider(
+        url: urlSource.url,
+        headers: urlSource.headers,
+        format: urlSource.format,
+        retryConfiguration: retryConfiguration,
+        httpClient: httpClient
+      )
+      subjectTokenProvider = provider
+      redactedSubjectTokenProviderDescription = String(reflecting: provider)
     }
 
     // Validate required configuration fields are not empty

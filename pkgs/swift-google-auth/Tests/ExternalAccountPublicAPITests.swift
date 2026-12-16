@@ -273,7 +273,7 @@ import Testing
     switch wrappedFileSource {
     case .file(let source):
       #expect(source == fileSource)
-    case .programmatic:
+    case .programmatic, .url:
       Issue.record("Expected file credential source")
     @unknown default:
       Issue.record("Unexpected credential source case")
@@ -291,5 +291,67 @@ import Testing
     #expect(String(describing: fileCreds).contains("/var/run/secrets/tokens/gcp-ksa"))
     #expect(String(reflecting: fileCreds).contains("/var/run/secrets/tokens/gcp-ksa"))
     #expect(try await fileCreds.universeDomain() == Credentials.defaultUniverseDomain)
+  }
+
+  @Test func urlCredentialSourcePublicAPIAndRedaction() async throws {
+    let initialURL = try #require(URL(string: "https://idp.example.com/initial"))
+    let imdsURL = try #require(
+      URL(
+        string:
+          "http://user:secret-userinfo@169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&sig=secret-query-sig"
+      )
+    )
+    let urlSource = ExternalAccountConfig.URLCredentialSource(url: initialURL).with {
+      $0.url = imdsURL
+      $0.headers = ["Authorization": "Bearer secret-public-api-token", "Metadata": "True"]
+      $0.format = .text
+    }
+    let expected = ExternalAccountConfig.URLCredentialSource(url: imdsURL).with {
+      $0.headers = ["Authorization": "Bearer secret-public-api-token", "Metadata": "True"]
+      $0.format = .text
+    }
+    #expect(urlSource == expected)
+    #expect(Set([urlSource, expected]).count == 1)
+
+    let wrappedURLSource = ExternalAccountConfig.CredentialSource.url(urlSource)
+    switch wrappedURLSource {
+    case .url(let source):
+      #expect(source == urlSource)
+    case .programmatic, .file:
+      Issue.record("Expected url credential source")
+    @unknown default:
+      Issue.record("Unexpected credential source case")
+    }
+
+    for output in [
+      String(describing: urlSource),
+      String(reflecting: urlSource),
+      String(describing: wrappedURLSource),
+      String(reflecting: wrappedURLSource),
+    ] {
+      #expect(!output.contains("169.254.169.254"))
+      #expect(!output.contains("secret-public-api-token"))
+      #expect(!output.contains("secret-userinfo"))
+      #expect(!output.contains("secret-query-sig"))
+      #expect(output.contains(#"url: "[redacted]""#))
+    }
+
+    let validURL = try #require(
+      URL(string: "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01")
+    )
+    let validURLSource = ExternalAccountConfig.URLCredentialSource(url: validURL).with {
+      $0.headers = ["Metadata": "True"]
+      $0.format = .text
+    }
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/pool/providers/prov"
+    let urlConfig = ExternalAccountConfig(
+      credentialSource: .url(validURLSource),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+    let urlCreds = try Credentials(configuration: .externalAccount(urlConfig))
+    #expect(urlCreds.accessTokenProvider != nil)
+    #expect(try await urlCreds.universeDomain() == Credentials.defaultUniverseDomain)
   }
 }

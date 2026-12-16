@@ -18,8 +18,8 @@ import GoogleWKT
 /// Parses third-party subject tokens from plain-text or JSON payloads according to
 /// ``ExternalAccountConfig/CredentialSourceFormat``.
 ///
-/// Error messages intentionally omit raw payload bytes so partially-malformed files never expose
-/// live tokens in logs or error descriptions.
+/// Error messages intentionally omit raw payload bytes so partially-malformed files or HTTP
+/// responses never expose live tokens in logs or error descriptions.
 enum SubjectTokenFormatParser {
   /// Eagerly validates that `format` is well-formed (for example, that JSON formats specify a
   /// non-empty field name).
@@ -50,6 +50,20 @@ enum SubjectTokenFormatParser {
       return try extractPlainTextToken(from: rawText)
     case .json(let fieldName):
       return try extractJSONToken(from: data, fieldName: fieldName)
+    }
+  }
+
+  /// Extracts a non-empty subject token string from an already UTF-8 validated `text` payload.
+  static func extractToken(
+    from text: String,
+    format: ExternalAccountConfig.CredentialSourceFormat
+  ) throws -> String {
+    try validate(format)
+    switch format {
+    case .text:
+      return try extractPlainTextToken(from: text)
+    case .json(let fieldName):
+      return try extractJSONToken(from: Data(text.utf8), fieldName: fieldName)
     }
   }
 
