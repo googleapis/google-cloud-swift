@@ -600,6 +600,87 @@ private struct FailingSourceCredentials: CredentialsProvider {
     #expect(try await urlWithEmptyOverride.universeDomain() == .default)
   }
 
+  @Test(arguments: [nil, ""] as [String?])
+  func impersonationURLDelegatesUniverseDomainToSourceWhenNoOverride(
+    universeDomain: String?
+  ) async throws {
+    let source = StaticSourceCredentials(
+      authHeaders: [("Authorization", "Bearer source-token")],
+      customUniverseDomain: "source.universe.com"
+    )
+    let expectedURL =
+      "https://iamcredentials.source.universe.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
+    let responsePayload = IAMGenerateAccessTokenResponse(
+      accessToken: "mock-source-universe-token",
+      expireTime: try #require(WKTTimestamp(rfc3339: "2099-01-01T01:00:00Z"))
+    )
+    let encoder = JSONEncoder()
+    encoder.keyEncodingStrategy = .convertToSnakeCase
+    let responseData = try encoder.encode(responsePayload)
+    let mock = MockHTTPClient([
+      { request in
+        #expect(request.url == expectedURL)
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Content-Type", "application/json")]),
+          body: .bytes(.init(data: responseData))
+        )
+      }
+    ])
+
+    let creds = try ImpersonatedCredentials(
+      sourceCredentials: source,
+      impersonationURLString: expectedURL,
+      universeDomain: universeDomain,
+      httpClient: AuthHTTPClient(mock: mock)
+    )
+    #expect(try await creds.universeDomain().rawValue == "source.universe.com")
+    let headers = try await creds.headers()
+    #expect(headers["Authorization"] == "Bearer mock-source-universe-token")
+  }
+
+  @Test(
+    arguments: [
+      ("googleapis.com", "custom.universe.com"),
+      ("custom.universe.com", "googleapis.com"),
+    ]
+  )
+  func impersonationURLSourceUniverseDomainMismatchFailsBeforeFetchingSourceToken(
+    sourceUniverseDomain: String,
+    configuredUniverseDomain: String
+  ) async throws {
+    struct SpySourceCredentials: CredentialsProvider {
+      let universe: _UniverseDomain
+      func universeDomain() async throws -> _UniverseDomain {
+        universe
+      }
+      func headers() async throws -> AuthHeaders {
+        Issue.record("sourceCredentials.headers() must not be called on universe domain mismatch")
+        return [("Authorization", "Bearer secret-source-token")]
+      }
+    }
+
+    let mock = MockHTTPClient([])
+    let creds = try ImpersonatedCredentials(
+      sourceCredentials: SpySourceCredentials(universe: _UniverseDomain(sourceUniverseDomain)),
+      impersonationURLString:
+        "https://iamcredentials.\(configuredUniverseDomain)/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken",
+      universeDomain: configuredUniverseDomain,
+      httpClient: AuthHTTPClient(mock: mock)
+    )
+
+    let error = await #expect(throws: CredentialsError.self) {
+      _ = try await creds.headers()
+    }
+    guard let error, case let .cannotFetchToken(_, underlyingError) = error else {
+      Issue.record("Expected CredentialsError.cannotFetchToken, got \(String(describing: error))")
+      return
+    }
+    #expect(underlyingError is CredentialsError)
+    #expect(!AuthHTTPError.isRetryable(error))
+  }
+
   @Test func sourceUniverseDomainMismatchFailsBeforeFetchingSourceToken() async throws {
     struct SpySourceCredentials: CredentialsProvider {
       func universeDomain() async throws -> _UniverseDomain {
