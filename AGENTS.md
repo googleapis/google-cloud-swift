@@ -35,6 +35,14 @@ Read it before designing or reviewing a public API.
 
 Rules that are hard to fix after a release:
 
+- Minimize the public API surface and design it for forward-compatible
+  evolution: every public type, method, initializer, property, or overload is a
+  long-term support commitment, and mistakes require breaking changes to fix.
+  Prefer a single canonical entry point or initializer over redundant
+  convenience overloads (for example, `init(target: Target)` rather than
+  per-case initializers alongside an enum), and structure signatures with named
+  config/options structs and extensible enums so new options can be added later
+  without breaking callers.
 - Applications implement the service protocols as mocks, so every requirement
   signature is frozen. Requirements that wrap RPCs return named structs, even if
   the response is empty or has a single field today (never tuples, `Void`, or a
