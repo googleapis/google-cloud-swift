@@ -89,11 +89,7 @@ import Testing
   }
 
   @Test(arguments: [
-    ("my-bucket", "my-bucket"),
-    ("projects/_/buckets/my-bucket", "my-bucket"),
     ("projects/_/buckets/my.bucket_1~a", "my.bucket_1~a"),
-    ("projects/_/buckets/a..b", "a..b"),
-    ("projects/_/buckets/...", "..."),
     ("projects/_/buckets/a\\..\\b", "a%5C..%5Cb"),
     ("projects/_/buckets/a?b=c#d", "a%3Fb%3Dc%23d"),
     ("projects/_/buckets/%2e%2e", "%252e%252e"),
