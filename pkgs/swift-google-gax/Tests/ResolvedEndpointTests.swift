@@ -24,7 +24,7 @@ import Testing
     var defaultEndpoint = "https://example.googleapis.com"
     var universeDomain = "my-universe.com"
     var override: String? = nil
-    var allowsBareHost = false
+    var transport: _ServiceEndpoint.Transport = .http
     let wantBaseURL: String
     let wantHost: String
     var wantAuthority: String? = nil
@@ -53,7 +53,7 @@ import Testing
     let testDescription: String
     var endpoint: String? = nil
     var defaultEndpoint = "https://example.googleapis.com"
-    var allowsBareHost = false
+    var transport: _ServiceEndpoint.Transport = .http
     var wantHost = "::1"
     var wantPort = 443
     var wantIsSecure = true
@@ -87,7 +87,7 @@ import Testing
   func overrideAuthority(input: String, want: String) throws {
     let resolved = try _ServiceEndpoint.service("test").resolve(
       endpoint: input,
-      allowsBareHost: true
+      transport: .grpc
     )
     #expect(resolved.authority == want)
   }
@@ -105,9 +105,9 @@ import Testing
     ("http://localhost:5678", "localhost:5678"),
   ])
   func legacyDefaultAuthority(input: String, want: String) throws {
-    let resolved = try _ServiceEndpoint.parseLegacy(input, allowsBareHost: true).resolve(
+    let resolved = try _ServiceEndpoint.parseLegacy(input, transport: .grpc).resolve(
       endpoint: nil,
-      allowsBareHost: true
+      transport: .grpc
     )
     #expect(resolved.authority == want)
   }
@@ -135,24 +135,43 @@ import Testing
     let resolved = try _ServiceEndpoint.service("test").resolve(
       universeDomain: _UniverseDomain("my-custom-universe.com"),
       endpoint: input,
-      allowsBareHost: true
+      transport: .grpc
     )
     #expect(resolved.authority == want)
   }
 
   @Test(arguments: [
     // Empty authority and path-only inputs.
-    ("https:///a/b/c", false),
-    ("/a/b/c", true),
-    // Bare host rejected when `allowsBareHost` is false.
-    ("localhost:5678", false),
+    ("https:///a/b/c", _ServiceEndpoint.Transport.http),
+    ("/a/b/c", .grpc),
+    // Bare host rejected under HTTP transport.
+    ("localhost:5678", .http),
+    // Non-root base paths rejected under gRPC transport.
+    ("https://proxy.example.com:8443/prefix", .grpc),
+    ("https://proxy.example.com:8443/prefix/", .grpc),
+    ("proxy.example.com:8443/prefix", .grpc),
   ])
-  func rejectsMalformedEndpointOverride(endpoint: String, allowsBareHost: Bool) {
+  func rejectsMalformedEndpointOverride(
+    endpoint: String,
+    transport: _ServiceEndpoint.Transport
+  ) {
     #expect(throws: ClientError.self) {
       _ = try _ServiceEndpoint.service("test").resolve(
         endpoint: endpoint,
-        allowsBareHost: allowsBareHost
+        transport: transport
       )
+    }
+  }
+
+  @Test(arguments: [
+    "https:///",
+    "https://proxy.example.com/v1",
+    "https://proxy.example.com:8443/prefix/",
+    "proxy.example.com:8443/prefix",
+  ])
+  func rejectsMalformedLegacyDefaultEndpointForGRPC(input: String) {
+    #expect(throws: ClientError.self) {
+      _ = try _ServiceEndpoint.parseLegacy(input, transport: .grpc)
     }
   }
 
@@ -201,7 +220,7 @@ import Testing
     UniverseResolutionCase(
       testDescription: "bare legacy default substitutes universe",
       defaultEndpoint: "example.googleapis.com",
-      allowsBareHost: true,
+      transport: .grpc,
       wantBaseURL: "https://example.my-universe.com",
       wantHost: "example.my-universe.com"
     ),
@@ -227,11 +246,11 @@ import Testing
   func endpointResolutionWithUniverseDomain(_ tc: UniverseResolutionCase) throws {
     let resolved = try _ServiceEndpoint.parseLegacy(
       tc.defaultEndpoint,
-      allowsBareHost: tc.allowsBareHost
+      transport: tc.transport
     ).resolve(
       universeDomain: _UniverseDomain(tc.universeDomain),
       endpoint: tc.override,
-      allowsBareHost: tc.allowsBareHost
+      transport: tc.transport
     )
     #expect(resolved.universeDomain == _UniverseDomain(tc.universeDomain))
     #expect(resolved.baseURL.string == tc.wantBaseURL)
@@ -766,7 +785,7 @@ import Testing
     IPv6EndpointCase(
       testDescription: "bare bracketed override with port",
       endpoint: "[::1]:8080",
-      allowsBareHost: true,
+      transport: .grpc,
       wantPort: 8080,
       wantAuthority: "[::1]:8080",
       wantBaseURL: "https://[::1]:8080"
@@ -774,7 +793,7 @@ import Testing
     IPv6EndpointCase(
       testDescription: "bare bracketed override without port",
       endpoint: "[::1]",
-      allowsBareHost: true,
+      transport: .grpc,
       wantAuthority: "[::1]",
       wantBaseURL: "https://[::1]"
     ),
@@ -789,7 +808,7 @@ import Testing
     IPv6EndpointCase(
       testDescription: "bare IPv6 legacy default endpoint",
       defaultEndpoint: "[::1]:8080",
-      allowsBareHost: true,
+      transport: .grpc,
       wantPort: 8080,
       wantAuthority: "[::1]:8080",
       wantBaseURL: "https://[::1]:8080"
@@ -798,10 +817,10 @@ import Testing
   func ipv6EndpointResolution(_ tc: IPv6EndpointCase) throws {
     let resolved = try _ServiceEndpoint.parseLegacy(
       tc.defaultEndpoint,
-      allowsBareHost: tc.allowsBareHost
+      transport: tc.transport
     ).resolve(
       endpoint: tc.endpoint,
-      allowsBareHost: tc.allowsBareHost
+      transport: tc.transport
     )
     #expect(resolved.host == tc.wantHost)
     #expect(resolved.port == tc.wantPort)
@@ -812,48 +831,51 @@ import Testing
 
   @Test(arguments: [
     // Non-IPv6 hosts in brackets (hostnames, empty, IPv4, IPvFuture).
-    (input: "https://[private.googleapis.com]", allowsBareHost: false),
-    (input: "https://[private.googleapis.com]:8080", allowsBareHost: false),
-    (input: "https://[]", allowsBareHost: false),
-    (input: "https://[]:8080", allowsBareHost: false),
-    (input: "https://[127.0.0.1]", allowsBareHost: false),
-    (input: "https://[localhost]", allowsBareHost: false),
-    (input: "https://[v1.fe80::a+en1]", allowsBareHost: false),
+    (input: "https://[private.googleapis.com]", transport: _ServiceEndpoint.Transport.http),
+    (input: "https://[private.googleapis.com]:8080", transport: .http),
+    (input: "https://[]", transport: .http),
+    (input: "https://[]:8080", transport: .http),
+    (input: "https://[127.0.0.1]", transport: .http),
+    (input: "https://[localhost]", transport: .http),
+    (input: "https://[v1.fe80::a+en1]", transport: .http),
     // Malformed IPv6 syntax (multiple `::`, wrong group count, overflow, invalid IPv4 tail).
-    (input: "https://[::1::2]", allowsBareHost: false),
-    (input: "https://[2001:db8:::1]", allowsBareHost: false),
-    (input: "https://[1:2:3:4:5:6:7:8:9]", allowsBareHost: false),
-    (input: "https://[1:2:3:4:5:6:7]", allowsBareHost: false),
-    (input: "https://[12345::1]", allowsBareHost: false),
-    (input: "https://[::ffff:999.0.0.1]", allowsBareHost: false),
+    (input: "https://[::1::2]", transport: .http),
+    (input: "https://[2001:db8:::1]", transport: .http),
+    (input: "https://[1:2:3:4:5:6:7:8:9]", transport: .http),
+    (input: "https://[1:2:3:4:5:6:7]", transport: .http),
+    (input: "https://[12345::1]", transport: .http),
+    (input: "https://[::ffff:999.0.0.1]", transport: .http),
     // Unmatched or nested brackets.
-    (input: "https://[::1", allowsBareHost: false),
-    (input: "https://::1]:8080", allowsBareHost: false),
-    (input: "https://::1", allowsBareHost: false),
-    (input: "https://[[::1]]", allowsBareHost: false),
+    (input: "https://[::1", transport: .http),
+    (input: "https://::1]:8080", transport: .http),
+    (input: "https://::1", transport: .http),
+    (input: "https://[[::1]]", transport: .http),
     // Zone identifiers and null bytes.
-    (input: "http://[fe80::1%25eth0]:8080", allowsBareHost: false),
-    (input: "http://[fe80::1%251]:8080", allowsBareHost: false),
-    (input: "https://[::1%00]", allowsBareHost: false),
-    (input: "https://[::1%25%00]", allowsBareHost: false),
+    (input: "http://[fe80::1%25eth0]:8080", transport: .http),
+    (input: "http://[fe80::1%251]:8080", transport: .http),
+    (input: "https://[::1%00]", transport: .http),
+    (input: "https://[::1%25%00]", transport: .http),
     // Percent-encoded brackets and colons.
-    (input: "https://%5Bprivate.googleapis.com%5D", allowsBareHost: false),
-    (input: "https://%5B%3A%3A1%5D", allowsBareHost: false),
-    (input: "https://%3A%3A1", allowsBareHost: false),
+    (input: "https://%5Bprivate.googleapis.com%5D", transport: .http),
+    (input: "https://%5B%3A%3A1%5D", transport: .http),
+    (input: "https://%3A%3A1", transport: .http),
     // Bare host mode disabled or invalid bare IPv6 forms.
-    (input: "[::1]:8080", allowsBareHost: false),
-    (input: "[::1]", allowsBareHost: false),
-    (input: "::1", allowsBareHost: true),
-    (input: "[private.googleapis.com]", allowsBareHost: true),
-    (input: "[]", allowsBareHost: true),
-    (input: "[127.0.0.1]:8080", allowsBareHost: true),
-    (input: "[fe80::1%25eth0]:8080", allowsBareHost: true),
+    (input: "[::1]:8080", transport: .http),
+    (input: "[::1]", transport: .http),
+    (input: "::1", transport: .grpc),
+    (input: "[private.googleapis.com]", transport: .grpc),
+    (input: "[]", transport: .grpc),
+    (input: "[127.0.0.1]:8080", transport: .grpc),
+    (input: "[fe80::1%25eth0]:8080", transport: .grpc),
   ])
-  func rejectsInvalidBracketedOrIPv6Endpoints(input: String, allowsBareHost: Bool) {
+  func rejectsInvalidBracketedOrIPv6Endpoints(
+    input: String,
+    transport: _ServiceEndpoint.Transport
+  ) {
     let customError = #expect(throws: ClientError.self) {
       _ = try _ServiceEndpoint.service("example").resolve(
         endpoint: input,
-        allowsBareHost: allowsBareHost
+        transport: transport
       )
     }
     if case .invalidEndpoint(let bad)? = customError {
@@ -863,9 +885,9 @@ import Testing
     }
 
     let defaultError = #expect(throws: ClientError.self) {
-      _ = try _ServiceEndpoint.parseLegacy(input, allowsBareHost: allowsBareHost).resolve(
+      _ = try _ServiceEndpoint.parseLegacy(input, transport: transport).resolve(
         endpoint: nil,
-        allowsBareHost: allowsBareHost
+        transport: transport
       )
     }
     if case .invalidEndpoint(let bad)? = defaultError {
@@ -962,19 +984,20 @@ import Testing
 
   @Test(arguments: [
     // Standard HTTPS GDU default (implicit or explicit :443).
-    ("https://example.googleapis.com", false, "example"),
-    ("https://example.googleapis.com/", false, "example"),
-    ("https://example.googleapis.com:443", false, "example"),
+    ("https://example.googleapis.com", _ServiceEndpoint.Transport.http, "example"),
+    ("https://example.googleapis.com/", .http, "example"),
+    ("https://example.googleapis.com/", .grpc, "example"),
+    ("https://example.googleapis.com:443", .http, "example"),
     // Bare host and uppercase hostname.
-    ("example.googleapis.com", true, "example"),
-    ("https://EXAMPLE.GOOGLEAPIS.COM", false, "example"),
+    ("example.googleapis.com", .grpc, "example"),
+    ("https://EXAMPLE.GOOGLEAPIS.COM", .http, "example"),
   ])
   func parseLegacyRecognizesServiceTemplate(
     input: String,
-    allowsBareHost: Bool,
+    transport: _ServiceEndpoint.Transport,
     wantService: String
   ) throws {
-    let parsed = try _ServiceEndpoint.parseLegacy(input, allowsBareHost: allowsBareHost)
+    let parsed = try _ServiceEndpoint.parseLegacy(input, transport: transport)
     #expect(parsed == .service(wantService))
   }
 
@@ -1123,22 +1146,25 @@ import Testing
 
   @Test(arguments: [
     // HTTPS private/restricted VIPs (mixed case and explicit :443).
-    ("https://private.googleapis.com", false),
-    ("https://PRIVATE.GOOGLEAPIS.COM", false),
-    ("https://restricted.googleapis.com", false),
-    ("https://RESTRICTED.GOOGLEAPIS.COM:443", false),
+    ("https://private.googleapis.com", _ServiceEndpoint.Transport.http),
+    ("https://PRIVATE.GOOGLEAPIS.COM", .http),
+    ("https://restricted.googleapis.com", .http),
+    ("https://RESTRICTED.GOOGLEAPIS.COM:443", .http),
     // Plaintext HTTP and bare host forms.
-    ("http://private.googleapis.com", false),
-    ("private.googleapis.com", true),
-    ("restricted.googleapis.com:443", true),
+    ("http://private.googleapis.com", .http),
+    ("private.googleapis.com", .grpc),
+    ("restricted.googleapis.com:443", .grpc),
   ])
-  func rejectsGDUPGAVIPsInNonDefaultUniverse(input: String, allowsBareHost: Bool) throws {
+  func rejectsGDUPGAVIPsInNonDefaultUniverse(
+    input: String,
+    transport: _ServiceEndpoint.Transport
+  ) throws {
     let customUniverse = _UniverseDomain("apis-tpczero.goog")
     #expect(throws: ClientError.self) {
       _ = try _ServiceEndpoint.service("example").resolve(
         universeDomain: customUniverse,
         endpoint: input,
-        allowsBareHost: allowsBareHost
+        transport: transport
       )
     }
     let fixedDefault = try _ServiceEndpoint.fixed("https://localhost:7469")
@@ -1146,7 +1172,7 @@ import Testing
       _ = try fixedDefault.resolve(
         universeDomain: customUniverse,
         endpoint: input,
-        allowsBareHost: allowsBareHost
+        transport: transport
       )
     }
   }
@@ -1169,26 +1195,29 @@ import Testing
 
   @Test(arguments: [
     // Empty IPv6 literal, userinfo, and fragment.
-    ("https://[]", false),
-    ("https://user:pass@example.googleapis.com", false),
-    ("https://example.googleapis.com#frag", false),
+    ("https://[]", _ServiceEndpoint.Transport.http),
+    ("https://user:pass@example.googleapis.com", .http),
+    ("https://example.googleapis.com#frag", .http),
     // Percent-encoded CRLF/slash injection and unsupported scheme.
-    ("https://evil.com%0D%0AX-Injected%3A%201", false),
-    ("https://evil%2Fexample.googleapis.com", false),
-    ("mailto:user@example.com", true),
+    ("https://evil.com%0D%0AX-Injected%3A%201", .http),
+    ("https://evil%2Fexample.googleapis.com", .http),
+    ("mailto:user@example.com", .grpc),
+    // Non-root base paths under gRPC.
+    ("https://proxy.example.com:8443/prefix", .grpc),
+    ("proxy.example.com:8443/prefix", .grpc),
   ])
   func rejectsInvalidOriginComponentsInFixedEndpoint(
     badEndpoint: String,
-    allowsBareHost: Bool
+    transport: _ServiceEndpoint.Transport
   ) {
     #expect(throws: ClientError.self) {
       _ = try _ServiceEndpoint.service("example").resolve(
         endpoint: badEndpoint,
-        allowsBareHost: allowsBareHost
+        transport: transport
       )
     }
     #expect(throws: ClientError.self) {
-      _ = try FixedEndpoint(badEndpoint, allowsBareHost: allowsBareHost)
+      _ = try FixedEndpoint(badEndpoint, transport: transport)
     }
   }
 

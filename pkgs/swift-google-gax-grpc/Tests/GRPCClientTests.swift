@@ -331,11 +331,26 @@ import Testing
     #expect(client.endpoint.authority == wantAuthority)
   }
 
-  @Test func customEndpointIgnoresBasePathPrefix() throws {
+  @Test func customEndpointRejectsNonRootBasePathPrefix() throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
       $0.credentials = credentials
       $0.endpoint = "https://proxy.example.com:8443/prefix/"
+    }
+    #expect(throws: ClientError.self) {
+      _ = try _GRPCClient(
+        from: options,
+        withDefaultEndpoint: "https://example.googleapis.com",
+        environment: [:]
+      )
+    }
+  }
+
+  @Test func customEndpointAcceptsTrailingRootSlash() throws {
+    let credentials = try Credentials(configuration: .anonymous)
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+      $0.endpoint = "https://proxy.example.com:8443/"
     }
     let client = try _GRPCClient(
       from: options,

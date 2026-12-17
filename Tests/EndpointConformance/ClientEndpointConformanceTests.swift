@@ -36,13 +36,13 @@ import Testing
 
   @Test(arguments: loadLegacyCases())
   func legacyDefaultHostBridging(_ tc: LegacyDefaultHostCase) async throws {
-    let allowsBareHost = tc.transportProfile == "GRPC"
+    let transport: _ServiceEndpoint.Transport = tc.transportProfile == "GRPC" ? .grpc : .http
 
     if let expectedError = tc.expectedError {
       let error = #expect(throws: ClientError.self) {
         _ = try _ServiceEndpoint.parseLegacy(
           tc.rawDefaultEndpoint,
-          allowsBareHost: allowsBareHost
+          transport: transport
         )
       }
       if let error {
@@ -56,7 +56,7 @@ import Testing
 
     let parsed = try _ServiceEndpoint.parseLegacy(
       tc.rawDefaultEndpoint,
-      allowsBareHost: allowsBareHost
+      transport: transport
     )
     let wantKind = try #require(tc.expectedKind)
 
@@ -87,7 +87,7 @@ import Testing
 
   @Test(arguments: loadClientCases())
   func clientEndpointResolution(_ tc: ClientEndpointCase) async throws {
-    let allowsBareHost = tc.transportProfile == "GRPC"
+    let transport: _ServiceEndpoint.Transport = tc.transportProfile == "GRPC" ? .grpc : .http
     let universe = _UniverseDomain(tc.universeDomain ?? _UniverseDomain.defaultRawValue)
 
     let resolveEndpoint: () throws -> _ResolvedEndpoint = {
@@ -95,7 +95,7 @@ import Testing
       if let svc = tc.serviceTemplate {
         defaultEndpoint = .service(svc)
       } else if let fixed = tc.fixedDefault {
-        defaultEndpoint = try _ServiceEndpoint.parseLegacy(fixed, allowsBareHost: allowsBareHost)
+        defaultEndpoint = try _ServiceEndpoint.parseLegacy(fixed, transport: transport)
       } else {
         preconditionFailure(
           "ClientEndpointCase \(tc.id) has neither serviceTemplate nor fixedDefault")
@@ -103,7 +103,7 @@ import Testing
       return try defaultEndpoint.resolve(
         universeDomain: universe,
         endpoint: tc.endpointOverride,
-        allowsBareHost: allowsBareHost
+        transport: transport
       )
     }
 
