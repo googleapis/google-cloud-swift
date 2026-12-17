@@ -111,7 +111,8 @@ let decoded = try JSONDecoder().decode(WKTTimestamp.self, from: data)
 import Foundation
 import GoogleWKT
 
-// Create a WKTDuration of 45.25 seconds
+// Create a WKTDuration from a Swift Duration or explicit seconds/nanoseconds
+let fromSwiftDuration = try WKTDuration(.seconds(45) + .milliseconds(250))
 let duration = try WKTDuration(seconds: 45, nanos: 250_000_000)
 
 // Encodes in JSON to "45.250000000s"

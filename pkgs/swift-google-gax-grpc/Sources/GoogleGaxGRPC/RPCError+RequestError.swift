@@ -120,9 +120,7 @@ extension StatusDetail {
       self = .resourceInfo(item)
     } else if let retryInfo = detail.retryInfo {
       var item = GoogleRpc.RetryInfo()
-      let seconds = retryInfo.delay.components.seconds
-      let nanos = Int32(retryInfo.delay.components.attoseconds / 1_000_000_000)
-      item.retryDelay = try? GoogleWKT.WKTDuration(seconds: seconds, nanos: nanos)
+      item.retryDelay = try? GoogleWKT.WKTDuration(retryInfo.delay)
       self = .retryInfo(item)
     } else if let protoAny = detail.any {
       if let wktAny = try? GoogleWKT.WKTAny(proto: protoAny) {

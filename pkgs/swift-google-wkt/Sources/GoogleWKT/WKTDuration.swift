@@ -74,6 +74,32 @@ public struct WKTDuration: Codable, Comparable, Equatable, Hashable, Sendable {
     self.nanos = nanos
   }
 
+  private static let minSwiftDuration = Duration(
+    secondsComponent: minSeconds,
+    attosecondsComponent: -maxAttoseconds
+  )
+
+  private static let maxSwiftDuration = Duration(
+    secondsComponent: maxSeconds,
+    attosecondsComponent: maxAttoseconds
+  )
+
+  /// Creates a new instance from a Swift standard-library `Duration`.
+  ///
+  /// Sub-nanosecond precision (attoseconds below one nanosecond) is truncated toward zero.
+  ///
+  /// - Parameter duration: The `Duration` to convert.
+  /// - Throws: ``WKTDurationError/outOfRange`` if the converted duration's seconds component
+  ///   falls outside [``minSeconds``, ``maxSeconds``].
+  public init(_ duration: Duration) throws {
+    guard (Self.minSwiftDuration...Self.maxSwiftDuration).contains(duration) else {
+      throw WKTDurationError.outOfRange
+    }
+    let (seconds, attoseconds) = duration.components
+    let nanos = Int32(attoseconds / attosecondsPerNanosecond)
+    try self.init(seconds: seconds, nanos: nanos)
+  }
+
   public static func < (lhs: WKTDuration, rhs: WKTDuration) -> Bool {
     if lhs.seconds != rhs.seconds {
       return lhs.seconds < rhs.seconds
@@ -236,3 +262,9 @@ public enum WKTDurationError: Error, Sendable, Equatable, CustomStringConvertibl
 
 /// The number of nanoseconds in a second.
 let nanosPerSecond: Int32 = 1_000_000_000
+
+/// The number of attoseconds in a nanosecond.
+private let attosecondsPerNanosecond: Int64 = 1_000_000_000
+
+/// The maximum sub-second attoseconds magnitude (`10^18 - 1`).
+private let maxAttoseconds: Int64 = 999_999_999_999_999_999
