@@ -384,33 +384,53 @@ libraries:
   - name: google-cloud-beyondcorp-appconnections-v1
     version: 0.8.0
     copyright_year: "2026"
-    skip_generate: true
+    output: generated/swift-google-cloud-beyondcorp-appconnections-v1/Sources/GoogleCloudBeyondCorpAppConnectionsV1/version
     swift:
       library_name_override: GoogleCloudBeyondCorpAppConnectionsV1
+      modules:
+        - output: generated/swift-google-cloud-beyondcorp-appconnections-v1/Sources/GoogleCloudBeyondCorpAppConnectionsV1/version
+          api_path: ""
+          module_type: package-version
   - name: google-cloud-beyondcorp-appconnectors-v1
     version: 0.8.0
     copyright_year: "2026"
-    skip_generate: true
+    output: generated/swift-google-cloud-beyondcorp-appconnectors-v1/Sources/GoogleCloudBeyondCorpAppConnectorsV1/version
     swift:
       library_name_override: GoogleCloudBeyondCorpAppConnectorsV1
+      modules:
+        - output: generated/swift-google-cloud-beyondcorp-appconnectors-v1/Sources/GoogleCloudBeyondCorpAppConnectorsV1/version
+          api_path: ""
+          module_type: package-version
   - name: google-cloud-beyondcorp-appgateways-v1
     version: 0.8.0
     copyright_year: "2026"
-    skip_generate: true
+    output: generated/swift-google-cloud-beyondcorp-appgateways-v1/Sources/GoogleCloudBeyondCorpAppGatewaysV1/version
     swift:
       library_name_override: GoogleCloudBeyondCorpAppGatewaysV1
+      modules:
+        - output: generated/swift-google-cloud-beyondcorp-appgateways-v1/Sources/GoogleCloudBeyondCorpAppGatewaysV1/version
+          api_path: ""
+          module_type: package-version
   - name: google-cloud-beyondcorp-clientconnectorservices-v1
     version: 0.8.0
     copyright_year: "2026"
-    skip_generate: true
+    output: generated/swift-google-cloud-beyondcorp-clientconnectorservices-v1/Sources/GoogleCloudBeyondCorpClientConnectorServicesV1/version
     swift:
       library_name_override: GoogleCloudBeyondCorpClientConnectorServicesV1
+      modules:
+        - output: generated/swift-google-cloud-beyondcorp-clientconnectorservices-v1/Sources/GoogleCloudBeyondCorpClientConnectorServicesV1/version
+          api_path: ""
+          module_type: package-version
   - name: google-cloud-beyondcorp-clientgateways-v1
     version: 0.8.0
     copyright_year: "2026"
-    skip_generate: true
+    output: generated/swift-google-cloud-beyondcorp-clientgateways-v1/Sources/GoogleCloudBeyondCorpClientGatewaysV1/version
     swift:
       library_name_override: GoogleCloudBeyondCorpClientGatewaysV1
+      modules:
+        - output: generated/swift-google-cloud-beyondcorp-clientgateways-v1/Sources/GoogleCloudBeyondCorpClientGatewaysV1/version
+          api_path: ""
+          module_type: package-version
   - name: google-cloud-biglake-v1
     version: 0.8.0
     copyright_year: "2026"
