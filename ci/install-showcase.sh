@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-SHOWCASE_VERSION="0.44.2"
+SHOWCASE_VERSION="0.45.0"
 
 # Map host OS/arch to the gapic-showcase release asset and its pinned SHA-256 digest.
 OS="$(uname -s)"
@@ -27,15 +27,15 @@ ARCH="$(uname -m)"
 case "${OS}:${ARCH}" in
     Linux:x86_64|Linux:amd64)
         SHOWCASE_PLATFORM="linux-amd64"
-        SHOWCASE_SHA256="873efedf090b055ee440ab6d4139d9539fbe26241830c0d0eaae65912e52026d"
+        SHOWCASE_SHA256="d269ddfe0f6662fad5a5cef446e1932b40f686f93cc487baaff789446b8b9af8"
         ;;
     Darwin:arm64|Darwin:aarch64)
         SHOWCASE_PLATFORM="darwin-arm64"
-        SHOWCASE_SHA256="19a7d626f7676129e1a152ec31e2f02b6d0a1f5dc685a788ac0ce8612b394fdf"
+        SHOWCASE_SHA256="785827e053c95978cffc1ed141ae1098b6738642896dc4dfe0df7e28592eb05d"
         ;;
     Darwin:x86_64|Darwin:amd64)
         SHOWCASE_PLATFORM="darwin-amd64"
-        SHOWCASE_SHA256="51f31975e5a1dd38ddee6778ba39b0189b12d0b1f923bb35545d040806f30b30"
+        SHOWCASE_SHA256="ca7110e5d72b65bf3fe3e6f72cf145b98cddf68b11f46d1a5ab030b65909b4c8"
         ;;
     *)
         echo "✗ unsupported platform for gapic-showcase: ${OS}/${ARCH}" >&2
