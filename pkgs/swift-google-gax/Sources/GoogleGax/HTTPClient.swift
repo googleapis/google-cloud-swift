@@ -21,7 +21,7 @@ import Synchronization
 /// Implements a HTTP-only client for the Swift SDK client libraries.
 @_spi(GoogleCloudInternal) public final class _HTTPClient: Sendable {
   private struct CachedAuthHeaders: Sendable {
-    let entityTag: EntityTag
+    let tag: CachedAuthTag
     let authHeaders: AuthHeaders
     let baseHeaders: NIOHTTP1.HTTPHeaders
   }
@@ -144,7 +144,7 @@ import Synchronization
   }
 
   private func buildCachedAuthHeaders(
-    entityTag: EntityTag,
+    tag: CachedAuthTag,
     authHeaders: AuthHeaders
   ) -> CachedAuthHeaders {
     var baseHeaders = NIOHTTP1.HTTPHeaders()
@@ -157,7 +157,7 @@ import Synchronization
     baseHeaders.replaceOrAdd(name: _HeaderNames.host, value: self.endpoint.authority)
     baseHeaders.replaceOrAdd(name: _HeaderNames.apiClient, value: self.apiClientHeaderValue)
     return CachedAuthHeaders(
-      entityTag: entityTag,
+      tag: tag,
       authHeaders: authHeaders,
       baseHeaders: baseHeaders
     )
@@ -171,19 +171,19 @@ import Synchronization
     do {
       try await self.credentials._validateUniverseDomain(self.endpoint.universeDomain)
       let cached = self.cachedAuthHeaders.withLock { $0 }
-      switch try await self.credentials.headers(ifNoneMatch: cached?.entityTag) {
+      switch try await self.credentials.cachedHeaders(ifNoneMatch: cached?.tag) {
       case .notModified:
         guard let cached else {
           throw CredentialsError._unexpectedNotModified()
         }
         resolved = cached
-      case let .new(entityTag, authHeaders):
+      case let .new(tag, authHeaders):
         let updated = self.buildCachedAuthHeaders(
-          entityTag: entityTag,
+          tag: tag,
           authHeaders: authHeaders
         )
         self.cachedAuthHeaders.withLock { state in
-          if state?.entityTag == cached?.entityTag {
+          if state?.tag == cached?.tag {
             state = updated
           }
         }

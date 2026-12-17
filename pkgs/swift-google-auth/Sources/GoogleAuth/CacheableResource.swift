@@ -23,12 +23,13 @@ import Synchronization
 ///
 /// An `EntityTag` is valid only within the lifetime of the current process and must not be
 /// persisted across process launches or sent over the network.
+@_spi(GoogleCloudInternal)
 public struct EntityTag: Sendable, Hashable, CustomStringConvertible, CustomDebugStringConvertible {
   private static let generator = Atomic<UInt64>(1)
   private let rawValue: UInt64
 
   /// Creates a new, process-unique entity tag.
-  public init() {
+  init() {
     let (oldValue, _) = Self.generator.wrappingAdd(1, ordering: .relaxed)
     self.rawValue = oldValue
   }
@@ -65,6 +66,7 @@ public struct EntityTag: Sendable, Hashable, CustomStringConvertible, CustomDebu
 ///
 /// - Note: As `GoogleAuth` evolves, new cases may be added to this enumeration in minor or patch
 ///   releases. Always include an `@unknown default:` clause when switching over `CacheableResource`.
+@_spi(GoogleCloudInternal)
 public enum CacheableResource<Value> {
   /// The resource has not changed since the supplied ``EntityTag`` was issued, so any cached
   /// representation derived from the previous value remains valid.

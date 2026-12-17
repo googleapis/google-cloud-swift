@@ -12,14 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import GoogleAuth
+@_spi(GoogleCloudInternal) import GoogleAuth
 import Synchronization
 import Testing
 
-/// Public-only API tests verifying that `EntityTag`, `CacheableResource`, and
-/// `Credentials.headers(ifNoneMatch:)` are usable with plain `import GoogleAuth`
-/// (never `@testable import`).
-@Suite struct CacheableResourcePublicAPITests {
+/// SPI tests verifying that `EntityTag`, `CacheableResource`, and
+/// `Credentials.headers(ifNoneMatch:)` are usable via `@_spi(GoogleCloudInternal) import GoogleAuth`
+/// (never `@testable import`) without calling `EntityTag.init()`.
+@Suite struct CacheableResourceSPITests {
   private final class SequencedProvider: AccessTokenProvider, Sendable {
     private let tokens: Mutex<[AccessToken]>
 
@@ -32,15 +32,11 @@ import Testing
     }
   }
 
-  @Test func publicEntityTagAndCacheableResourceFlow() async throws {
-    let standaloneTag1 = EntityTag()
-    let standaloneTag2 = EntityTag()
-    #expect(standaloneTag1 != standaloneTag2)
-
+  @Test func spiEntityTagAndCacheableResourceFlow() async throws {
     let provider = SequencedProvider([
-      AccessToken(token: "public-token-1"),
-      AccessToken(token: "public-token-1"),
-      AccessToken(token: "public-token-2"),
+      AccessToken(token: "spi-token-1"),
+      AccessToken(token: "spi-token-1"),
+      AccessToken(token: "spi-token-2"),
     ])
     let credentials = try Credentials(
       configuration: .accessToken(AccessTokenConfig(provider: provider))
@@ -57,7 +53,7 @@ import Testing
       cachedTag = entityTag
       cachedHeaders = headers
     }
-    #expect(cachedHeaders == [("Authorization", "Bearer public-token-1")])
+    #expect(cachedHeaders == [("Authorization", "Bearer spi-token-1")])
 
     let second = try await credentials.headers(ifNoneMatch: cachedTag)
     #expect(second == .notModified)
@@ -71,10 +67,10 @@ import Testing
       cachedTag = entityTag
       cachedHeaders = headers
     }
-    #expect(cachedHeaders == [("Authorization", "Bearer public-token-2")])
+    #expect(cachedHeaders == [("Authorization", "Bearer spi-token-2")])
   }
 
-  @Test func anonymousAndAPIKeyCredentialsPublicConditionalFetch() async throws {
+  @Test func anonymousAndAPIKeyCredentialsSPIConditionalFetch() async throws {
     let anonymous = try Credentials(configuration: .anonymous)
     guard case let .new(anonTag, anonHeaders) = try await anonymous.headers(ifNoneMatch: nil) else {
       Issue.record("Expected .new for anonymous")
@@ -83,12 +79,12 @@ import Testing
     #expect(anonHeaders.isEmpty)
     #expect(try await anonymous.headers(ifNoneMatch: anonTag) == .notModified)
 
-    let apiKey = try Credentials(configuration: .apiKey("public-api-key"))
+    let apiKey = try Credentials(configuration: .apiKey("spi-api-key"))
     guard case let .new(keyTag, keyHeaders) = try await apiKey.headers(ifNoneMatch: nil) else {
       Issue.record("Expected .new for API key")
       return
     }
-    #expect(keyHeaders == [("x-goog-api-key", "public-api-key")])
+    #expect(keyHeaders == [("x-goog-api-key", "spi-api-key")])
     #expect(try await apiKey.headers(ifNoneMatch: keyTag) == .notModified)
   }
 }

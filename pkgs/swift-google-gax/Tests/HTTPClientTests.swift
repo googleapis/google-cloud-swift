@@ -1926,20 +1926,20 @@ import NIOHTTP1
   @Test func authHeadersEntityTagCacheHitAndRefresh() async throws {
     final class SpyCacheableCredentials: CredentialsProtocol, Sendable {
       struct State {
-        var currentTag: EntityTag
+        var currentTag: CachedAuthTag
         var currentHeaders: AuthHeaders
-        var receivedTags: [EntityTag?] = []
+        var receivedTags: [CachedAuthTag?] = []
         var notModifiedCount = 0
         var newCount = 0
       }
 
       let state: Mutex<State>
 
-      init(tag: EntityTag, headers: AuthHeaders) {
+      init(tag: CachedAuthTag, headers: AuthHeaders) {
         self.state = Mutex(State(currentTag: tag, currentHeaders: headers))
       }
 
-      func rotate(tag: EntityTag, headers: AuthHeaders) {
+      func rotate(tag: CachedAuthTag, headers: AuthHeaders) {
         self.state.withLock {
           $0.currentTag = tag
           $0.currentHeaders = headers
@@ -1947,26 +1947,25 @@ import NIOHTTP1
       }
 
       func headers() async throws -> AuthHeaders {
-        Issue.record("HTTPClient should call headers(ifNoneMatch:), not headers()")
+        Issue.record("HTTPClient should call cachedHeaders(ifNoneMatch:), not headers()")
         return []
       }
 
-      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
-      {
+      func cachedHeaders(ifNoneMatch tag: CachedAuthTag?) async throws -> CachedAuthHeadersResult {
         self.state.withLock { state in
-          state.receivedTags.append(entityTag)
-          if let entityTag, entityTag == state.currentTag {
+          state.receivedTags.append(tag)
+          if let tag, tag == state.currentTag {
             state.notModifiedCount += 1
             return .notModified
           }
           state.newCount += 1
-          return .new(entityTag: state.currentTag, value: state.currentHeaders)
+          return .new(tag: state.currentTag, headers: state.currentHeaders)
         }
       }
     }
 
-    let tag1 = EntityTag()
-    let tag2 = EntityTag()
+    let tag1 = CachedAuthTag.mock(1)
+    let tag2 = CachedAuthTag.mock(2)
     let spy = SpyCacheableCredentials(
       tag: tag1,
       headers: [
@@ -2048,28 +2047,27 @@ import NIOHTTP1
   @Test func authHeadersCacheDoesNotReturnStaleHeadersOnTransientErrorAndRecovers() async throws {
     final class FlakyRotatingCredentials: CredentialsProtocol, Sendable {
       let step = Mutex(0)
-      let tag1 = EntityTag()
-      let tag2 = EntityTag()
+      let tag1 = CachedAuthTag.mock(1)
+      let tag2 = CachedAuthTag.mock(2)
 
       func headers() async throws -> AuthHeaders {
-        Issue.record("Expected headers(ifNoneMatch:)")
+        Issue.record("Expected cachedHeaders(ifNoneMatch:)")
         return []
       }
 
-      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
-      {
+      func cachedHeaders(ifNoneMatch tag: CachedAuthTag?) async throws -> CachedAuthHeadersResult {
         let current = self.step.withLock { count -> Int in
           count += 1
           return count
         }
         switch current {
         case 1:
-          return .new(entityTag: tag1, value: [("Authorization", "Bearer token-1")])
+          return .new(tag: tag1, headers: [("Authorization", "Bearer token-1")])
         case 2:
           throw try await makeTransientCredentialsError()
         default:
-          #expect(entityTag == tag1)
-          return .new(entityTag: tag2, value: [("Authorization", "Bearer token-2")])
+          #expect(tag == tag1)
+          return .new(tag: tag2, headers: [("Authorization", "Bearer token-2")])
         }
       }
     }
@@ -2097,8 +2095,7 @@ import NIOHTTP1
   @Test func unexpectedNotModifiedOnEmptyCacheIsPermanentError() async throws {
     struct BrokenCacheCredentials: CredentialsProtocol {
       func headers() async throws -> AuthHeaders { [] }
-      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
-      {
+      func cachedHeaders(ifNoneMatch tag: CachedAuthTag?) async throws -> CachedAuthHeadersResult {
         .notModified
       }
     }

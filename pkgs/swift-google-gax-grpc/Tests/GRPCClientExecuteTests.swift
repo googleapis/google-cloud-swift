@@ -1155,36 +1155,35 @@ import Testing
   @Test func executeAuthMetadataEntityTagCacheHitOverridesAndRefresh() async throws {
     final class SpyGRPCCredentials: GRPCCredentialsProtocol, Sendable {
       struct State {
-        var currentTag: EntityTag
+        var currentTag: GRPCAuthTag
         var currentHeaders: AuthHeaders
-        var receivedTags: [EntityTag?] = []
+        var receivedTags: [GRPCAuthTag?] = []
         var notModifiedCount = 0
         var newCount = 0
       }
 
       let state: Mutex<State>
 
-      init(tag: EntityTag, headers: AuthHeaders) {
+      init(tag: GRPCAuthTag, headers: AuthHeaders) {
         self.state = Mutex(State(currentTag: tag, currentHeaders: headers))
       }
 
-      func rotate(tag: EntityTag, headers: AuthHeaders) {
+      func rotate(tag: GRPCAuthTag, headers: AuthHeaders) {
         self.state.withLock {
           $0.currentTag = tag
           $0.currentHeaders = headers
         }
       }
 
-      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
-      {
+      func cachedHeaders(ifNoneMatch tag: GRPCAuthTag?) async throws -> GRPCCachedAuthHeaders {
         self.state.withLock { state in
-          state.receivedTags.append(entityTag)
-          if let entityTag, entityTag == state.currentTag {
+          state.receivedTags.append(tag)
+          if let tag, tag == state.currentTag {
             state.notModifiedCount += 1
             return .notModified
           }
           state.newCount += 1
-          return .new(entityTag: state.currentTag, value: state.currentHeaders)
+          return .new(tag: state.currentTag, headers: state.currentHeaders)
         }
       }
     }
@@ -1263,8 +1262,8 @@ import Testing
       }
 
       let endpoint = "http://127.0.0.1:\(port)"
-      let tag1 = EntityTag()
-      let tag2 = EntityTag()
+      let tag1 = GRPCAuthTag.mock(1)
+      let tag2 = GRPCAuthTag.mock(2)
       let spy = SpyGRPCCredentials(
         tag: tag1,
         headers: [
@@ -1399,8 +1398,7 @@ import Testing
 
   @Test func executeUnexpectedNotModifiedOnEmptyCacheIsNotRetried() async throws {
     struct BrokenGRPCCredentials: GRPCCredentialsProtocol {
-      func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
-      {
+      func cachedHeaders(ifNoneMatch tag: GRPCAuthTag?) async throws -> GRPCCachedAuthHeaders {
         .notModified
       }
     }

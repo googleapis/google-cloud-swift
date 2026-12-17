@@ -13,20 +13,41 @@
 // limitations under the License.
 
 @_spi(GoogleCloudInternal) import GoogleAuth
+import Synchronization
+
+/// Internal cache tag bridging `GoogleAuth.EntityTag` with test mocks without exposing
+/// `EntityTag.init()` across modules.
+enum CachedAuthTag: Hashable, Sendable {
+  case entityTag(EntityTag)
+  case mock(UInt64)
+
+  private static let mockGenerator = Atomic<UInt64>(1)
+
+  static func nextMock() -> CachedAuthTag {
+    let (value, _) = Self.mockGenerator.wrappingAdd(1, ordering: .relaxed)
+    return .mock(value)
+  }
+}
+
+/// Internal result returned by `CredentialsProtocol.cachedHeaders(ifNoneMatch:)`.
+enum CachedAuthHeadersResult: Sendable {
+  case notModified
+  case new(tag: CachedAuthTag, headers: AuthHeaders)
+}
 
 /// Dependency injection for `_HTTPClient`.
 ///
 /// Allow testing `_HTTPClient` with mock credentials.
 protocol CredentialsProtocol: Sendable {
   func headers() async throws -> GoogleAuth.AuthHeaders
-  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+  func cachedHeaders(ifNoneMatch tag: CachedAuthTag?) async throws -> CachedAuthHeadersResult
   func _universeDomain() async throws -> _UniverseDomain
   func _validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws
 }
 
 extension CredentialsProtocol {
-  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
-    .new(entityTag: EntityTag(), value: try await self.headers())
+  func cachedHeaders(ifNoneMatch tag: CachedAuthTag?) async throws -> CachedAuthHeadersResult {
+    .new(tag: .nextMock(), headers: try await self.headers())
   }
 
   func _universeDomain() async throws -> _UniverseDomain {
@@ -43,4 +64,15 @@ extension CredentialsProtocol {
   }
 }
 
-extension GoogleAuth.Credentials: CredentialsProtocol {}
+extension GoogleAuth.Credentials: CredentialsProtocol {
+  func cachedHeaders(ifNoneMatch tag: CachedAuthTag?) async throws -> CachedAuthHeadersResult {
+    let entityTag: EntityTag? =
+      if case let .entityTag(tag) = tag { tag } else { nil }
+    switch try await self.headers(ifNoneMatch: entityTag) {
+    case .notModified:
+      return .notModified
+    case let .new(entityTag, headers):
+      return .new(tag: .entityTag(entityTag), headers: headers)
+    }
+  }
+}

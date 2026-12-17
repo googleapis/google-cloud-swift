@@ -473,7 +473,8 @@ private struct StaticSubjectProvider: SubjectTokenProvider {
       credentialSource: .programmatic(subjectTokenProvider: StaticSubjectProvider()),
       audience: "//iam.googleapis.com/locations/global/workforcePools/pool/providers/prov",
       subjectTokenType: .idToken,
-      workforcePoolUserProject: "wf-quota",
+      quotaProjectID: "ext-quota",
+      workforcePoolUserProject: "wf-user-project",
       httpClient: AuthHTTPClient(mock: mock)
     )
 
@@ -484,7 +485,59 @@ private struct StaticSubjectProvider: SubjectTokenProvider {
     #expect(
       headers1 == [
         ("Authorization", "Bearer ext-token-1"),
-        ("x-goog-user-project", "wf-quota"),
+        ("x-goog-user-project", "ext-quota"),
+      ]
+    )
+    #expect(try await provider.headers(ifNoneMatch: tag1) == .notModified)
+  }
+
+  @Test func impersonatedExternalAccountCredentialsCacheHeadersByEntityTag() async throws {
+    let stsBody = Data(
+      #"{"access_token":"sts-iam-token","expires_in":3600,"token_type":"Bearer"}"#.utf8
+    )
+    let iamPayload = IAMGenerateAccessTokenResponse(
+      accessToken: "wif-imp-token-1",
+      expireTime: try #require(WKTTimestamp(rfc3339: "2099-01-01T01:00:00Z"))
+    )
+    let iamBody = try JSONEncoder().encode(iamPayload)
+    let mock = MockHTTPClient([
+      { _ in
+        HTTPClientResponse(
+          version: .http1_1,
+          status: .ok,
+          body: .bytes(.init(data: stsBody))
+        )
+      },
+      { request in
+        #expect(request.headers["Authorization"] == ["Bearer sts-iam-token"])
+        #expect(request.headers["x-goog-user-project"].isEmpty)
+        return HTTPClientResponse(
+          version: .http1_1,
+          status: .ok,
+          body: .bytes(.init(data: iamBody))
+        )
+      },
+    ])
+    let provider = try ExternalAccountCredentials(
+      credentialSource: .programmatic(subjectTokenProvider: StaticSubjectProvider()),
+      audience:
+        "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/pr",
+      subjectTokenType: .idToken,
+      quotaProjectID: "wif-imp-quota",
+      serviceAccountImpersonation: .init(
+        target: .principal("target@project.iam.gserviceaccount.com")
+      ),
+      httpClient: AuthHTTPClient(mock: mock)
+    )
+
+    guard case let .new(tag1, headers1) = try await provider.headers(ifNoneMatch: nil) else {
+      Issue.record("Expected .new for impersonated external account credentials")
+      return
+    }
+    #expect(
+      headers1 == [
+        ("Authorization", "Bearer wif-imp-token-1"),
+        ("x-goog-user-project", "wif-imp-quota"),
       ]
     )
     #expect(try await provider.headers(ifNoneMatch: tag1) == .notModified)

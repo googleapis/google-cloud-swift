@@ -415,6 +415,7 @@ public struct Credentials: Sendable {
   ///   updated headers and a new ``EntityTag``.
   /// - Throws: A ``CredentialsError`` if token resolution fails, or `CancellationError` if the
   ///   current task is cancelled.
+  @_spi(GoogleCloudInternal)
   public func headers(ifNoneMatch entityTag: EntityTag?) async throws
     -> CacheableResource<AuthHeaders>
   {

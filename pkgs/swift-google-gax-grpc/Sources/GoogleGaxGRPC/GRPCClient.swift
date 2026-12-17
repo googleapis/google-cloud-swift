@@ -21,9 +21,22 @@ import GRPCProtobuf
 @_spi(GoogleCloudInternal) public import SwiftProtobuf
 import Synchronization
 
+/// Internal cache tag bridging `GoogleAuth.EntityTag` with test mocks without exposing
+/// `EntityTag.init()` across modules.
+enum GRPCAuthTag: Hashable, Sendable {
+  case entityTag(EntityTag)
+  case mock(UInt64)
+}
+
+/// Internal result returned by `GRPCCredentialsProtocol.cachedHeaders(ifNoneMatch:)`.
+enum GRPCCachedAuthHeaders: Sendable {
+  case notModified
+  case new(tag: GRPCAuthTag, headers: AuthHeaders)
+}
+
 /// Dependency injection for `_GRPCClient`, enabling unit tests to observe entity-tag caching.
 protocol GRPCCredentialsProtocol: Sendable {
-  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders>
+  func cachedHeaders(ifNoneMatch tag: GRPCAuthTag?) async throws -> GRPCCachedAuthHeaders
   func _validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws
 }
 
@@ -31,7 +44,18 @@ extension GRPCCredentialsProtocol {
   func _validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws {}
 }
 
-extension GoogleAuth.Credentials: GRPCCredentialsProtocol {}
+extension GoogleAuth.Credentials: GRPCCredentialsProtocol {
+  func cachedHeaders(ifNoneMatch tag: GRPCAuthTag?) async throws -> GRPCCachedAuthHeaders {
+    let entityTag: EntityTag? =
+      if case let .entityTag(tag) = tag { tag } else { nil }
+    switch try await self.headers(ifNoneMatch: entityTag) {
+    case .notModified:
+      return .notModified
+    case let .new(entityTag, headers):
+      return .new(tag: .entityTag(entityTag), headers: headers)
+    }
+  }
+}
 
 /// Implements a generic gRPC client for the Swift SDK client libraries.
 ///
@@ -52,7 +76,7 @@ extension GoogleAuth.Credentials: GRPCCredentialsProtocol {}
 @_spi(GoogleCloudInternal)
 public final class _GRPCClient: Sendable {
   private struct CachedAuthMetadata: Sendable {
-    let entityTag: EntityTag
+    let tag: GRPCAuthTag
     let authHeaders: AuthHeaders
     let baseMetadata: Metadata
   }
@@ -207,7 +231,7 @@ public final class _GRPCClient: Sendable {
   }
 
   private func buildCachedAuthMetadata(
-    entityTag: EntityTag,
+    tag: GRPCAuthTag,
     authHeaders: AuthHeaders
   ) -> CachedAuthMetadata {
     var baseMetadata = Metadata()
@@ -226,7 +250,7 @@ public final class _GRPCClient: Sendable {
       forKey: GoogleGax._HeaderNames.apiClient
     )
     return CachedAuthMetadata(
-      entityTag: entityTag,
+      tag: tag,
       authHeaders: authHeaders,
       baseMetadata: baseMetadata
     )
@@ -240,19 +264,19 @@ public final class _GRPCClient: Sendable {
     do {
       try await self.credentials._validateUniverseDomain(self.endpoint.universeDomain)
       let cached = self.cachedAuthMetadata.withLock { $0 }
-      switch try await self.credentials.headers(ifNoneMatch: cached?.entityTag) {
+      switch try await self.credentials.cachedHeaders(ifNoneMatch: cached?.tag) {
       case .notModified:
         guard let cached else {
           throw CredentialsError._unexpectedNotModified()
         }
         resolved = cached
-      case let .new(entityTag, authHeaders):
+      case let .new(tag, authHeaders):
         let updated = self.buildCachedAuthMetadata(
-          entityTag: entityTag,
+          tag: tag,
           authHeaders: authHeaders
         )
         self.cachedAuthMetadata.withLock { state in
-          if state?.entityTag == cached?.entityTag {
+          if state?.tag == cached?.tag {
             state = updated
           }
         }
