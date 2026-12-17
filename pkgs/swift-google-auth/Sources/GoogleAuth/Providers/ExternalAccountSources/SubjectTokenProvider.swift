@@ -31,6 +31,9 @@
 ///
 /// See [AIP-4117: External Account Credentials](https://google.aip.dev/auth/4117) and
 /// [RFC 8693: OAuth 2.0 Token Exchange](https://datatracker.ietf.org/doc/html/rfc8693).
+///
+/// ### Usage Example
+/// @Snippet(path: "ExternalAccountConfigSample")
 public protocol SubjectTokenProvider: Sendable {
   /// Asynchronously retrieves a fresh third-party subject token from the provider.
   ///

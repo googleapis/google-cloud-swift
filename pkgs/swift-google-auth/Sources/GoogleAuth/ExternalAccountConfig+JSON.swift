@@ -36,6 +36,9 @@ extension ExternalAccountConfig {
   /// > them to ``Credentials``. See
   /// > [Validate credential configurations from external sources](https://cloud.google.com/docs/authentication/external/externally-sourced-credentials).
   ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountJSONSample")
+  ///
   /// - Parameter configurationJSON: Raw UTF-8 JSON bytes of the `"external_account"` configuration.
   /// - Throws: ``CredentialsError/parseError(_:)`` if the JSON is malformed or missing required
   ///   fields, or ``CredentialsError/notSupported(_:)`` if `credential_source` specifies an
