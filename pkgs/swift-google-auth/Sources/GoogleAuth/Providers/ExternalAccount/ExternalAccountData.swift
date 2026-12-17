@@ -1,0 +1,135 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     https://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import Foundation
+import GoogleWKT
+
+/// Decodable representation of an [AIP-4117](https://google.aip.dev/auth/4117)
+/// `"type": "external_account"` JSON credential configuration file.
+///
+/// Both `description` and `debugDescription` redact `clientSecret`, `credentialSource.url`, and
+/// `credentialSource.headers` values so secrets are never leaked through Swift mirror reflection.
+struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
+  CustomDebugStringConvertible
+{
+  /// Optional service account impersonation metadata inside an external account JSON file.
+  struct ServiceAccountImpersonationInfo: Sendable, Decodable {
+    let tokenLifetimeSeconds: Int?
+
+    enum CodingKeys: String, CodingKey {
+      case tokenLifetimeSeconds = "token_lifetime_seconds"
+    }
+  }
+
+  /// Subject token extraction format inside `credential_source.format`.
+  struct Format: Sendable, Decodable {
+    let type: String?
+    let subjectTokenFieldName: String?
+
+    enum CodingKeys: String, CodingKey {
+      case type
+      case subjectTokenFieldName = "subject_token_field_name"
+    }
+  }
+
+  /// Raw `credential_source` object from an external account JSON file.
+  ///
+  /// Primary source discriminators (`environment_id`, `certificate`, `file`, and standalone `url`)
+  /// are mutually exclusive and validated in `ExternalAccountConfig.parseCredentialSource(_:)`.
+  /// `environment_id` and `url` are permitted together because AWS (`environment_id: "aws1"`)
+  /// reuses `url` for the EC2 IMDS security-credentials endpoint.
+  struct CredentialSourceData: Sendable, Decodable, CustomStringConvertible,
+    CustomDebugStringConvertible
+  {
+    let file: String?
+    let url: String?
+    let headers: [String: String]?
+    let format: Format?
+    let environmentID: String?
+    let certificate: WKTStruct?
+
+    enum CodingKeys: String, CodingKey {
+      case file
+      case url
+      case headers
+      case format
+      case environmentID = "environment_id"
+      case certificate
+    }
+
+    var description: String {
+      debugDescription
+    }
+
+    var debugDescription: String {
+      let headersDesc: String
+      if let headers, !headers.isEmpty {
+        let pairs = headers.keys.sorted().map {
+          "\(String(reflecting: $0)): \"[redacted]\""
+        }.joined(separator: ", ")
+        headersDesc = "[\(pairs)]"
+      } else if headers != nil {
+        headersDesc = "[:]"
+      } else {
+        headersDesc = "nil"
+      }
+      return "CredentialSourceData(file: \(String(reflecting: file)), "
+        + "url: \"[redacted]\", headers: \(headersDesc), "
+        + "environmentID: \(String(reflecting: environmentID)))"
+    }
+  }
+
+  let type: String?
+  let audience: String?
+  let subjectTokenType: String?
+  let tokenURL: String?
+  let credentialSource: CredentialSourceData?
+  let quotaProjectID: String?
+  let workforcePoolUserProject: String?
+  let clientID: String?
+  let clientSecret: String?
+  let serviceAccountImpersonationURL: String?
+  let serviceAccountImpersonation: ServiceAccountImpersonationInfo?
+  let universeDomain: String?
+
+  enum CodingKeys: String, CodingKey {
+    case type
+    case audience
+    case subjectTokenType = "subject_token_type"
+    case tokenURL = "token_url"
+    case credentialSource = "credential_source"
+    case quotaProjectID = "quota_project_id"
+    case workforcePoolUserProject = "workforce_pool_user_project"
+    case clientID = "client_id"
+    case clientSecret = "client_secret"
+    case serviceAccountImpersonationURL = "service_account_impersonation_url"
+    case serviceAccountImpersonation = "service_account_impersonation"
+    case universeDomain = "universe_domain"
+  }
+
+  var description: String {
+    debugDescription
+  }
+
+  var debugDescription: String {
+    "ExternalAccountData(type: \(String(reflecting: type)), "
+      + "audience: \(String(reflecting: audience)), "
+      + "subjectTokenType: \(String(reflecting: subjectTokenType)), "
+      + "tokenURL: \(String(reflecting: tokenURL)), "
+      + "clientID: \(String(reflecting: clientID)), "
+      + "clientSecret: \"[redacted]\", "
+      + "credentialSource: \(String(reflecting: credentialSource)), "
+      + "universeDomain: \(String(reflecting: universeDomain)))"
+  }
+}

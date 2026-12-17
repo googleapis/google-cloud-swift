@@ -14,6 +14,34 @@
 
 import Foundation
 
+/// Adapter registered with `CredentialParserRegistry` to construct `ExternalAccountCredentials`
+/// from raw `"external_account"` ADC JSON `Data`.
+struct ExternalAccountParser: CredentialSourceParser {
+  static let type = "external_account"
+
+  init() {}
+
+  func parse(
+    data: Data,
+    quotaProjectID: String?,
+    universeDomain: _UniverseDomain?,
+    scopes: [String],
+    environment: [String: String]
+  ) throws -> any CredentialsProvider {
+    var config = try ExternalAccountConfig(configurationJSON: data)
+    if let quotaProjectID = nonEmpty(quotaProjectID) {
+      config.quotaProjectID = quotaProjectID
+    }
+    if let universeDomain {
+      config.universeDomain = universeDomain.rawValue
+    }
+    if !scopes.isEmpty {
+      config.scopes = scopes
+    }
+    return try ExternalAccountCredentials(config: config, environment: environment)
+  }
+}
+
 /// Coordinates the asynchronous resolution of a raw subject token and its subsequent STS token exchange.
 ///
 /// Executes a two-step token acquisition workflow:
@@ -235,6 +263,33 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   /// The target Google Cloud universe domain.
   let universeDomain: _UniverseDomain
 
+  /// The environment variable dictionary used by environment-dependent credential sources.
+  let environment: [String: String]
+
+  /// Initializes a new instance of `ExternalAccountCredentials` from a public `ExternalAccountConfig`.
+  init(
+    config: ExternalAccountConfig,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    retryConfiguration: RetryConfiguration? = nil,
+    httpClient: AuthHTTPClient = AuthHTTPClient()
+  ) throws {
+    try self.init(
+      credentialSource: config.credentialSource,
+      audience: config.audience,
+      subjectTokenType: config.subjectTokenType,
+      tokenURL: config.tokenURL,
+      clientAuthentication: config.clientAuthentication,
+      quotaProjectID: config.quotaProjectID,
+      workforcePoolUserProject: config.workforcePoolUserProject,
+      serviceAccountImpersonation: config.serviceAccountImpersonation,
+      scopes: config.scopes,
+      universeDomain: config.universeDomain,
+      environment: environment,
+      retryConfiguration: retryConfiguration,
+      httpClient: httpClient
+    )
+  }
+
   /// Initializes a new instance of `ExternalAccountCredentials`.
   ///
   /// - Parameters:
@@ -248,6 +303,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   ///   - serviceAccountImpersonation: Optional service account impersonation configuration.
   ///   - scopes: Array of requested OAuth 2.0 scopes.
   ///   - universeDomain: Target universe domain.
+  ///   - environment: Environment variable dictionary (defaults to `ProcessInfo.processInfo.environment`).
   ///   - retryConfiguration: Optional retry policy configuration.
   ///   - httpClient: HTTP client instance.
   /// - Throws: `CredentialsError.parseError` if parameters are invalid.
@@ -262,6 +318,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     serviceAccountImpersonation: ExternalAccountConfig.ServiceAccountImpersonation? = nil,
     scopes: [String] = [],
     universeDomain: String? = nil,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
     retryConfiguration: RetryConfiguration? = nil,
     httpClient: AuthHTTPClient = AuthHTTPClient()
   ) throws {
@@ -387,6 +444,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     self.clientAuthentication = clientAuthentication
     self.scopes = effectiveScopes
     self.universeDomain = effectiveUniverse
+    self.environment = environment
     self.backend = backend
   }
 
@@ -451,7 +509,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
 ///
 /// - Parameter audience: The audience string to validate.
 /// - Returns: `true` if the audience represents a valid workforce pool format, `false` otherwise.
-private func isValidWorkforcePoolAudience(_ audience: String) -> Bool {
+func isValidWorkforcePoolAudience(_ audience: String) -> Bool {
   guard
     let url = URLComponents(string: audience),
     url.scheme == nil,

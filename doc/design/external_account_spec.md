@@ -368,9 +368,11 @@ Internal `struct ExternalAccountData: Decodable, Sendable, CustomStringConvertib
 
 Nested `credential_source` keys: `file`, `url` (maps to `AWSCredentialSource.securityCredentialsURL` when `environment_id == "aws1"`, and to `URLCredentialSource.url` for URL-sourced credentials), `headers`, `format` (`type`, `subject_token_field_name`), `environment_id`, `region_url`, `regional_cred_verification_url` (maps to `AWSCredentialSource.regionalCredentialVerificationURLTemplate`), `imdsv2_session_token_url` (maps to `AWSCredentialSource.imdsV2SessionTokenURL`), `executable` (`command`, `timeout_millis`, `output_file`), and `certificate` (recognized as opaque `WKTStruct?` to reject with `.notSupported`).
 
-### 5.2 `credential_source` Disambiguation Precedence (AIP-4117)
+### 5.2 `credential_source` Disambiguation and Mutual Exclusion
 
-`ExternalAccountConfig(configurationJSON:)` MUST disambiguate `credential_source` in this exact order:
+`ExternalAccountConfig(configurationJSON:)` MUST reject ambiguous `credential_source` payloads specifying more than one primary source kind (`environment_id`, `executable`, `certificate`, `file`, or standalone `url`) with `CredentialsError.parseError`. The sole exception is `environment_id` + `url`, which coexist in AWS (`"environment_id": "aws1"`) configurations where `url` identifies the EC2 IMDS security-credentials endpoint. Empty string fields (`""`) are treated as unset.
+
+Once a single primary source kind is confirmed:
 
 1. Non-empty `environment_id`:
    - `"aws1"` -> `.aws(AWSCredentialSource)` (validating `regional_cred_verification_url` after `{region}` substitution as an `https` fixed endpoint, and `region_url`, `url` -> `securityCredentialsURL`, and `imdsv2_session_token_url` -> `imdsV2SessionTokenURL` as external `http`/`https` URLs).
@@ -378,7 +380,7 @@ Nested `credential_source` keys: `file`, `url` (maps to `AWSCredentialSource.sec
    - Any other `environment_id` -> `CredentialsError.notSupported`.
 2. Non-nil `executable` -> `.executable(ExecutableCredentialSource)` (validating non-empty `command`, quote syntax via `CommandLineParser.split`, and `timeout_millis` in `5_000...120_000` defaulting to `30s`).
 3. Non-nil `certificate` -> `CredentialsError.notSupported`.
-4. Non-empty `file` -> `.file(FileCredentialSource)` (**MUST take precedence over `url`** when both are present, per AIP-4117).
+4. Non-empty `file` -> `.file(FileCredentialSource)`.
 5. Non-empty `url` -> `.url(URLCredentialSource)` (eagerly validating URL structure, header scalars, and format).
 6. Otherwise -> `CredentialsError.parseError`.
 

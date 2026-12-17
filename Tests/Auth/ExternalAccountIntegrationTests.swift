@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import Foundation
-import GoogleAuth
+@_spi(GoogleCloudInternal) import GoogleAuth
 import GoogleCloudTestHelpers
 @_spi(GoogleCloudInternal) import GoogleGax
 import GoogleIAMCredentialsV1
@@ -89,6 +89,17 @@ struct ExternalAccountIntegrationTests {
       attributes: [.posixPermissions: 0o600]
     )
     try #require(created, "Failed to create temporary token file at \(url.path)")
+  }
+
+  private func encodeJSON(_ object: [String: Any]) throws -> Data {
+    try JSONSerialization.data(withJSONObject: object)
+  }
+
+  private func sanitizedADCEnvironment(credentialsPath: String) -> [String: String] {
+    var env = ProcessInfo.processInfo.environment
+    env.removeValue(forKey: "GOOGLE_CLOUD_QUOTA_PROJECT")
+    env["GOOGLE_APPLICATION_CREDENTIALS"] = credentialsPath
+    return env
   }
 
   private func fetchGoogleOIDCSubjectToken(
@@ -411,6 +422,158 @@ struct ExternalAccountIntegrationTests {
       try await verifyBigQueryDatasetsAccess(credentials, project: project)
       #expect(server.requests.count == 1)
     }
+  }
+
+  @Test(
+    "Parses external_account JSON configuration and verifies BigQuery API access",
+    .enabled(if: googleOIDCIntegrationEnabled()),
+    arguments: [false, true]
+  )
+  func testJSONFileSourced(withImpersonation: Bool) async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let tokenFileURL = makeTempFileURL(prefix: "json-file")
+    defer { try? FileManager.default.removeItem(at: tokenFileURL) }
+    try writeOwnerOnlyTempFile(Data(idToken.utf8), to: tokenFileURL)
+
+    var jsonObject: [String: Any] = [
+      "type": "external_account",
+      "audience": audience,
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "token_url": "https://sts.googleapis.com/v1/token",
+      "credential_source": [
+        "file": tokenFileURL.path
+      ],
+    ]
+    if withImpersonation {
+      jsonObject["service_account_impersonation_url"] =
+        impersonationURL(for: targetEmail)
+        .absoluteString
+      jsonObject["service_account_impersonation"] = [
+        "token_lifetime_seconds": 600
+      ]
+    }
+
+    let config = try ExternalAccountConfig(configurationJSON: try encodeJSON(jsonObject))
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials)
+    if withImpersonation {
+      let tokenProvider = try #require(credentials.accessTokenProvider)
+      let token = try await tokenProvider.accessToken()
+      let expirationDate = try #require(token.expirationDate)
+      let remaining = expirationDate.timeIntervalSinceNow
+      #expect(remaining > 0 && remaining <= 660)
+    }
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Loads URL-sourced external_account JSON via ADC and verifies BigQuery API access",
+    .enabled(if: googleOIDCIntegrationEnabled()),
+    arguments: [false, true]
+  )
+  func testADCExternalAccount(withImpersonation: Bool) async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+    let responseBody = try encodeJSON(["id_token": idToken])
+
+    try await CaptureServer.withServer(
+      handler: { request in
+        guard request.method == .GET,
+          request.uri == "/source_token",
+          request.headers.first(name: "Metadata") == "True"
+        else {
+          return CaptureServer.Response(status: .unauthorized)
+        }
+        return CaptureServer.Response(
+          status: .ok,
+          headers: HTTPHeaders([("Content-Type", "application/json")]),
+          body: responseBody
+        )
+      }
+    ) { server in
+      var jsonObject: [String: Any] = [
+        "type": "external_account",
+        "audience": audience,
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "token_url": "https://sts.googleapis.com/v1/token",
+        "credential_source": [
+          "url": server.url("/source_token"),
+          "headers": ["Metadata": "True"],
+          "format": [
+            "type": "json",
+            "subject_token_field_name": "id_token",
+          ],
+        ],
+      ]
+      if withImpersonation {
+        jsonObject["service_account_impersonation_url"] =
+          impersonationURL(for: targetEmail)
+          .absoluteString
+      }
+
+      let adcFileURL = makeTempFileURL(prefix: "adc-external-account")
+      defer { try? FileManager.default.removeItem(at: adcFileURL) }
+      try writeOwnerOnlyTempFile(try encodeJSON(jsonObject), to: adcFileURL)
+
+      let credentials = try Credentials(
+        configuration: .adc(),
+        environment: sanitizedADCEnvironment(credentialsPath: adcFileURL.path)
+      )
+
+      try await verifyAccessTokenHeaders(credentials)
+      try await verifyBigQueryDatasetsAccess(credentials, project: project)
+      #expect(server.requests.count == 1)
+    }
+  }
+
+  @Test(
+    "Loads nested impersonated_service_account wrapping external_account via ADC",
+    .enabled(if: googleOIDCIntegrationEnabled())
+  )
+  func testADCNestedImpersonatedServiceAccountWrappingExternalAccount() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let tokenFileURL = makeTempFileURL(prefix: "adc-nested-token")
+    defer { try? FileManager.default.removeItem(at: tokenFileURL) }
+    try writeOwnerOnlyTempFile(Data(idToken.utf8), to: tokenFileURL)
+
+    let adcJSON: [String: Any] = [
+      "type": "impersonated_service_account",
+      "service_account_impersonation_url": impersonationURL(for: targetEmail).absoluteString,
+      "source_credentials": [
+        "type": "external_account",
+        "audience": audience,
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "token_url": "https://sts.googleapis.com/v1/token",
+        "credential_source": [
+          "file": tokenFileURL.path
+        ],
+      ],
+    ]
+    let adcFileURL = makeTempFileURL(prefix: "adc-nested-impersonated")
+    defer { try? FileManager.default.removeItem(at: adcFileURL) }
+    try writeOwnerOnlyTempFile(try encodeJSON(adcJSON), to: adcFileURL)
+
+    let credentials = try Credentials(
+      configuration: .adc(),
+      environment: sanitizedADCEnvironment(credentialsPath: adcFileURL.path)
+    )
+
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
   }
 
   @Test(
