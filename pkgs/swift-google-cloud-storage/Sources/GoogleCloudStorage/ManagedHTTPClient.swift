@@ -27,11 +27,14 @@ import struct NIOCore.TimeAmount
 final class ManagedHTTPClient: Sendable {
   private enum Backend: Sendable {
     case live(AsyncHTTPClient.HTTPClient, onShutdown: (@Sendable () -> Void)?)
-    case mock(any _HTTPClientProtocol, onShutdown: @Sendable () -> Void)
+    case mock(any _HTTPClientProtocol, onShutdown: (@Sendable () -> Void)?)
   }
 
   private let backend: Backend
 
+  /// Creates a live `AsyncHTTPClient.HTTPClient` wrapper.
+  ///
+  /// - Parameter onShutdown: Optional testing hook invoked after `client.shutdown()` completes.
   init(onShutdown: (@Sendable () -> Void)? = nil) {
     // Keep the default `.system` DNS resolver: `.randomized` eagerly instantiates
     // `NIORandomizedDNSResolver`/`GetaddrinfoResolver` promises that leak and fatal-error on
@@ -40,19 +43,24 @@ final class ManagedHTTPClient: Sendable {
     self.backend = .live(AsyncHTTPClient.HTTPClient(configuration: config), onShutdown: onShutdown)
   }
 
-  init(client: any _HTTPClientProtocol, onShutdown: @escaping @Sendable () -> Void) {
+  /// Creates a mock-backed client wrapper for tests.
+  ///
+  /// - Parameters:
+  ///   - client: The mock `_HTTPClientProtocol` backend.
+  ///   - onShutdown: Optional testing hook invoked synchronously on `deinit`.
+  init(client: any _HTTPClientProtocol, onShutdown: (@Sendable () -> Void)? = nil) {
     self.backend = .mock(client, onShutdown: onShutdown)
   }
 
   deinit {
     switch backend {
     case .live(let client, let onShutdown):
-      Task {
+      Task.detached {
         try? await client.shutdown()
         onShutdown?()
       }
     case .mock(_, let onShutdown):
-      onShutdown()
+      onShutdown?()
     }
   }
 

@@ -22,6 +22,8 @@ import Testing
 
 private struct HolderStreamError: Error, Sendable, Equatable {}
 
+private struct HolderExecuteError: Error, Sendable, Equatable {}
+
 private actor HolderStreamGate {
   private var continuations: [CheckedContinuation<Void, Never>] = []
   private var isReleased = false
@@ -106,15 +108,31 @@ private final class ClientFactoryRecorder: Sendable {
       recorder.state.withLock { $0.executedByID[clientID, default: 0] += 1 }
       return try await recorder.handler(clientID, request, timeout)
     }
-    return ManagedHTTPClient(client: inner) {
-      recorder.state.withLock { $0.shutdownIDs.append(id) }
-    }
+    return ManagedHTTPClient(
+      client: inner,
+      onShutdown: {
+        recorder.state.withLock { $0.shutdownIDs.append(id) }
+      }
+    )
   }
 }
 
 @Suite struct StorageHTTPClientHolderTests {
   @Test func generationDeduplicatesConcurrentStallsAndIgnoresStaleGeneration() async throws {
-    let factory = ClientFactoryRecorder()
+    let inFlight = Mutex(0)
+    let bothStarted = HolderStreamGate()
+    let proceedGate = HolderStreamGate()
+    let factory = ClientFactoryRecorder { id, _, _ in
+      let count = inFlight.withLock { n -> Int in
+        n += 1
+        return n
+      }
+      if count == 2 {
+        await bothStarted.release()
+      }
+      await proceedGate.wait()
+      return HTTPClientResponse(status: .ok, body: .bytes(ByteBuffer(string: "client-\(id)")))
+    }
     let clock = TestClock()
     let holder = StorageHTTPClientHolder(
       recycleCooldown: .seconds(5),
@@ -128,34 +146,36 @@ private final class ClientFactoryRecorder: Sendable {
     let reporterA = AttemptConnectionReporter()
     let reporterB = AttemptConnectionReporter()
 
-    // Execute two concurrent requests while generation == 0.
-    let responseA = try await StorageAttemptContext.$current.withValue(reporterA) {
+    // Execute two truly concurrent requests while generation == 0.
+    async let responseAFuture = StorageAttemptContext.$current.withValue(reporterA) {
       try await holder.execute(
         request: HTTPClientRequest(url: "https://example.com/a"),
         timeout: .seconds(5)
       )
     }
-    let responseB = try await StorageAttemptContext.$current.withValue(reporterB) {
+    async let responseBFuture = StorageAttemptContext.$current.withValue(reporterB) {
       try await holder.execute(
         request: HTTPClientRequest(url: "https://example.com/b"),
         timeout: .seconds(5)
       )
     }
+    await bothStarted.wait()
+    await proceedGate.release()
+    let (responseA, responseB) = try await (responseAFuture, responseBFuture)
     for try await _ in responseA.body {}
     for try await _ in responseB.body {}
 
     // Advance well past cooldown so only generation matching limits deduplication.
     clock.advance(by: .seconds(30))
 
-    // First stall recycles generation 0 -> 1.
-    reporterA.reportStall()
+    // Concurrent stalls from the same generation 0 must recycle only once (0 -> 1).
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { reporterA.reportStall() }
+      group.addTask { reporterB.reportStall() }
+    }
     #expect(holder.currentGeneration == 1)
     #expect(factory.createdIDs == [0, 1])
-
-    // Second stall from the same generation 0 is a no-op (even past cooldown).
-    reporterB.reportStall()
-    #expect(holder.currentGeneration == 1)
-    #expect(factory.createdIDs == [0, 1])
+    #expect(factory.shutdownIDs == [0])
 
     // Explicit stale recycleIfCurrent(generation: 0) is also a no-op.
     holder.recycleIfCurrent(generation: 0)
@@ -285,28 +305,23 @@ private final class ClientFactoryRecorder: Sendable {
     #expect(factory.shutdownIDs == [0])
   }
 
-  @Test func streamErrorAndUnreadBodyDropReleaseOldClient() async throws {
-    let factory = ClientFactoryRecorder { _, request, _ in
-      if request.url.hasSuffix("/err") {
-        let stream = AsyncThrowingStream<ByteBuffer, any Error> { continuation in
-          continuation.yield(ByteBuffer(string: "partial"))
-          continuation.finish(throwing: HolderStreamError())
-        }
-        return HTTPClientResponse(status: .ok, body: .stream(stream))
+  @Test func streamErrorReleasesOldClient() async throws {
+    let factory = ClientFactoryRecorder { _, _, _ in
+      let stream = AsyncThrowingStream<ByteBuffer, any Error> { continuation in
+        continuation.yield(ByteBuffer(string: "partial"))
+        continuation.finish(throwing: HolderStreamError())
       }
-      return HTTPClientResponse(status: .ok, body: .bytes(ByteBuffer(string: "unread")))
+      return HTTPClientResponse(status: .ok, body: .stream(stream))
     }
 
-    let clock = TestClock()
     let holder = StorageHTTPClientHolder(
       recycleCooldown: .seconds(5),
-      clock: clock,
+      clock: TestClock(),
       makeClient: { factory.makeManagedClient() }
     )
 
-    // Case 1: Mid-stream error releases old client 0 after recycle.
-    let reporter0 = AttemptConnectionReporter()
-    let errResponse = try await StorageAttemptContext.$current.withValue(reporter0) {
+    let reporter = AttemptConnectionReporter()
+    let errResponse = try await StorageAttemptContext.$current.withValue(reporter) {
       try await holder.execute(
         request: HTTPClientRequest(url: "https://example.com/err"),
         timeout: .seconds(5)
@@ -316,7 +331,7 @@ private final class ClientFactoryRecorder: Sendable {
     let partial = try await iterator.next()
     #expect(partial.map { String(buffer: $0) } == "partial")
 
-    reporter0.reportStall()
+    reporter.reportStall()
     #expect(holder.currentGeneration == 1)
     #expect(factory.shutdownIDs.isEmpty)
 
@@ -324,26 +339,127 @@ private final class ClientFactoryRecorder: Sendable {
       _ = try await iterator.next()
     }
     #expect(factory.shutdownIDs == [0])
+  }
 
-    // Case 2: Dropping an unread response body after recycle releases client 1.
-    clock.advance(by: .seconds(5))
+  @Test func unreadBodyDropReleasesOldClient() async throws {
+    let factory = ClientFactoryRecorder { _, _, _ in
+      HTTPClientResponse(status: .ok, body: .bytes(ByteBuffer(string: "unread")))
+    }
+
+    let holder = StorageHTTPClientHolder(
+      recycleCooldown: .seconds(5),
+      clock: TestClock(),
+      makeClient: { factory.makeManagedClient() }
+    )
+
     @Sendable
     func fetchUnreadAndRecycle() async throws {
-      let reporter1 = AttemptConnectionReporter()
-      let response = try await StorageAttemptContext.$current.withValue(reporter1) {
+      let reporter = AttemptConnectionReporter()
+      let response = try await StorageAttemptContext.$current.withValue(reporter) {
         try await holder.execute(
           request: HTTPClientRequest(url: "https://example.com/unread"),
           timeout: .seconds(5)
         )
       }
-      reporter1.reportStall()
+      reporter.reportStall()
       #expect(response.status == .ok)
-      #expect(factory.shutdownIDs == [0])
+      #expect(factory.shutdownIDs.isEmpty)
     }
 
     try await fetchUnreadAndRecycle()
-    #expect(holder.currentGeneration == 2)
-    #expect(factory.shutdownIDs == [0, 1])
+    #expect(holder.currentGeneration == 1)
+    #expect(factory.shutdownIDs == [0])
+  }
+
+  @Test func executeErrorWithoutStallPropagatesWithoutRecycling() async throws {
+    let shouldFail = Mutex(true)
+    let factory = ClientFactoryRecorder { id, _, _ in
+      let fail = shouldFail.withLock { flag -> Bool in
+        let current = flag
+        flag = false
+        return current
+      }
+      if fail {
+        throw HolderExecuteError()
+      }
+      return HTTPClientResponse(status: .ok, body: .bytes(ByteBuffer(string: "ok-\(id)")))
+    }
+
+    let holder = StorageHTTPClientHolder(
+      recycleCooldown: .seconds(5),
+      clock: TestClock(),
+      makeClient: { factory.makeManagedClient() }
+    )
+
+    let reporter = AttemptConnectionReporter()
+    await #expect(throws: HolderExecuteError.self) {
+      _ = try await StorageAttemptContext.$current.withValue(reporter) {
+        try await holder.execute(
+          request: HTTPClientRequest(url: "https://example.com/fail"),
+          timeout: .seconds(5)
+        )
+      }
+    }
+    #expect(holder.currentGeneration == 0)
+    #expect(factory.createdIDs == [0])
+    #expect(factory.shutdownIDs.isEmpty)
+
+    let recovery = try await holder.execute(
+      request: HTTPClientRequest(url: "https://example.com/ok"),
+      timeout: .seconds(5)
+    )
+    var body = ByteBuffer()
+    for try await chunk in recovery.body {
+      var copy = chunk
+      body.writeBuffer(&copy)
+    }
+    #expect(String(buffer: body) == "ok-0")
+    #expect(factory.executedByID == [0: 2])
+  }
+
+  @Test func executeErrorWithStallRecyclesAndShutsDownOldClient() async throws {
+    let factory = ClientFactoryRecorder { id, _, _ in
+      if id == 0 {
+        throw HTTPClientError.deadlineExceeded
+      }
+      return HTTPClientResponse(status: .ok, body: .bytes(ByteBuffer(string: "ok-\(id)")))
+    }
+
+    let holder = StorageHTTPClientHolder(
+      recycleCooldown: .seconds(5),
+      clock: TestClock(),
+      makeClient: { factory.makeManagedClient() }
+    )
+
+    let reporter = AttemptConnectionReporter()
+    do {
+      _ = try await StorageAttemptContext.$current.withValue(reporter) {
+        try await holder.execute(
+          request: HTTPClientRequest(url: "https://example.com/timeout"),
+          timeout: .seconds(5)
+        )
+      }
+      Issue.record("Expected HTTPClientError.deadlineExceeded")
+    } catch let error as HTTPClientError {
+      #expect(error == .deadlineExceeded)
+      reporter.reportStall()
+    }
+
+    #expect(holder.currentGeneration == 1)
+    #expect(factory.createdIDs == [0, 1])
+    #expect(factory.shutdownIDs == [0])
+
+    let recovery = try await holder.execute(
+      request: HTTPClientRequest(url: "https://example.com/retry"),
+      timeout: .seconds(5)
+    )
+    var body = ByteBuffer()
+    for try await chunk in recovery.body {
+      var copy = chunk
+      body.writeBuffer(&copy)
+    }
+    #expect(String(buffer: body) == "ok-1")
+    #expect(factory.executedByID == [0: 1, 1: 1])
   }
 
   @Test func taskLocalPropagatesThroughRoundRobinHTTPClient() async throws {
@@ -532,9 +648,11 @@ private final class ClientFactoryRecorder: Sendable {
             return current
           }
           let gate = gates[idx]
-          return ManagedHTTPClient {
-            Task { await gate.release() }
-          }
+          return ManagedHTTPClient(
+            onShutdown: {
+              Task { await gate.release() }
+            }
+          )
         }
       )
       holder.recycleIfCurrent(generation: 0)
