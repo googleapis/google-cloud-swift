@@ -3989,6 +3989,115 @@ import Testing
     }
     #expect(registry.recordedRequests().count == 4)
   }
+
+  @Test(arguments: [
+    ("projects/_/buckets/a?b#c", "a%3Fb%23c"),
+    ("projects/_/buckets/%2e%2e", "%252e%252e"),
+  ])
+  func resumableUploadEncodesBucketPathSegment(
+    bucket: String, encodedBucket: String
+  ) async throws {
+    let registry = MockRegistry.create()
+    let objectName = "test-object"
+    let payload = Data("resumable-bucket-encoded".utf8)
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(encodedBucket)/o?uploadType=resumable&name=\(objectName)"
+    )
+    let sessionUrl = registry.url("/upload/storage/v1/b/session-bucket/o?upload_id=encoded-id")
+
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]
+      ),
+      for: startUrl
+    )
+    let responseJson = """
+      {
+        "name": "\(objectName)",
+        "bucket": "test-bucket",
+        "size": "\(payload.count)"
+      }
+      """
+    registry.register(
+      response: .success(statusCode: 200, data: Data(responseJson.utf8), headers: [:]),
+      for: sessionUrl
+    )
+
+    let client = try makeClient(registry: registry, uploadThreshold: 0)
+    let object = try await client.writeObject(
+      BytesSource(data: payload), to: bucket, as: objectName,
+      options: WriteObjectOptions().with { $0.checksums = .off }
+    )
+    #expect(object.name == objectName)
+    let requests = registry.recordedRequests()
+    #expect(requests.count == 2)
+    #expect(requests[0].url?.absoluteString == startUrl.absoluteString)
+  }
+
+  @Test(arguments: [
+    "",
+    "../other-bucket",
+    "projects/_/buckets/..",
+  ])
+  func resumableSeekableUploadRejectsInvalidBucketWithoutReadingOrSending(
+    bucket: String
+  ) async throws {
+    let registry = MockRegistry.create()
+    let source = MockUploadSource(totalSize: 16)
+    let client = try makeClient(
+      registry: registry,
+      uploadResumePolicy: AlwaysResume<WriteObjectDetails>.unbounded(),
+      uploadThreshold: 0
+    )
+
+    let error = await #expect(throws: WriteObjectError.self) {
+      _ = try await client.writeObject(source, to: bucket, as: "test-object")
+    }
+    guard case .requestError(.binding) = error else {
+      Issue.record(
+        "Expected WriteObjectError.requestError(.binding), got \(String(describing: error))"
+      )
+      return
+    }
+    #expect(registry.recordedRequests().isEmpty)
+  }
+
+  @Test(arguments: [
+    "",
+    "../other-bucket",
+    "projects/_/buckets/..",
+  ])
+  func resumableStreamingUploadRejectsInvalidBucketWithoutReadingOrSending(
+    bucket: String
+  ) async throws {
+    struct FailIfReadSource: WriteObjectSource {
+      struct UnexpectedReadError: Error {}
+      var totalSize: UInt64? { nil }
+      mutating func read(maxBytes: Int) async throws -> ByteChunk? {
+        throw UnexpectedReadError()
+      }
+    }
+
+    let registry = MockRegistry.create()
+    let client = try makeClient(
+      registry: registry,
+      uploadResumePolicy: AlwaysResume<WriteObjectDetails>.unbounded(),
+      uploadThreshold: 0
+    )
+
+    let error = await #expect(throws: WriteObjectError.self) {
+      _ = try await client.writeObject(FailIfReadSource(), to: bucket, as: "test-object")
+    }
+    guard case .requestError(.binding) = error else {
+      Issue.record(
+        "Expected WriteObjectError.requestError(.binding), got \(String(describing: error))"
+      )
+      return
+    }
+    #expect(registry.recordedRequests().isEmpty)
+  }
 }
 
 // MARK: - Test Helper Sources

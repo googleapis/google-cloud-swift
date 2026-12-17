@@ -689,6 +689,11 @@ final class ReadObjectCoordinator: @unchecked Sendable {
     resumeState: inout ResumeState<ReadObjectDetails>
   ) async throws -> (_HTTPClientResponse, ReadObjectMetadata) {
     do {
+      // Validate bucket and object path segments upfront before entering `resumeLoop` (which
+      // would otherwise retry `RequestError.binding` under unconstrained policies such as
+      // `AlwaysResume`).
+      _ = try BucketName.encodedBucketID(bucket)
+      _ = try StorageClient.encodedObjectName(object)
       let (response, metadata) = try await resumeLoop.run(state: &resumeState) { _ in
         let request = try await httpClient.buildReadObjectRequest(
           bucket: bucket, object: object, options: options)

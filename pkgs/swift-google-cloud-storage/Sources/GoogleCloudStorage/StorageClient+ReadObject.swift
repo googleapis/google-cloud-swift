@@ -190,6 +190,28 @@ extension StorageClient {
     }
     return GoogleWKT.WKTTimestamp(rfc3339: string)
   }
+
+  /// Percent-encodes an object name for use as a single URL path segment.
+  ///
+  /// Throws `GoogleGax.RequestError.binding` if `object` is empty, `.`, or `..`. This is a URL
+  /// path-construction check rather than service-side object validation: URL parsers resolve `.`
+  /// and `..` as dot segments, and an empty name leaves the path ending in `/o/`. Unlike bucket
+  /// IDs, object names may contain `/` and other special characters, which are percent-encoded
+  /// using RFC 3986 unreserved rules (`ALPHA`, `DIGIT`, `-`, `.`, `_`, `~`) so the encoded value
+  /// remains a single path segment.
+  static func encodedObjectName(_ object: String) throws -> String {
+    guard !object.isEmpty else {
+      throw RequestError.binding(
+        BindingError(paths: [
+          PathMismatch(substitutions: [
+            SubstitutionMismatch(fieldName: "object", problem: .unset)
+          ])
+        ])
+      )
+    }
+    try GoogleGax._RoutingMatcher.validateSingleSegment(value: object, fieldName: "object")
+    return GoogleGax._RoutingMatcher.encode(object)
+  }
 }
 
 extension GoogleGax._HTTPClient {
@@ -207,13 +229,8 @@ extension GoogleGax._HTTPClient {
       queryItems.append(contentsOf: preconditions.queryItems)
     }
 
-    let allowedObjectCharacters = CharacterSet.urlPathAllowed.subtracting(
-      CharacterSet(charactersIn: "/"))
-    let encodedObject =
-      object.addingPercentEncoding(withAllowedCharacters: allowedObjectCharacters) ?? object
-    let bucketId = BucketName.extractBucketName(bucket)
-    let encodedBucket =
-      bucketId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? bucketId
+    let encodedBucket = try BucketName.encodedBucketID(bucket)
+    let encodedObject = try StorageClient.encodedObjectName(object)
     var request = try await self.newRequest(
       percentEncodedPath: "/storage/v1/b/\(encodedBucket)/o/\(encodedObject)",
       query: queryItems,

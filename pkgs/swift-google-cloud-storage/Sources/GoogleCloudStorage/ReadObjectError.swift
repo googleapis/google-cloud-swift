@@ -89,6 +89,8 @@ public enum ReadObjectError: Error, Sendable, CustomStringConvertible,
   ///   `.permissionDenied` (HTTP 403, insufficient IAM permissions or missing
   ///   ``ReadObjectOptions/quotaProject`` on a Requester Pays bucket), and `.invalidArgument`
   ///   (HTTP 400, invalid ``CustomerEncryptionKeyOptions`` or request parameters).
+  /// - `.binding(let bindingError)`: The bucket or object name could not be bound into a valid
+  ///   request URL path (for example, an empty name, `.` or `..`, or a bucket name containing `/`).
   /// - `.exhausted(let exhaustedError)`: The initial request failed repeatedly and exhausted the
   ///   resume policy before any response headers were received.
   /// - `.http(let httpDetails)` or `.io(let ioError)`: A transport-level error occurred.

@@ -12,10 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
+@_spi(GoogleCloudInternal) import GoogleGax
 
 /// Utility namespace for working with Google Cloud Storage bucket resource names and identifiers.
 package enum BucketName: Sendable {
+  private static let resourcePrefix = "projects/_/buckets/"
+
   /// Formats a bucket name or resource path into the canonical resource name format
   /// (`projects/_/buckets/<bucket>`).
   ///
@@ -24,26 +26,50 @@ package enum BucketName: Sendable {
   /// is prepended.
   package static func formatResourceName(_ bucket: String) -> String {
     guard !bucket.isEmpty else { return "" }
-    if bucket.hasPrefix("projects/_/buckets/") {
+    if bucket.hasPrefix(resourcePrefix) {
       return bucket
     }
-    return "projects/_/buckets/\(bucket)"
+    return "\(resourcePrefix)\(bucket)"
   }
 
-  /// Extracts the simple bucket name from a bucket resource name (`projects/_/buckets/<bucket>`)
-  /// or plain bucket name (`<bucket>`).
+  /// Extracts the bucket ID from a plain bucket name (`<bucket>`) or canonical bucket resource
+  /// name (`projects/_/buckets/<bucket>`).
   ///
-  /// If `bucket` is in a format such as `projects/_/buckets/<bucket>`, this returns `<bucket>`.
-  /// Otherwise, it returns `bucket` as-is.
-  package static func extractBucketName(_ bucket: String) -> String {
-    guard !bucket.isEmpty else { return "" }
-    if bucket.hasPrefix("projects/_/buckets/") {
-      let remainder = bucket.dropFirst("projects/_/buckets/".count)
-      if let slashIndex = remainder.firstIndex(of: "/") {
-        return String(remainder[..<slashIndex])
-      }
-      return String(remainder)
+  /// Throws `GoogleGax.RequestError.binding` if `bucket` is empty, or if the extracted bucket ID
+  /// is empty, `.`, `..`, or contains `/`. This is a URL path-construction check rather than
+  /// service-side bucket validation: valid domain-named buckets containing `.` (such as
+  /// `example.com`) remain accepted.
+  package static func extractBucketName(_ bucket: String) throws -> String {
+    guard !bucket.isEmpty else {
+      throw RequestError.binding(
+        BindingError(paths: [
+          PathMismatch(substitutions: [
+            SubstitutionMismatch(fieldName: "bucket", problem: .unset)
+          ])
+        ])
+      )
     }
-    return bucket
+    let bucketID: Substring
+    if bucket.hasPrefix(resourcePrefix) {
+      bucketID = bucket.dropFirst(resourcePrefix.count)
+    } else {
+      bucketID = Substring(bucket)
+    }
+    guard !bucketID.isEmpty, bucketID != ".", bucketID != "..",
+      !bucketID.utf8.contains(UInt8(ascii: "/"))
+    else {
+      throw RequestError.binding(BindingError(fieldName: "bucket", invalidValue: bucket))
+    }
+    return String(bucketID)
+  }
+
+  /// Extracts and percent-encodes the bucket ID for use as a single URL path segment.
+  ///
+  /// Throws `GoogleGax.RequestError.binding` if `bucket` cannot form a valid single path segment.
+  /// Remaining non-unreserved characters are percent-encoded using RFC 3986 unreserved rules
+  /// (`ALPHA`, `DIGIT`, `-`, `.`, `_`, `~`).
+  static func encodedBucketID(_ bucket: String) throws -> String {
+    let bucketID = try extractBucketName(bucket)
+    return GoogleGax._RoutingMatcher.encode(bucketID)
   }
 }
