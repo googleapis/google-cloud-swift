@@ -27,6 +27,7 @@ import Testing
     var allowsBareHost = false
     let wantBaseURL: String
     let wantHost: String
+    var wantAuthority: String? = nil
     var wantPort = 443
     var wantIsSecure = true
     var wantRoutingMode: _ResolvedEndpoint.RoutingMode = .globalService("example")
@@ -174,10 +175,28 @@ import Testing
       wantHost: "example.my-universe.com"
     ),
     UniverseResolutionCase(
-      testDescription: "uppercase universe domain preserved verbatim",
+      testDescription: "uppercase universe domain lowercases dial host while preserving authority",
       universeDomain: "MY-UNIVERSE.COM",
-      wantBaseURL: "https://example.MY-UNIVERSE.COM",
-      wantHost: "example.MY-UNIVERSE.COM"
+      wantBaseURL: "https://example.my-universe.com",
+      wantHost: "example.my-universe.com",
+      wantAuthority: "example.MY-UNIVERSE.COM"
+    ),
+    UniverseResolutionCase(
+      testDescription: "uppercase global override lowercases dial host while preserving authority",
+      universeDomain: "MY-UNIVERSE.COM",
+      override: "https://EXAMPLE.MY-UNIVERSE.COM:443",
+      wantBaseURL: "https://example.my-universe.com:443",
+      wantHost: "example.my-universe.com",
+      wantAuthority: "example.MY-UNIVERSE.COM"
+    ),
+    UniverseResolutionCase(
+      testDescription: "uppercase shared gateway override lowercases dial host",
+      universeDomain: "MY-UNIVERSE.COM",
+      override: "https://RESTRICTED.MY-UNIVERSE.COM",
+      wantBaseURL: "https://restricted.my-universe.com",
+      wantHost: "restricted.my-universe.com",
+      wantAuthority: "example.MY-UNIVERSE.COM",
+      wantRoutingMode: .sharedGateway("example")
     ),
     UniverseResolutionCase(
       testDescription: "bare legacy default substitutes universe",
@@ -217,6 +236,9 @@ import Testing
     #expect(resolved.universeDomain == _UniverseDomain(tc.universeDomain))
     #expect(resolved.baseURL.string == tc.wantBaseURL)
     #expect(resolved.host == tc.wantHost)
+    if let wantAuthority = tc.wantAuthority {
+      #expect(resolved.authority == wantAuthority)
+    }
     #expect(resolved.port == tc.wantPort)
     #expect(resolved.isSecure == tc.wantIsSecure)
     #expect(resolved.routingMode == tc.wantRoutingMode)
@@ -419,8 +441,8 @@ import Testing
       testDescription: "IPv6 custom endpoint matches hex case-insensitively",
       endpoint: "http://[2001:DB8::1]:8080",
       uri: "http://[2001:db8::1]:8080/upload?upload_id=1",
-      wantURL: "http://[2001:DB8::1]:8080/upload?upload_id=1",
-      wantHost: "[2001:DB8::1]:8080"
+      wantURL: "http://[2001:db8::1]:8080/upload?upload_id=1",
+      wantHost: "[2001:db8::1]:8080"
     ),
     SessionURISuccessCase(
       testDescription: "IPv6 HTTPS endpoint normalizes explicit :443",
@@ -720,11 +742,11 @@ import Testing
       wantBaseURL: "https://[2001:db8::1]:8443/prefix"
     ),
     IPv6EndpointCase(
-      testDescription: "preserves uppercase hex address",
+      testDescription: "normalizes uppercase hex address to lowercase",
       endpoint: "https://[2001:DB8::1]",
-      wantHost: "2001:DB8::1",
-      wantAuthority: "[2001:DB8::1]",
-      wantBaseURL: "https://[2001:DB8::1]"
+      wantHost: "2001:db8::1",
+      wantAuthority: "[2001:db8::1]",
+      wantBaseURL: "https://[2001:db8::1]"
     ),
     IPv6EndpointCase(
       testDescription: "IPv4-mapped IPv6 literal",
@@ -1039,19 +1061,19 @@ import Testing
       wantAuthority: "example.My-Universe.com",
       wantRoutingMode: .globalService("example")
     ),
-    // Locational and regional overrides match case-insensitively.
+    // Locational and regional overrides match case-insensitively and normalize host to lowercase.
     OverrideRoutingCase(
       testDescription: "uppercase GDU locational override pins to exact origin",
       endpoint: "https://US-CENTRAL1-EXAMPLE.googleapis.com",
       universeDomain: "googleapis.com",
-      wantAuthority: "US-CENTRAL1-EXAMPLE.googleapis.com",
+      wantAuthority: "us-central1-example.googleapis.com",
       wantRoutingMode: .exactOriginOnly
     ),
     OverrideRoutingCase(
       testDescription: "uppercase custom-universe locational override pins to exact origin",
       endpoint: "https://US-CENTRAL1-EXAMPLE.my-universe.com",
       universeDomain: "My-Universe.com",
-      wantAuthority: "US-CENTRAL1-EXAMPLE.my-universe.com",
+      wantAuthority: "us-central1-example.my-universe.com",
       wantRoutingMode: .exactOriginOnly
     ),
     OverrideRoutingCase(
