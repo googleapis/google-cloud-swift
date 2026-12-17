@@ -66,7 +66,8 @@ public struct ExternalAccountConfig: Sendable {
   /// Defines how the external subject token is supplied.
   ///
   /// Both `description` and `debugDescription` redact programmatic ``SubjectTokenProvider``
-  /// instances so custom provider secrets are not leaked via reflection.
+  /// instances and delegate to redacted descriptions for built-in credential sources so secrets
+  /// are not leaked via reflection.
   ///
   /// - Note: As Google Cloud APIs and client libraries evolve, new cases may be added to this
   ///   enumeration in minor or patch releases. Always handle unexpected cases using an `@unknown default:`
@@ -77,6 +78,9 @@ public struct ExternalAccountConfig: Sendable {
 
     /// The subject token is read from a local file on each refresh.
     case file(FileCredentialSource)
+
+    /// The subject token is fetched via HTTP `GET` from a configured endpoint on each refresh.
+    case url(URLCredentialSource)
 
     /// A textual representation of the credential source with sensitive values redacted.
     public var description: String {
@@ -90,6 +94,8 @@ public struct ExternalAccountConfig: Sendable {
         return "CredentialSource.programmatic(subjectTokenProvider: [redacted])"
       case .file(let source):
         return "CredentialSource.file(\(String(reflecting: source)))"
+      case .url(let source):
+        return "CredentialSource.url(\(String(reflecting: source)))"
       }
     }
   }
@@ -263,7 +269,7 @@ extension ExternalAccountConfig {
     }
   }
 
-  /// Specifies how a subject token is extracted from a credential source file.
+  /// Specifies how a subject token is extracted from a file or HTTP response body.
   ///
   /// - Note: As Google Cloud APIs and client libraries evolve, new cases may be added to this
   ///   enumeration in minor or patch releases. Always handle unexpected cases using an
@@ -302,6 +308,68 @@ extension ExternalAccountConfig {
       var copy = self
       try configure(&copy)
       return copy
+    }
+  }
+
+  /// Configuration for fetching a third-party subject token via HTTP `GET`.
+  ///
+  /// Common in Azure Instance Metadata Service (IMDS) and GitHub Actions OIDC flows. Both
+  /// `description` and `debugDescription` redact the URL and header values so bearer tokens,
+  /// signed query parameters, or authorization secrets are never leaked into logs.
+  public struct URLCredentialSource: Sendable, Hashable,
+    CustomStringConvertible, CustomDebugStringConvertible
+  {
+    /// The `http` or `https` endpoint URL from which to fetch the subject token.
+    public var url: URL
+
+    /// Optional HTTP headers attached to the subject token `GET` request (for example,
+    /// `["Metadata": "True"]` for Azure IMDS or `["Authorization": "Bearer ..."]` for GitHub
+    /// Actions OIDC).
+    public var headers: [String: String] = [:]
+
+    /// The format used to extract the subject token from the HTTP response body
+    /// (defaults to `.text`).
+    public var format: CredentialSourceFormat = .text
+
+    /// Initializes a URL-sourced credential configuration.
+    ///
+    /// - Parameter url: The `http` or `https` endpoint URL supplying the subject token.
+    public init(url: URL) {
+      self.url = url
+    }
+
+    /// Configures optional properties of `URLCredentialSource` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout URLCredentialSource) throws -> Void) rethrows
+      -> URLCredentialSource
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+
+    /// A textual representation of the URL credential source with sensitive values redacted.
+    ///
+    /// Both `description` and `debugDescription` are explicitly implemented to prevent Swift's
+    /// default struct mirror reflection from leaking bearer tokens, header secrets, or URL
+    /// secrets.
+    public var description: String {
+      debugDescription
+    }
+
+    /// A debug textual representation of the URL credential source with sensitive values redacted.
+    public var debugDescription: String {
+      let headersDesc: String
+      if headers.isEmpty {
+        headersDesc = "[:]"
+      } else {
+        let pairs = headers.keys.sorted().map {
+          "\(String(reflecting: $0)): \"[redacted]\""
+        }.joined(separator: ", ")
+        headersDesc = "[\(pairs)]"
+      }
+      return "URLCredentialSource(url: \"[redacted]\", "
+        + "headers: \(headersDesc), format: \(String(reflecting: format)))"
     }
   }
 

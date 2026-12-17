@@ -17,6 +17,7 @@ import GoogleAuth
 import GoogleCloudTestHelpers
 @_spi(GoogleCloudInternal) import GoogleGax
 import GoogleIAMCredentialsV1
+import NIOHTTP1
 import Testing
 
 private struct StaticSubjectTokenProvider: SubjectTokenProvider {
@@ -324,6 +325,92 @@ struct ExternalAccountIntegrationTests {
 
     try await verifyAccessTokenHeaders(credentials)
     try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Exchanges URL-sourced JSON OIDC token via STS and verifies BigQuery API access",
+    .enabled(if: googleOIDCIntegrationEnabled()),
+    arguments: [false, true]
+  )
+  func testURLSourcedJSON(withImpersonation: Bool) async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+    let responseBody = try JSONEncoder().encode(["id_token": idToken])
+
+    try await CaptureServer.withServer(
+      handler: { request in
+        guard request.method == .GET,
+          request.uri == "/source_token",
+          request.headers.first(name: "Metadata") == "True"
+        else {
+          return CaptureServer.Response(status: .unauthorized)
+        }
+        return CaptureServer.Response(
+          status: .ok,
+          headers: HTTPHeaders([("Content-Type", "application/json")]),
+          body: responseBody
+        )
+      }
+    ) { server in
+      let config = ExternalAccountConfig(
+        credentialSource: .url(
+          .init(url: URL(string: server.url("/source_token"))!).with {
+            $0.headers = ["Metadata": "True"]
+            $0.format = .json(subjectTokenFieldName: "id_token")
+          }
+        ),
+        audience: audience,
+        subjectTokenType: .jwt
+      ).with {
+        if withImpersonation {
+          $0.serviceAccountImpersonation = .init(target: .principal(targetEmail))
+        }
+      }
+      let credentials = try Credentials(configuration: .externalAccount(config))
+
+      try await verifyAccessTokenHeaders(credentials)
+      try await verifyBigQueryDatasetsAccess(credentials, project: project)
+      #expect(server.requests.count == 1)
+    }
+  }
+
+  @Test(
+    "Exchanges URL-sourced plain text OIDC token via STS and verifies BigQuery API access",
+    .enabled(if: googleOIDCIntegrationEnabled())
+  )
+  func testURLSourcedText() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+    let responseBody = Data("\(idToken)\n".utf8)
+
+    try await CaptureServer.withServer(
+      handler: { request in
+        guard request.method == .GET, request.uri == "/token" else {
+          return CaptureServer.Response(status: .notFound)
+        }
+        return CaptureServer.Response(
+          status: .ok,
+          headers: HTTPHeaders([("Content-Type", "text/plain")]),
+          body: responseBody
+        )
+      }
+    ) { server in
+      let config = ExternalAccountConfig(
+        credentialSource: .url(.init(url: URL(string: server.url("/token"))!)),
+        audience: audience,
+        subjectTokenType: .jwt
+      )
+      let credentials = try Credentials(configuration: .externalAccount(config))
+
+      try await verifyAccessTokenHeaders(credentials)
+      try await verifyBigQueryDatasetsAccess(credentials, project: project)
+      #expect(server.requests.count == 1)
+    }
   }
 
   @Test(

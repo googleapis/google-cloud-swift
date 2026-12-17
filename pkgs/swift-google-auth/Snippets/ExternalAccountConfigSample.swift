@@ -90,6 +90,23 @@ func configureExternalAccountCredentials(
     subjectTokenType: .jwt
   )
   _ = try Credentials(configuration: .externalAccount(fileConfig))
+
+  // URL-sourced credentials (for example, Azure IMDS returning a JSON token payload):
+  if let imdsURL = URL(
+    string: "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01"
+  ) {
+    let urlConfig = ExternalAccountConfig(
+      credentialSource: .url(
+        .init(url: imdsURL).with {
+          $0.headers = ["Metadata": "True"]
+          $0.format = .json(subjectTokenFieldName: "access_token")
+        }
+      ),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+    _ = try Credentials(configuration: .externalAccount(urlConfig))
+  }
 }
 // snippet.hide
 
