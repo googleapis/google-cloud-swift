@@ -318,4 +318,74 @@ import Testing
     #expect(dict[d1] == "second")
     #expect(dict[d3] == "third")
   }
+
+  @Test(
+    "Duration from Swift.Duration",
+    arguments: [
+      (Duration.zero, Int64(0), Int32(0)),
+      (Duration.seconds(42), Int64(42), Int32(0)),
+      (Duration.seconds(-42), Int64(-42), Int32(0)),
+      (Duration.seconds(1) + .milliseconds(500), Int64(1), Int32(500_000_000)),
+      (Duration.seconds(-1) - .milliseconds(500), Int64(-1), Int32(-500_000_000)),
+      (Duration.milliseconds(-500), Int64(0), Int32(-500_000_000)),
+      (Duration.seconds(-1) + .milliseconds(250), Int64(0), Int32(-750_000_000)),
+      (Duration.nanoseconds(1), Int64(0), Int32(1)),
+      (Duration.nanoseconds(-1), Int64(0), Int32(-1)),
+      // Sub-nanosecond attoseconds truncate toward zero.
+      (Duration(secondsComponent: 0, attosecondsComponent: 1), Int64(0), Int32(0)),
+      (Duration(secondsComponent: 0, attosecondsComponent: -1), Int64(0), Int32(0)),
+      (Duration(secondsComponent: 0, attosecondsComponent: 999_999_999), Int64(0), Int32(0)),
+      (Duration(secondsComponent: 0, attosecondsComponent: -999_999_999), Int64(0), Int32(0)),
+      (Duration(secondsComponent: 1, attosecondsComponent: 1_500_000_000), Int64(1), Int32(1)),
+      (Duration(secondsComponent: -1, attosecondsComponent: -1_500_000_000), Int64(-1), Int32(-1)),
+      (Duration(secondsComponent: -1, attosecondsComponent: 1), Int64(0), Int32(-999_999_999)),
+      // Exact valid range boundaries.
+      (
+        Duration(
+          secondsComponent: GoogleWKT.WKTDuration.maxSeconds,
+          attosecondsComponent: 999_999_999_999_999_999
+        ),
+        GoogleWKT.WKTDuration.maxSeconds,
+        GoogleWKT.WKTDuration.maxNanos
+      ),
+      (
+        Duration(
+          secondsComponent: GoogleWKT.WKTDuration.minSeconds,
+          attosecondsComponent: -999_999_999_999_999_999
+        ),
+        GoogleWKT.WKTDuration.minSeconds,
+        GoogleWKT.WKTDuration.minNanos
+      ),
+    ])
+  func initFromSwiftDuration(_ args: (Duration, Int64, Int32)) throws {
+    let got = try GoogleWKT.WKTDuration(args.0)
+    #expect(got.seconds == args.1)
+    #expect(got.nanos == args.2)
+  }
+
+  @Test(
+    "Duration from out-of-range Swift.Duration throws outOfRange",
+    arguments: [
+      Duration(secondsComponent: GoogleWKT.WKTDuration.maxSeconds + 1, attosecondsComponent: 0),
+      Duration(secondsComponent: GoogleWKT.WKTDuration.minSeconds - 1, attosecondsComponent: 0),
+      Duration(
+        secondsComponent: GoogleWKT.WKTDuration.maxSeconds,
+        attosecondsComponent: 1_000_000_000_000_000_000
+      ),
+      Duration(
+        secondsComponent: GoogleWKT.WKTDuration.minSeconds,
+        attosecondsComponent: -1_000_000_000_000_000_000
+      ),
+      Duration(secondsComponent: Int64.max, attosecondsComponent: 0),
+      Duration(secondsComponent: Int64.min, attosecondsComponent: 0),
+      Duration(secondsComponent: Int64.max, attosecondsComponent: 1_000_000_000_000_000_000),
+      Duration(secondsComponent: Int64.min, attosecondsComponent: -1_000_000_000_000_000_000),
+      Duration(attoseconds: Int128.max),
+      Duration(attoseconds: Int128.min),
+    ])
+  func initFromSwiftDurationOutOfRange(_ duration: Duration) {
+    #expect(throws: GoogleWKT.WKTDurationError.outOfRange) {
+      try GoogleWKT.WKTDuration(duration)
+    }
+  }
 }
