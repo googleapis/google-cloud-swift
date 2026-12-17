@@ -12,38 +12,80 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import class AsyncHTTPClient.HTTPClient
-import struct AsyncHTTPClient.HTTPClientRequest
-import struct AsyncHTTPClient.HTTPClientResponse
+import AsyncHTTPClient
 @_spi(GoogleCloudInternal) import GoogleGax
-import struct NIOCore.TimeAmount
+import Synchronization
 
-/// Owns a dedicated `AsyncHTTPClient.HTTPClient` instance (and its underlying connection pool) on
-/// the shared `HTTPClient.defaultEventLoopGroup`, shutting it down asynchronously on `deinit`.
+/// Owns a connection-pool slot backed by a recyclable ``ManagedHTTPClient``.
 ///
-/// Automatic HTTP 3xx redirect following is explicitly disabled (`redirectConfiguration: .disallow`)
-/// so unvalidated cross-origin redirects or scheme downgrades cannot forward sensitive headers
-/// (such as CSEK `x-goog-encryption-key` or `x-goog-api-key`) or upload payloads, and so Cloud
-/// Storage `308 Resume Incomplete` responses—even when echoing a `Location` header—are delivered
-/// directly to `StorageClient` rather than interpreted as RFC 7538 `308 Permanent Redirect`.
+/// The `StorageClient` connection pool consists of elements of this type. On stall, each slot
+/// swaps in a fresh ``ManagedHTTPClient`` generation under a cooldown while in-flight sibling
+/// streams retain and drain prior generations via ``RetainingResponseBody``. See
+/// `doc/design/storage_timeouts_design.md` ("Recycling Sticky Connections") and
+/// `doc/design/storage_timeouts_spec.md` (Section 7) for details.
+///
+/// Automatic HTTP 3xx redirect following is disabled (`redirectConfiguration: .disallow`) so
+/// sensitive headers and `308 Resume Incomplete` responses stay on the intended origin.
 final class StorageHTTPClientHolder: _HTTPClientProtocol, Sendable {
-  let inner = AsyncHTTPClient.HTTPClient(
-    configuration: .init(redirectConfiguration: .disallow)
-  )
+  private struct State: Sendable {
+    var generation: UInt64 = 0
+    var client: ManagedHTTPClient
+    var lastRecycledAt: ContinuousClock.Instant? = nil
+  }
 
-  deinit {
-    let copy = self.inner
-    Task {
-      do {
-        try await copy.shutdown()
-      } catch {
-        // Ignore shutdown failures during deinitialization.
-      }
-    }
+  private let state: Mutex<State>
+  private let makeClient: @Sendable () -> ManagedHTTPClient
+  private let recycleCooldown: Duration
+  private let clock: any StorageClock
+
+  convenience init() {
+    self.init(makeClient: { ManagedHTTPClient() })
+  }
+
+  init(
+    recycleCooldown: Duration = .seconds(5),
+    clock: any StorageClock = SystemStorageClock(),
+    makeClient: @escaping @Sendable () -> ManagedHTTPClient
+  ) {
+    self.makeClient = makeClient
+    self.recycleCooldown = recycleCooldown
+    self.clock = clock
+    self.state = Mutex(State(client: makeClient()))
+  }
+
+  var currentGeneration: UInt64 {
+    state.withLock { $0.generation }
   }
 
   @concurrent
   func execute(request: HTTPClientRequest, timeout: Duration) async throws -> HTTPClientResponse {
-    try await self.inner.execute(request, timeout: .init(timeout), logger: nil)
+    let (generation, client) = state.withLock { ($0.generation, $0.client) }
+    StorageAttemptContext.current?.register { [weak self] in
+      self?.recycleIfCurrent(generation: generation)
+    }
+    let response = try await client.execute(request: request, timeout: timeout)
+    return HTTPClientResponse(
+      version: response.version,
+      status: response.status,
+      headers: response.headers,
+      body: .stream(RetainingResponseBody(body: response.body, client: client)),
+      history: response.history
+    )
+  }
+
+  func recycleIfCurrent(generation: UInt64) {
+    let now = clock.now()
+    let oldClient: ManagedHTTPClient? = state.withLock { state in
+      guard state.generation == generation else { return nil }
+      if let lastRecycledAt = state.lastRecycledAt, now < lastRecycledAt + recycleCooldown {
+        return nil
+      }
+      let old = state.client
+      state.client = makeClient()
+      state.generation &+= 1
+      state.lastRecycledAt = now
+      return old
+    }
+    _ = oldClient
   }
 }
