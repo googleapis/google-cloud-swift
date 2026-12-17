@@ -26,7 +26,7 @@ struct ExchangeTokenRequest: Sendable {
   let audience: String?
   /// The OAuth scopes requested for the exchanged token.
   let scopes: [String]
-  /// The user project used for workforce pool billing and quota attribution (`x-goog-user-project`).
+  /// Optional user project ID sent in STS `options={"userProject": ...}` for workforce pools.
   let workforcePoolUserProject: String?
   /// Optional client authentication credentials when exchanging client-authenticated tokens via Basic Auth.
   let clientAuthentication: ClientAuthentication?

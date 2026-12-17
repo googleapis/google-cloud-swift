@@ -208,7 +208,10 @@ struct ImpersonatedCredentials: CredentialsProvider, AccessTokenProvider, Sendab
         "Impersonated token lifetime must be between 1 and 43200 seconds"
       )
     }
-    let lifetimeDuration = try WKTDuration(seconds: lifetime.components.seconds)
+    let lifetimeDuration = try WKTDuration(
+      seconds: lifetime.components.seconds,
+      nanos: Int32(lifetime.components.attoseconds / 1_000_000_000)
+    )
 
     if let universeDomainOverride, sourceCredentials is UserCredentials {
       try UserCredentials.validateUniverseDomain(universeDomainOverride)

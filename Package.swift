@@ -191,6 +191,7 @@ let package = Package(
       name: "Auth",
       dependencies: [
         .product(name: "GoogleAuth", package: "swift-google-auth"),
+        .product(name: "GoogleGax", package: "swift-google-gax"),
         .product(name: "GoogleIAMCredentialsV1", package: "swift-google-iam-credentials-v1"),
         "GoogleCloudTestHelpers",
       ],

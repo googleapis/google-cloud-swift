@@ -83,4 +83,152 @@ import Testing
     #expect(credentials.accessTokenProvider != nil)
     #expect(try await credentials.universeDomain() == customUniverse)
   }
+
+  @Test func configuresPrincipalServiceAccountImpersonationAndQuotaProject() async throws {
+    let mock = MockSubjectTokenProvider(token: "decorated-subject-token")
+    let customUniverse = "apis-tpclp.goog"
+
+    let principalImpersonation = ExternalAccountConfig.ServiceAccountImpersonation(
+      target: .principal("workload-sa@my-project.iam.gserviceaccount.com")
+    ).with {
+      $0.delegates = ["delegate@my-project.iam.gserviceaccount.com"]
+      $0.lifetime = .seconds(1800)
+    }
+
+    switch principalImpersonation.target {
+    case .principal(let principal):
+      #expect(principal == "workload-sa@my-project.iam.gserviceaccount.com")
+    case .url:
+      Issue.record("Expected principal target")
+    @unknown default:
+      Issue.record("Unexpected target case")
+    }
+    #expect(principalImpersonation.delegates == ["delegate@my-project.iam.gserviceaccount.com"])
+    #expect(principalImpersonation.lifetime == .seconds(1800))
+
+    let principalConfig = ExternalAccountConfig(
+      credentialSource: .programmatic(subjectTokenProvider: mock),
+      audience:
+        "//iam.\(customUniverse)/projects/123/locations/global/workloadIdentityPools/pool/providers/prov",
+      subjectTokenType: .idToken
+    ).with {
+      $0.quotaProjectID = "billing-project"
+      $0.universeDomain = customUniverse
+      $0.serviceAccountImpersonation = principalImpersonation
+    }
+    #expect(principalConfig.quotaProjectID == "billing-project")
+    #expect(principalConfig.serviceAccountImpersonation == principalImpersonation)
+
+    let principalCreds = try Credentials(configuration: .externalAccount(principalConfig))
+    #expect(principalCreds.accessTokenProvider != nil)
+    #expect(try await principalCreds.universeDomain() == customUniverse)
+  }
+
+  @Test func configuresURLServiceAccountImpersonation() async throws {
+    let mock = MockSubjectTokenProvider(token: "decorated-subject-token")
+    let customUniverse = "apis-tpclp.goog"
+    let fixedURL = try #require(
+      URL(
+        string:
+          "https://iamcredentials.\(customUniverse)/v1/projects/-/serviceAccounts/workload-sa@my-project.iam.gserviceaccount.com:generateAccessToken"
+      )
+    )
+    let urlImpersonation = ExternalAccountConfig.ServiceAccountImpersonation(target: .url(fixedURL))
+    switch urlImpersonation.target {
+    case .url(let url):
+      #expect(url == fixedURL)
+    case .principal:
+      Issue.record("Expected url target")
+    @unknown default:
+      Issue.record("Unexpected target case")
+    }
+
+    let urlConfig = ExternalAccountConfig(
+      credentialSource: .programmatic(subjectTokenProvider: mock),
+      audience:
+        "//iam.\(customUniverse)/projects/123/locations/global/workloadIdentityPools/pool/providers/prov",
+      subjectTokenType: .idToken
+    ).with {
+      $0.universeDomain = customUniverse
+      $0.serviceAccountImpersonation = urlImpersonation
+    }
+    let urlCreds = try Credentials(configuration: .externalAccount(urlConfig))
+    #expect(urlCreds.accessTokenProvider != nil)
+    #expect(try await urlCreds.universeDomain() == customUniverse)
+  }
+
+  @Test func constructsAndMutatesServiceAccountImpersonationFromTarget() throws {
+    let fixedURL = try #require(
+      URL(
+        string:
+          "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/workload-sa@my-project.iam.gserviceaccount.com:generateAccessToken"
+      )
+    )
+    let targetValue: ExternalAccountConfig.ServiceAccountImpersonation.Target = .principal(
+      "initial-sa@my-project.iam.gserviceaccount.com"
+    )
+    let fromTarget = ExternalAccountConfig.ServiceAccountImpersonation(target: targetValue).with {
+      $0.target = .url(fixedURL)
+    }
+    let expected = ExternalAccountConfig.ServiceAccountImpersonation(target: .url(fixedURL))
+    #expect(fromTarget == expected)
+    #expect(Set([fromTarget, expected]).count == 1)
+  }
+
+  @Test func mutatesExternalAccountConfigPropertiesWithFluentBuilder() {
+    let firstProvider = MockSubjectTokenProvider(token: "first")
+    let secondProvider = MockSubjectTokenProvider(token: "second")
+    let initialAudience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p1/providers/p1"
+    let updatedAudience =
+      "//iam.googleapis.com/projects/456/locations/global/workloadIdentityPools/p2/providers/p2"
+
+    let mutatedConfig = ExternalAccountConfig(
+      credentialSource: .programmatic(subjectTokenProvider: firstProvider),
+      audience: initialAudience,
+      subjectTokenType: .idToken
+    ).with {
+      $0.credentialSource = .programmatic(subjectTokenProvider: secondProvider)
+      $0.audience = updatedAudience
+      $0.subjectTokenType = .jwt
+    }
+    #expect(mutatedConfig.audience == updatedAudience)
+    #expect(mutatedConfig.subjectTokenType == .jwt)
+  }
+
+  @Test func redactsProgrammaticSubjectTokenProviderInDescriptions() throws {
+    let secret = "super-secret-subject-token"
+    let secretProvider = MockSubjectTokenProvider(token: secret)
+    let source = ExternalAccountConfig.CredentialSource.programmatic(
+      subjectTokenProvider: secretProvider
+    )
+    let directConfig = ExternalAccountConfig(
+      credentialSource: source,
+      audience:
+        "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/id",
+      subjectTokenType: .jwt
+    )
+    let impersonatedConfig = directConfig.with {
+      $0.serviceAccountImpersonation = .init(
+        target: .principal("workload-sa@my-project.iam.gserviceaccount.com")
+      )
+    }
+    let directCreds = try Credentials(configuration: .externalAccount(directConfig))
+    let impersonatedCreds = try Credentials(configuration: .externalAccount(impersonatedConfig))
+
+    let outputs = [
+      String(describing: source),
+      String(reflecting: source),
+      String(describing: directConfig),
+      String(reflecting: directConfig),
+      String(describing: directCreds),
+      String(reflecting: directCreds),
+      String(describing: impersonatedCreds),
+      String(reflecting: impersonatedCreds),
+    ]
+    for output in outputs {
+      #expect(!output.contains(secret))
+      #expect(output.contains("[redacted]"))
+    }
+  }
 }
