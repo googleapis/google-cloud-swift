@@ -26,11 +26,13 @@ struct FixedEndpoint: Sendable, Equatable {
   /// `nil` `queryItems`.
   let baseURL: URLComponents
 
-  /// Validated target hostname or unbracketed IP address (for example, `"::1"` for
-  /// `"http://[::1]:8080"`), suitable for socket and DNS resolvers.
+  /// Validated target hostname or unbracketed IP address normalized to ASCII lowercase (for
+  /// example, `"::1"` for `"http://[::1]:8080"` or `"storage.tpc.example"` for
+  /// `"https://STORAGE.TPC.EXAMPLE"`), suitable for socket and DNS resolvers.
   let host: String
 
-  /// RFC 3986 URI host preserving brackets for IPv6 literals (for example, `"[::1]"`).
+  /// RFC 3986 URI host normalized to ASCII lowercase and preserving brackets for IPv6 literals
+  /// (for example, `"[::1]"`).
   let uriHost: String
 
   /// Whether this endpoint includes a non-root base path prefix (for example, `"/prefix"`).
@@ -93,6 +95,7 @@ struct FixedEndpoint: Sendable, Equatable {
       throw ClientError.invalidEndpoint(rawEndpoint)
     }
     parsed.scheme = scheme
+    parsed.percentEncodedHost = parsedHost.uriHost
     parsed.queryItems = nil
     var basePath = parsed.percentEncodedPath
     while basePath.hasSuffix("/") {
@@ -120,7 +123,7 @@ struct FixedEndpoint: Sendable, Equatable {
 
   /// Extracts and validates the target host from `components`, returning both the unbracketed
   /// `host` (for socket/DNS resolvers) and the RFC 3986 `uriHost` (bracketed for IPv6 literals,
-  /// for HTTP `Host` and gRPC `:authority`).
+  /// for HTTP `Host` and gRPC `:authority`), both normalized to ASCII lowercase per RFC 3986.
   static func parseHost(
     from components: URLComponents
   ) -> (host: String, uriHost: String)? {
@@ -147,12 +150,24 @@ struct FixedEndpoint: Sendable, Equatable {
       guard isValidIPv6Literal(inner) else {
         return nil
       }
-      return (host: inner, uriHost: "[\(inner)]")
+      let lowered = asciiLowercased(inner)
+      return (host: lowered, uriHost: "[\(lowered)]")
     }
     guard encodedHost == rawHost else {
       return nil
     }
-    return (host: rawHost, uriHost: rawHost)
+    let lowered = asciiLowercased(rawHost)
+    return (host: lowered, uriHost: lowered)
+  }
+
+  /// Normalizes ASCII uppercase bytes (`A`–`Z`) to lowercase (`a`–`z`) per RFC 3986 §6.2.2.1.
+  private static func asciiLowercased(_ value: String) -> String {
+    String(
+      decoding: value.utf8.map { byte in
+        (byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "Z")) ? byte &+ 32 : byte
+      },
+      as: UTF8.self
+    )
   }
 
   /// Returns `true` when `candidate` is a valid, unbracketed RFC 4291 IPv6 address literal

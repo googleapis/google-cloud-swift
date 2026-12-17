@@ -115,7 +115,7 @@ final class MockRegistry: _HTTPClientProtocol, @unchecked Sendable {
   private var requests: [RecordedRequest] = []
 
   static func create() -> MockRegistry {
-    let id = "test-" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+    let id = "test-" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
     return MockRegistry(id: id)
   }
 
