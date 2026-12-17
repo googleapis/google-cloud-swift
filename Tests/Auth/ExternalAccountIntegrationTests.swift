@@ -75,6 +75,21 @@ private func appleIDIntegrationEnabled() -> Bool {
 
 @Suite("External Account (BYOID) Integration Tests")
 struct ExternalAccountIntegrationTests {
+  private func makeTempFileURL(prefix: String) -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent(
+      "swift-auth-it-\(prefix)-\(UUID().uuidString)"
+    )
+  }
+
+  private func writeOwnerOnlyTempFile(_ data: Data, to url: URL) throws {
+    let created = FileManager.default.createFile(
+      atPath: url.path,
+      contents: data,
+      attributes: [.posixPermissions: 0o600]
+    )
+    try #require(created, "Failed to create temporary token file at \(url.path)")
+  }
+
   private func fetchGoogleOIDCSubjectToken(
     env: [String: String],
     audience: String
@@ -249,6 +264,66 @@ struct ExternalAccountIntegrationTests {
     let credentials = try Credentials(configuration: .externalAccount(config))
 
     try await verifyAccessTokenHeaders(credentials, expectedQuotaProject: quotaProject)
+  }
+
+  @Test(
+    "Exchanges file-sourced text OIDC token via STS and verifies BigQuery API access",
+    .enabled(if: googleOIDCIntegrationEnabled()),
+    arguments: [false, true]
+  )
+  func testFileSourcedText(withImpersonation: Bool) async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let tokenFileURL = makeTempFileURL(prefix: "file-text")
+    defer { try? FileManager.default.removeItem(at: tokenFileURL) }
+    try writeOwnerOnlyTempFile(Data("\(idToken)\n".utf8), to: tokenFileURL)
+
+    let config = ExternalAccountConfig(
+      credentialSource: .file(.init(path: tokenFileURL.path)),
+      audience: audience,
+      subjectTokenType: .jwt
+    ).with {
+      if withImpersonation {
+        $0.serviceAccountImpersonation = .init(target: .principal(targetEmail))
+      }
+    }
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Exchanges file-sourced JSON OIDC token via STS and verifies BigQuery API access",
+    .enabled(if: googleOIDCIntegrationEnabled())
+  )
+  func testFileSourcedJSON() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let tokenFileURL = makeTempFileURL(prefix: "file-json")
+    defer { try? FileManager.default.removeItem(at: tokenFileURL) }
+    try writeOwnerOnlyTempFile(try JSONEncoder().encode(["id_token": idToken]), to: tokenFileURL)
+
+    let config = ExternalAccountConfig(
+      credentialSource: .file(
+        .init(path: tokenFileURL.path).with {
+          $0.format = .json(subjectTokenFieldName: "id_token")
+        }
+      ),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
   }
 
   @Test(

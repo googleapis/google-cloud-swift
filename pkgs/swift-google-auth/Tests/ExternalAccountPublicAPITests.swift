@@ -231,4 +231,65 @@ import Testing
       #expect(output.contains("[redacted]"))
     }
   }
+
+  @Test func saml2SubjectTokenTypeRawValueAndHashable() {
+    let saml2 = ExternalAccountConfig.SubjectTokenType.saml2
+    #expect(saml2.rawValue == "urn:ietf:params:oauth:token-type:saml2")
+    #expect(saml2 == ExternalAccountConfig.SubjectTokenType(rawValue: saml2.rawValue))
+    #expect(Set([saml2, .jwt, .idToken]).count == 3)
+  }
+
+  @Test func fileCredentialSourcePublicAPIAndFormatErgonomics() async throws {
+    let initial = ExternalAccountConfig.FileCredentialSource(
+      path: "/var/run/secrets/tokens/initial"
+    )
+    #expect(initial.format == .text)
+    let fileSource = initial.with {
+      $0.path = "/var/run/secrets/tokens/gcp-ksa"
+      $0.format = .json(subjectTokenFieldName: "id_token")
+    }
+    let expected = ExternalAccountConfig.FileCredentialSource(
+      path: "/var/run/secrets/tokens/gcp-ksa"
+    ).with {
+      $0.format = .json(subjectTokenFieldName: "id_token")
+    }
+    #expect(fileSource == expected)
+    #expect(Set([fileSource, expected]).count == 1)
+    #expect(fileSource != initial)
+    #expect(Set([fileSource.format, .text]).count == 2)
+
+    switch fileSource.format {
+    case .json(let fieldName):
+      #expect(fieldName == "id_token")
+    case .text:
+      Issue.record("Expected JSON format")
+    @unknown default:
+      Issue.record("Unexpected format case")
+    }
+
+    let wrappedFileSource = ExternalAccountConfig.CredentialSource.file(fileSource)
+    #expect(String(describing: wrappedFileSource).contains("/var/run/secrets/tokens/gcp-ksa"))
+    #expect(String(reflecting: wrappedFileSource).contains("CredentialSource.file("))
+    switch wrappedFileSource {
+    case .file(let source):
+      #expect(source == fileSource)
+    case .programmatic:
+      Issue.record("Expected file credential source")
+    @unknown default:
+      Issue.record("Unexpected credential source case")
+    }
+
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/pool/providers/prov"
+    let fileConfig = ExternalAccountConfig(
+      credentialSource: wrappedFileSource,
+      audience: audience,
+      subjectTokenType: .saml2
+    )
+    let fileCreds = try Credentials(configuration: .externalAccount(fileConfig))
+    #expect(fileCreds.accessTokenProvider != nil)
+    #expect(String(describing: fileCreds).contains("/var/run/secrets/tokens/gcp-ksa"))
+    #expect(String(reflecting: fileCreds).contains("/var/run/secrets/tokens/gcp-ksa"))
+    #expect(try await fileCreds.universeDomain() == Credentials.defaultUniverseDomain)
+  }
 }
