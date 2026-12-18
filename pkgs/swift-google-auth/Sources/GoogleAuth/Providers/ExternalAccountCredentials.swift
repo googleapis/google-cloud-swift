@@ -319,7 +319,8 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     config: ExternalAccountConfig,
     environment: [String: String] = ProcessInfo.processInfo.environment,
     retryConfiguration: RetryConfiguration? = nil,
-    httpClient: AuthHTTPClient = AuthHTTPClient()
+    httpClient: AuthHTTPClient = AuthHTTPClient(),
+    baseTLSConfiguration: TLSConfiguration = .makeClientConfiguration()
   ) throws {
     try self.init(
       credentialSource: config.credentialSource,
@@ -334,7 +335,8 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       universeDomain: config.universeDomain,
       environment: environment,
       retryConfiguration: retryConfiguration,
-      httpClient: httpClient
+      httpClient: httpClient,
+      baseTLSConfiguration: baseTLSConfiguration
     )
   }
 
@@ -354,7 +356,10 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   ///   - environment: Environment variable dictionary (defaults to `ProcessInfo.processInfo.environment`).
   ///   - retryConfiguration: Optional retry policy configuration.
   ///   - httpClient: HTTP client instance.
-  /// - Throws: `CredentialsError.parseError` if parameters are invalid.
+  ///   - baseTLSConfiguration: Base client `TLSConfiguration` used for mTLS certificate sources.
+  /// - Throws: `CredentialsError.parseError` if parameters are invalid, or
+  ///   `CredentialsError.credentialsNotFound` if a certificate source using `.defaultConfiguration`
+  ///   cannot resolve a certificate configuration path from `environment`.
   init(
     credentialSource: ExternalAccountConfig.CredentialSource,
     audience: String,
@@ -368,7 +373,8 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     universeDomain: String? = nil,
     environment: [String: String] = ProcessInfo.processInfo.environment,
     retryConfiguration: RetryConfiguration? = nil,
-    httpClient: AuthHTTPClient = AuthHTTPClient()
+    httpClient: AuthHTTPClient = AuthHTTPClient(),
+    baseTLSConfiguration: TLSConfiguration = .makeClientConfiguration()
   ) throws {
     let subjectTokenSource: ExternalAccountTokenProvider.SubjectTokenSource
     let redactedSubjectTokenProviderDescription: String
@@ -406,6 +412,35 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
         httpClient: httpClient
       )
       subjectTokenSource = .standard(provider)
+      redactedSubjectTokenProviderDescription = String(reflecting: provider)
+    case let .certificate(certificateSource):
+      let configPath: String
+      switch certificateSource.configurationSource {
+      case .defaultConfiguration:
+        guard let defaultPath = resolveWellKnownCertificateConfigPath(environment: environment)
+        else {
+          #if os(Windows)
+            throw CredentialsError.credentialsNotFound(
+              "Could not resolve default workload certificate configuration path; "
+                + "set GOOGLE_API_CERTIFICATE_CONFIG, CLOUDSDK_CONFIG, or APPDATA"
+            )
+          #else
+            throw CredentialsError.credentialsNotFound(
+              "Could not resolve default workload certificate configuration path; "
+                + "set GOOGLE_API_CERTIFICATE_CONFIG, CLOUDSDK_CONFIG, or HOME"
+            )
+          #endif
+        }
+        configPath = defaultPath
+      case let .file(path):
+        configPath = path
+      }
+      let provider = try CertificateSubjectTokenProvider(
+        configPath: configPath,
+        trustChainPath: certificateSource.trustChainPath,
+        baseTLSConfiguration: baseTLSConfiguration
+      )
+      subjectTokenSource = .mtls(provider)
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
     }
 

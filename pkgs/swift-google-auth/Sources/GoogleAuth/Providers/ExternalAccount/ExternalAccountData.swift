@@ -13,7 +13,6 @@
 // limitations under the License.
 
 import Foundation
-import GoogleWKT
 
 /// Decodable representation of an [AIP-4117](https://google.aip.dev/auth/4117)
 /// `"type": "external_account"` JSON credential configuration file.
@@ -43,6 +42,19 @@ struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
     }
   }
 
+  /// X.509 certificate (mTLS) configuration inside `credential_source.certificate`.
+  struct CertificateInfo: Sendable, Decodable {
+    let useDefaultCertificateConfig: Bool?
+    let certificateConfigLocation: String?
+    let trustChainPath: String?
+
+    enum CodingKeys: String, CodingKey {
+      case useDefaultCertificateConfig = "use_default_certificate_config"
+      case certificateConfigLocation = "certificate_config_location"
+      case trustChainPath = "trust_chain_path"
+    }
+  }
+
   /// Raw `credential_source` object from an external account JSON file.
   ///
   /// Primary source discriminators (`environment_id`, `certificate`, `file`, and standalone `url`)
@@ -60,7 +72,7 @@ struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
     let regionURL: String?
     let regionalCredVerificationURL: String?
     let imdsV2SessionTokenURL: String?
-    let certificate: WKTStruct?
+    let certificate: CertificateInfo?
 
     enum CodingKeys: String, CodingKey {
       case file

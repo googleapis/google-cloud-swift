@@ -6,7 +6,7 @@ Customers running Swift services outside Google Cloud, such as on AWS, Azure, Ku
 
 ### Non-Goals
 
-- **Certificate-based (X.509 / mTLS) authentication:** Supporting mutual TLS client certificates as an external credential source is out of scope.
+- **Enterprise Certificate Proxy (ECP) authentication:** Hardware/keychain certificate proxies (`pkcs11`, `macos_keychain`, `windows_store`, `libs`) are out of scope (file-based workload X.509 mTLS certificates via `cert_configs.workload` are supported per [#1811](https://github.com/googleapis/google-cloud-swift/issues/1811)).
 - **External account authorized user credentials:** Three-legged OAuth refresh tokens for interactive workforce users are a separate credential type and out of scope here.
 - **Interactive prompts for external commands:** Running external credential commands in interactive mode, along with interactive timeouts and token revocation, is out of scope.
 - **Trust Boundary and Regional Access Boundary lookups:** Fetching and enforcing access-boundary rules that restrict tokens to specific cloud resource hierarchies belongs in a separate cross-provider design.
@@ -27,7 +27,7 @@ flowchart LR
     IAM --> Out
 ```
 
-We support five ways to obtain the third-party token: a caller-supplied callback, a local file, an HTTP endpoint, AWS credentials, or an external executable command. All five work across custom Google Cloud deployments and honor project-level billing attribution.
+We support six ways to obtain the third-party token: a caller-supplied callback, a local file, an HTTP endpoint, AWS credentials, an external executable command, or an X.509 workload certificate chain exchanged over mutual TLS. All six work across custom Google Cloud deployments and honor project-level billing attribution.
 
 ## Background
 
@@ -50,7 +50,7 @@ We organize the design in the order a request moves through `GoogleAuth`, starti
 
 External account credentials are easy to misconfigure if callers can combine conflicting options. We extend `ExternalAccountConfig` with typed structs and enums so invalid combinations cannot be represented in Swift.
 
-Each new credential source wraps its settings in a dedicated struct—`FileCredentialSource`, `URLCredentialSource`, `AWSCredentialSource`, or `ExecutableCredentialSource`—instead of flat enum tuple payloads. That keeps future optional fields source-compatible and gives each source a place to enforce redaction and defaults. For AWS workloads using environment variables, `.aws()` defaults to `AWSCredentialSource()`, matching `.adc()` and `.mds()` elsewhere in `GoogleAuth`.
+Each new credential source wraps its settings in a dedicated struct—`FileCredentialSource`, `URLCredentialSource`, `AWSCredentialSource`, `ExecutableCredentialSource`, or `CertificateCredentialSource`—instead of flat enum tuple payloads. That keeps future optional fields source-compatible and gives each source a place to enforce redaction and defaults. For AWS workloads using environment variables and X.509 workloads using default certificate config discovery, `.aws()` and `.certificate()` default to `AWSCredentialSource()` and `CertificateCredentialSource()`, matching `.adc()` and `.mds()` elsewhere in `GoogleAuth`.
 
 Similarly, we model post-STS impersonation with a nested `ServiceAccountImpersonation` struct whose `Target` enum accepts either a service account principal or an explicit endpoint URL, never both. It exposes a single `init(target: Target)` initializer matching `ExternalAccountConfig(credentialSource:...)` so call sites stay consistent and callers holding a `Target` value never need to switch over a non-frozen enum just to construct it.
 
@@ -62,7 +62,7 @@ Most customers generate external account configs with `gcloud iam workload-ident
 
 We add `ExternalAccountConfig(configurationJSON:)` to parse standard AIP-4117 JSON files into the same struct used programmatically, letting callers inspect or adjust decoded fields with `.with { ... }`. We also register an `"external_account"` parser in ADC so it resolves top-level files as well as `"impersonated_service_account"` files that embed an external account as their `source_credentials`.
 
-Because AWS JSON configs reuse the JSON `"url"` key for the EC2 metadata credentials endpoint alongside `"environment_id": "aws1"`, a JSON `credential_source` object often carries multiple source keys. We disambiguate them in AIP-4117 order: AWS environment, executable, certificate (rejected as unsupported), file, and finally URL. Following AIP-4117, a local file always takes precedence over a URL when both are present.
+Because AWS JSON configs reuse the JSON `"url"` key for the EC2 metadata credentials endpoint alongside `"environment_id": "aws1"`, we reject any JSON `credential_source` that mixes more than one primary source kind (`environment_id`, `executable`, `certificate`, `file`, or standalone `url`) rather than silently prioritizing one over another.
 
 ### File and URL Token Sources
 
@@ -93,6 +93,14 @@ If a cached output file (`output_file` in JSON) is configured and already holds 
 When we do run the command, we split quoted arguments in Swift and launch the binary directly via `Foundation.Process`—never through `/bin/sh`—passing the standard AIP-4117 environment variables.
 
 We run the process off the Swift cooperative thread pool, drain stdout and stderr concurrently up to 1 MB each to avoid pipe deadlocks, and enforce timeouts between 5 and 120 seconds. On timeout or Swift task cancellation, we send `SIGTERM` and escalate to `SIGKILL` after 100 ms so a child process that ignores or inherits a masked `SIGTERM` on Linux still exits promptly.
+
+### X.509 Certificate Credentials (mTLS)
+
+Workloads provisioned with X.509 client certificates authenticate to Google Cloud by presenting their leaf certificate and private key over mutual TLS and sending a JSON array of Base64-encoded DER certificates (`[leaf, ...intermediates]`) as the STS subject token (`urn:ietf:params:oauth:token-type:mtls`).
+
+`CertificateCredentialSource` models certificate config resolution as a nested `ConfigurationSource` enum (`.defaultConfiguration` or `.file(String)`) rather than mutually exclusive raw booleans and strings. On each STS refresh, `CertificateSubjectTokenProvider` reads `certificate_config.json` (`cert_configs.workload.{cert_path, key_path}`), the leaf PEM, private key PEM (failing fast on empty or encrypted keys without prompting stdin), and optional `trust_chain_path` in a single atomic pass.
+
+On real network calls, `AuthHTTPClient` executes mTLS requests using a request-scoped ephemeral `HTTPClient` sharing `MultiThreadedEventLoopGroup.singleton` (NIOSSL/BoringSSL on both Linux and macOS) and shuts it down immediately afterward so rotated private keys are never retained in long-lived connection pools. Each minted STS access token is paired with the `TLSConfiguration` that produced it so chained IAM `:generateAccessToken` calls always present the exact client certificate bound to the cached STS token even if certificates rotate on disk mid-lifetime.
 
 ### Two-Tier Impersonation and Caching
 
@@ -128,9 +136,9 @@ Transient HTTP errors (`408`, `429`, `5xx`) and runtime executable failures such
 
 ### Secret Hygiene
 
-Credential configurations often hold OAuth client secrets, bearer tokens in custom HTTP headers, custom callback providers, or environment maps containing unrelated process secrets. To keep these values out of logs and crash dumps, `CredentialSource`, our configuration structs, and all internal providers (including AWS and executable providers) implement custom `description` and `debugDescription` strings that redact secret values and omit process environments.
+Credential configurations often hold OAuth client secrets, bearer tokens in custom HTTP headers, custom callback providers, PEM private keys, or environment maps containing unrelated process secrets. To keep these values out of logs and crash dumps, `CredentialSource`, our configuration structs, and all internal providers (including AWS, executable, and certificate providers) implement custom `description` and `debugDescription` strings that redact secret values and omit process environments.
 
-Error messages never include raw subject tokens or 2xx response bodies. We also warn callers on `ExternalAccountConfig(configurationJSON:)` to validate URLs, file paths, and commands before loading configs from untrusted sources.
+Error messages never include raw subject tokens, PEM certificate or private key bytes, or 2xx response bodies. We also warn callers on `ExternalAccountConfig(configurationJSON:)` to validate URLs, file paths, and commands before loading configs from untrusted sources.
 
 ## Worked Examples
 
