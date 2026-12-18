@@ -14,7 +14,6 @@
 // limitations under the License.
 
 // snippet.show
-import Foundation
 import GoogleAuth
 
 struct CustomOIDCSubjectTokenProvider: SubjectTokenProvider {
@@ -25,119 +24,21 @@ struct CustomOIDCSubjectTokenProvider: SubjectTokenProvider {
   }
 }
 
-func configureExternalAccountCredentials(
-  idToken: String,
-  regionalTokenURL: URL
-) throws {
+func configureExternalAccountCredentials(idToken: String) throws -> Credentials {
   let provider = CustomOIDCSubjectTokenProvider(idToken: idToken)
-  let audience =
-    "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider"
-
-  // Uses https://sts.googleapis.com/v1/token automatically in the default universe:
-  let defaultConfig = ExternalAccountConfig(
-    credentialSource: .programmatic(subjectTokenProvider: provider),
-    audience: audience,
-    subjectTokenType: .idToken
-  )
-  _ = try Credentials(configuration: .externalAccount(defaultConfig))
-
-  // In a custom universe, audience is sent verbatim to match the provider's expected `aud` claim,
-  // while leaving tokenURL nil derives https://sts.<universeDomain>/v1/token:
-  let customUniverse = "my-universe-domain.com"
-  let customUniverseConfig = ExternalAccountConfig(
+  let config = ExternalAccountConfig(
     credentialSource: .programmatic(subjectTokenProvider: provider),
     audience:
-      "//iam.\(customUniverse)/projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
+      "//iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider",
     subjectTokenType: .idToken
-  ).with {
-    $0.universeDomain = customUniverse
-  }
-  _ = try Credentials(configuration: .externalAccount(customUniverseConfig))
-
-  // Override tokenURL explicitly when targeting a regional or Private Service Connect STS endpoint:
-  let regionalConfig = ExternalAccountConfig(
-    credentialSource: .programmatic(subjectTokenProvider: provider),
-    audience: audience,
-    subjectTokenType: .idToken
-  ).with {
-    $0.tokenURL = regionalTokenURL
-  }
-  _ = try Credentials(configuration: .externalAccount(regionalConfig))
-
-  // Impersonate a Google Cloud service account after STS token exchange:
-  let impersonatedConfig = ExternalAccountConfig(
-    credentialSource: .programmatic(subjectTokenProvider: provider),
-    audience: audience,
-    subjectTokenType: .idToken
-  ).with {
-    $0.quotaProjectID = "my-billing-project"
-    $0.serviceAccountImpersonation = .init(
-      target: .principal("workload-sa@my-project.iam.gserviceaccount.com")
-    ).with {
-      $0.lifetime = .seconds(1800)
-    }
-  }
-  _ = try Credentials(configuration: .externalAccount(impersonatedConfig))
-
-  // File-sourced credentials (for example, a Kubernetes projected service account token):
-  let fileConfig = ExternalAccountConfig(
-    credentialSource: .file(
-      .init(path: "/var/run/secrets/tokens/gcp-ksa").with {
-        $0.format = .text
-      }
-    ),
-    audience: audience,
-    subjectTokenType: .jwt
   )
-  _ = try Credentials(configuration: .externalAccount(fileConfig))
-
-  // URL-sourced credentials (for example, Azure IMDS returning a JSON token payload):
-  if let imdsURL = URL(
-    string: "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01"
-  ) {
-    let urlConfig = ExternalAccountConfig(
-      credentialSource: .url(
-        .init(url: imdsURL).with {
-          $0.headers = ["Metadata": "True"]
-          $0.format = .json(subjectTokenFieldName: "access_token")
-        }
-      ),
-      audience: audience,
-      subjectTokenType: .jwt
-    )
-    _ = try Credentials(configuration: .externalAccount(urlConfig))
-  }
-
-  // Load an external_account JSON configuration (e.g. from gcloud) and apply optional overrides:
-  let externalAccountJSON = Data(
-    """
-    {
-      "type": "external_account",
-      "audience": "\(audience)",
-      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
-      "credential_source": {
-        "file": "/var/run/secrets/tokens/gcp-ksa"
-      }
-    }
-    """.utf8
-  )
-  let jsonConfig = try ExternalAccountConfig(configurationJSON: externalAccountJSON).with {
-    $0.quotaProjectID = "my-billing-project"
-  }
-  _ = try Credentials(configuration: .externalAccount(jsonConfig))
+  return try Credentials(configuration: .externalAccount(config))
 }
 // snippet.hide
 
 @main
 struct SnippetRunner {
   static func main() throws {
-    guard let regionalURL = URL(string: "https://sts.us-central1.rep.googleapis.com/v1/token")
-    else {
-      return
-    }
-    try configureExternalAccountCredentials(
-      idToken: "[placeholder]",
-      regionalTokenURL: regionalURL
-    )
+    _ = try configureExternalAccountCredentials(idToken: "[placeholder]")
   }
 }

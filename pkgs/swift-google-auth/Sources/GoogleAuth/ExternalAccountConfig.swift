@@ -134,6 +134,9 @@ public struct ExternalAccountConfig: Sendable {
   /// Any custom endpoint must accept [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)
   /// `application/x-www-form-urlencoded` token exchange requests. When ``clientAuthentication``
   /// is configured, OAuth client credentials are sent to this endpoint via HTTP Basic Auth.
+  ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountTokenURLSample")
   public var tokenURL: URL? = nil
 
   /// Optional OAuth client credentials used for client authentication via HTTP Basic Auth.
@@ -162,6 +165,9 @@ public struct ExternalAccountConfig: Sendable {
   /// When set, the federated STS token (requested with `https://www.googleapis.com/auth/iam`) is
   /// exchanged via the IAM Credentials API (`:generateAccessToken`) for short-lived access tokens
   /// acting as the target service account with the configured ``scopes``.
+  ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountImpersonationSample")
   public var serviceAccountImpersonation: ServiceAccountImpersonation? = nil
 
   /// Scopes requested for the exchanged token.
@@ -171,6 +177,9 @@ public struct ExternalAccountConfig: Sendable {
   ///
   /// When `nil` or empty, defaults to `googleapis.com`. Unlike `ClientOptions.universeDomain`,
   /// `GoogleAuth` does not consult the `GOOGLE_CLOUD_UNIVERSE_DOMAIN` environment variable.
+  ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountUniverseDomainSample")
   public var universeDomain: String? = nil
 
   /// Initializes a new instance of `ExternalAccountConfig`.
@@ -213,6 +222,9 @@ extension ExternalAccountConfig {
   /// the federated STS access token can be exchanged via the IAM Service Account Credentials API
   /// (`projects/-/serviceAccounts/{principal}:generateAccessToken`) to obtain short-lived access
   /// tokens for a target service account ([AIP-4117](https://google.aip.dev/auth/4117)).
+  ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountImpersonationSample")
   public struct ServiceAccountImpersonation: Sendable, Hashable {
     /// Identifies the target of the service account impersonation request.
     ///
@@ -286,6 +298,9 @@ extension ExternalAccountConfig {
   ///
   /// Common in Kubernetes Workload Identity Federation (projected service account tokens) and
   /// CI/CD runners where an external agent rotates a token file on disk.
+  ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountFileSourceSample")
   public struct FileCredentialSource: Sendable, Hashable {
     /// The filesystem path to the file containing the subject token.
     public var path: String
@@ -316,6 +331,9 @@ extension ExternalAccountConfig {
   /// Common in Azure Instance Metadata Service (IMDS) and GitHub Actions OIDC flows. Both
   /// `description` and `debugDescription` redact the URL and header values so bearer tokens,
   /// signed query parameters, or authorization secrets are never leaked into logs.
+  ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountURLSourceSample")
   public struct URLCredentialSource: Sendable, Hashable,
     CustomStringConvertible, CustomDebugStringConvertible
   {
