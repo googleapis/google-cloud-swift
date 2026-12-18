@@ -31,7 +31,7 @@ jobs:
         uses: ./.github/actions/install-swift
       # Version of librarian is pulled from librarian.yaml,
       # action is pinned to commit SHA to satisfy blanket security policy.
-      - uses: googleapis/librarian@c64d384f6491692955a63dee64ee65bc354eb177 # v0.58.0
+      - uses: googleapis/librarian@b20d5aacda59661432a57ef0e626edfdec07a39b # v1.0.1
       - name: Re-generate
         run: |
           set -e
