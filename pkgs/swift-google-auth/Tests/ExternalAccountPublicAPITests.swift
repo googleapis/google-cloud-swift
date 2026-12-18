@@ -273,7 +273,7 @@ import Testing
     switch wrappedFileSource {
     case .file(let source):
       #expect(source == fileSource)
-    case .programmatic, .url:
+    case .programmatic, .url, .certificate:
       Issue.record("Expected file credential source")
     @unknown default:
       Issue.record("Unexpected credential source case")
@@ -317,7 +317,7 @@ import Testing
     switch wrappedURLSource {
     case .url(let source):
       #expect(source == urlSource)
-    case .programmatic, .file:
+    case .programmatic, .file, .certificate:
       Issue.record("Expected url credential source")
     @unknown default:
       Issue.record("Unexpected credential source case")
@@ -381,5 +381,90 @@ import Testing
     let creds = try Credentials(configuration: .externalAccount(config))
     #expect(creds.accessTokenProvider != nil)
     #expect(try await creds.universeDomain() == customUniverse)
+  }
+  @Test func configuresCertificateCredentialSourceAndMTLSTokenType() async throws {
+    #expect(
+      ExternalAccountConfig.SubjectTokenType.mtls.rawValue
+        == "urn:ietf:params:oauth:token-type:mtls"
+    )
+    #expect(
+      Set([
+        ExternalAccountConfig.SubjectTokenType.mtls,
+        .idToken,
+        .jwt,
+        .saml2,
+      ]).count == 4
+    )
+
+    let defaultSource = ExternalAccountConfig.CertificateCredentialSource()
+    #expect(defaultSource.configurationSource == .defaultConfiguration)
+    #expect(defaultSource.trustChainPath == nil)
+
+    let customSource = ExternalAccountConfig.CertificateCredentialSource(
+      configurationSource: .file("/etc/certs/initial_config.json")
+    ).with {
+      $0.configurationSource = .file("/etc/certs/certificate_config.json")
+      $0.trustChainPath = "/etc/certs/trust_chain.pem"
+    }
+    let expected = ExternalAccountConfig.CertificateCredentialSource(
+      configurationSource: .file("/etc/certs/certificate_config.json")
+    ).with {
+      $0.trustChainPath = "/etc/certs/trust_chain.pem"
+    }
+    #expect(customSource == expected)
+    #expect(Set([defaultSource, customSource, expected]).count == 2)
+
+    switch customSource.configurationSource {
+    case .file(let path):
+      #expect(path == "/etc/certs/certificate_config.json")
+    case .defaultConfiguration:
+      Issue.record("Expected .file configuration source")
+    @unknown default:
+      Issue.record("Unexpected unknown configuration source")
+    }
+
+    switch defaultSource.configurationSource {
+    case .defaultConfiguration:
+      break
+    case .file:
+      Issue.record("Expected .defaultConfiguration configuration source")
+    @unknown default:
+      Issue.record("Unexpected unknown configuration source")
+    }
+
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/x509"
+    let mtlsTokenURL = try #require(URL(string: "https://sts.mtls.googleapis.com/v1/token"))
+
+    let defaultCertConfig = ExternalAccountConfig(
+      credentialSource: .certificate(),
+      audience: audience,
+      subjectTokenType: .mtls,
+      tokenURL: mtlsTokenURL
+    )
+    let defaultCertCreds = try Credentials(configuration: .externalAccount(defaultCertConfig))
+    #expect(defaultCertCreds.accessTokenProvider != nil)
+
+    let wrappedCertSource = ExternalAccountConfig.CredentialSource.certificate(customSource)
+    #expect(String(describing: wrappedCertSource).contains("/etc/certs/certificate_config.json"))
+    #expect(String(reflecting: wrappedCertSource).contains("CredentialSource.certificate("))
+    switch wrappedCertSource {
+    case .certificate(let matched):
+      #expect(matched == customSource)
+    case .programmatic, .file, .url:
+      Issue.record("Expected .certificate credential source")
+    @unknown default:
+      Issue.record("Unexpected unknown credential source")
+    }
+
+    let config = ExternalAccountConfig(
+      credentialSource: wrappedCertSource,
+      audience: audience,
+      subjectTokenType: .mtls,
+      tokenURL: mtlsTokenURL
+    )
+    let creds = try Credentials(configuration: .externalAccount(config))
+    #expect(creds.accessTokenProvider != nil)
+    #expect(try await creds.universeDomain() == Credentials.defaultUniverseDomain)
   }
 }

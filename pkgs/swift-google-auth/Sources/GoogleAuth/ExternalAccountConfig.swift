@@ -82,6 +82,8 @@ public struct ExternalAccountConfig: Sendable {
     /// The subject token is fetched via HTTP `GET` from a configured endpoint on each refresh.
     case url(URLCredentialSource)
 
+    /// The subject token is an X.509 certificate chain exchanged over mutual TLS.
+    case certificate(CertificateCredentialSource = CertificateCredentialSource())
     /// A textual representation of the credential source with sensitive values redacted.
     public var description: String {
       debugDescription
@@ -96,6 +98,8 @@ public struct ExternalAccountConfig: Sendable {
         return "CredentialSource.file(\(String(reflecting: source)))"
       case .url(let source):
         return "CredentialSource.url(\(String(reflecting: source)))"
+      case .certificate(let source):
+        return "CredentialSource.certificate(\(String(reflecting: source)))"
       }
     }
   }
@@ -124,6 +128,8 @@ public struct ExternalAccountConfig: Sendable {
   /// - `.idToken`: An OIDC ID token (`urn:ietf:params:oauth:token-type:id_token`).
   /// - `.jwt`: A generic JSON Web Token (`urn:ietf:params:oauth:token-type:jwt`).
   /// - `.saml2`: A SAML 2.0 assertion (`urn:ietf:params:oauth:token-type:saml2`).
+  /// - `.mtls`: An X.509 certificate chain exchanged over mutual TLS
+  ///   (`urn:ietf:params:oauth:token-type:mtls`).
   public var subjectTokenType: SubjectTokenType
 
   /// Optional Security Token Service (STS) token exchange endpoint override.
@@ -391,6 +397,68 @@ extension ExternalAccountConfig {
     }
   }
 
+  /// Configuration for X.509 certificate (mTLS) Workload Identity Federation credentials.
+  ///
+  /// Reads a workload certificate configuration file (`certificate_config.json`) pointing to a
+  /// PEM-encoded leaf certificate (`cert_configs.workload.cert_path`) and private key
+  /// (`cert_configs.workload.key_path`), presents them during the mutual TLS handshake with STS
+  /// (and chained service account impersonation), and sends a JSON array of Base64-encoded DER
+  /// certificates as the STS subject token ([AIP-4117](https://google.aip.dev/auth/4117)).
+  ///
+  /// When configuring programmatically rather than loading a `gcloud`-generated JSON file, set
+  /// ``ExternalAccountConfig/tokenURL`` to the mTLS STS endpoint (such as
+  /// `https://sts.mtls.googleapis.com/v1/token`) and, when impersonating a service account, set
+  /// ``ExternalAccountConfig/ServiceAccountImpersonation/Target/url(_:)`` to the mTLS IAM
+  /// Credentials endpoint (such as `https://iamcredentials.mtls.googleapis.com/v1/...:generateAccessToken`).
+  ///
+  /// ### Usage Example
+  /// @Snippet(path: "ExternalAccountCertificateSample")
+  public struct CertificateCredentialSource: Sendable, Hashable {
+    /// Selects where the workload certificate configuration file (`certificate_config.json`)
+    /// is loaded from.
+    ///
+    /// - Note: As Google Cloud APIs and client libraries evolve, new cases may be added to this
+    ///   enumeration in minor or patch releases. Always handle unexpected cases using an
+    ///   `@unknown default:` clause in `switch` statements.
+    public enum ConfigurationSource: Sendable, Hashable {
+      /// Resolves the certificate configuration file automatically from
+      /// `GOOGLE_API_CERTIFICATE_CONFIG`, `$CLOUDSDK_CONFIG/certificate_config.json`, or the
+      /// platform well-known `gcloud` path (`~/.config/gcloud/certificate_config.json` on POSIX
+      /// or `%APPDATA%\gcloud\certificate_config.json` on Windows).
+      case defaultConfiguration
+
+      /// Reads the workload certificate configuration JSON file from an explicit filesystem path.
+      case file(String)
+    }
+
+    /// Where to locate the workload certificate configuration file (`certificate_config.json`).
+    public var configurationSource: ConfigurationSource
+
+    /// Optional filesystem path to a PEM-encoded X.509 trust chain file containing intermediate
+    /// certificates.
+    ///
+    /// If the leaf certificate is included in this file, it must appear first; otherwise the file
+    /// contains intermediate certificates ordered from the issuer of the leaf certificate upward.
+    public var trustChainPath: String? = nil
+
+    /// Initializes an X.509 certificate credential source.
+    ///
+    /// - Parameter configurationSource: Where to load the workload certificate configuration
+    ///   file from (defaults to ``ConfigurationSource/defaultConfiguration``).
+    public init(configurationSource: ConfigurationSource = .defaultConfiguration) {
+      self.configurationSource = configurationSource
+    }
+
+    /// Configures optional properties of `CertificateCredentialSource` using a fluent closure.
+    @inlinable
+    public func with(_ configure: (inout CertificateCredentialSource) throws -> Void) rethrows
+      -> CertificateCredentialSource
+    {
+      var copy = self
+      try configure(&copy)
+      return copy
+    }
+  }
   /// Represents the type of subject token being exchanged with Google Cloud STS.
   ///
   /// Standard values are defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
@@ -431,4 +499,11 @@ extension ExternalAccountConfig.SubjectTokenType {
 
   /// A SAML 2.0 assertion as defined in [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693).
   public static let saml2: Self = "urn:ietf:params:oauth:token-type:saml2"
+  /// An X.509 certificate chain exchanged over mutual TLS
+  /// (`urn:ietf:params:oauth:token-type:mtls`).
+  ///
+  /// When configuring programmatically rather than loading a `gcloud`-generated JSON file, set
+  /// ``ExternalAccountConfig/tokenURL`` to the mTLS STS endpoint (such as
+  /// `https://sts.mtls.googleapis.com/v1/token`).
+  public static let mtls: Self = "urn:ietf:params:oauth:token-type:mtls"
 }

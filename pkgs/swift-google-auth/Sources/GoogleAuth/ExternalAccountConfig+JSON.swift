@@ -169,9 +169,27 @@ extension ExternalAccountConfig {
         "Unsupported external_account credential_source environment_id: '\(environmentID)'"
       )
     }
-    if source.certificate != nil {
-      throw CredentialsError.notSupported(
-        "Certificate (X.509) external_account credential sources are not supported"
+    if let certificateInfo = source.certificate {
+      let useDefault = certificateInfo.useDefaultCertificateConfig == true
+      let configLocation = nonEmpty(certificateInfo.certificateConfigLocation)
+      if useDefault && configLocation != nil {
+        throw CredentialsError.parseError(
+          "Cannot specify both 'use_default_certificate_config' and "
+            + "'certificate_config_location' in external_account credential_source.certificate"
+        )
+      }
+      guard useDefault || configLocation != nil else {
+        throw CredentialsError.parseError(
+          "External account credential_source.certificate must specify either "
+            + "'use_default_certificate_config': true or 'certificate_config_location'"
+        )
+      }
+      let configSource: CertificateCredentialSource.ConfigurationSource =
+        configLocation.map { .file($0) } ?? .defaultConfiguration
+      return .certificate(
+        CertificateCredentialSource(configurationSource: configSource).with {
+          $0.trustChainPath = nonEmpty(certificateInfo.trustChainPath)
+        }
       )
     }
     if let filePath = nonEmpty(source.file) {
