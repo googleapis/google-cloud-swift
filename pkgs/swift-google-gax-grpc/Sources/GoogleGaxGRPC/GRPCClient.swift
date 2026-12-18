@@ -64,7 +64,7 @@ public final class _GRPCClient: Sendable {
     clientHeader: _ApiClientHeader = .init(),
     environment: [String: String]
   ) throws {
-    let parsedDefault = try _ServiceEndpoint.parseLegacy(defaultEndpoint, allowsBareHost: true)
+    let parsedDefault = try _ServiceEndpoint.parseLegacy(defaultEndpoint, transport: .grpc)
     let universeDomain = _UniverseDomain.resolveClient(
       configured: options.universeDomain,
       environment: environment
@@ -72,7 +72,7 @@ public final class _GRPCClient: Sendable {
     let resolvedEndpoint = try parsedDefault.resolve(
       universeDomain: universeDomain,
       endpoint: options.endpoint,
-      allowsBareHost: true
+      transport: .grpc
     )
     self.endpoint = resolvedEndpoint
     self.credentials = try options.credentials ?? GoogleAuth.Credentials(environment: environment)

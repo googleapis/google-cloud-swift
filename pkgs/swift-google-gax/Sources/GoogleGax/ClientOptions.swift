@@ -55,7 +55,9 @@ public struct ClientOptions: Sendable {
   /// For REST clients, any non-root base path prefix (for example,
   /// `https://proxy.example.com:8443/prefix`) is preserved and prepended to request paths
   /// (normalizing `/` boundaries), while trailing slashes and query parameters are ignored. For
-  /// gRPC clients, only the scheme and authority (host and port) components are used.
+  /// gRPC clients, bare `host[:port]` strings default to `https`, trailing root slashes normalize
+  /// to empty, query parameters are ignored, and non-root base path prefixes throw
+  /// ``ClientError/invalidEndpoint(_:)``.
   public var endpoint: String? = nil
 
   /// Overrides the default universe domain (`googleapis.com`) for the client.

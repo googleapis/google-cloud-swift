@@ -18,6 +18,32 @@
 /// service templates from validated fixed non-universe defaults.
 @_spi(GoogleCloudInternal)
 public struct _ServiceEndpoint: Sendable, Equatable {
+  /// Transport profile governing fixed endpoint parsing rules (scheme omission and base path
+  /// handling).
+  public enum Transport: Sendable, Equatable {
+    /// HTTP/REST transport: requires an explicit `http://` or `https://` scheme and preserves
+    /// validated non-root base path prefixes.
+    case http
+
+    /// gRPC transport: accepts bare `host[:port]` strings (defaulting to `https`) and rejects
+    /// non-root base path prefixes.
+    case grpc
+
+    var allowsBareHost: Bool {
+      switch self {
+      case .http: false
+      case .grpc: true
+      }
+    }
+
+    var allowsBasePath: Bool {
+      switch self {
+      case .http: true
+      case .grpc: false
+      }
+    }
+  }
+
   private enum Kind: Sendable, Equatable {
     /// A universe-parameterized Google Cloud service origin (`https://<service>.<universeDomain>`).
     case service(String)
@@ -49,12 +75,19 @@ public struct _ServiceEndpoint: Sendable, Equatable {
   ///
   /// Single-label `https://<service>.googleapis.com` defaults on port 443 with no non-root path
   /// prefix map to a service template; all other valid endpoints (including `http://`, custom
-  /// ports, `localhost`, multi-label hosts, and non-root path prefixes) map to a fixed default.
+  /// ports, `localhost`, multi-label hosts, and—under `.http`—non-root path prefixes) map to a
+  /// fixed default.
+  ///
+  /// - Parameters:
+  ///   - rawDefaultEndpoint: The legacy default endpoint string to parse.
+  ///   - transport: Transport profile governing bare-host scheme omission and non-root base path
+  ///     handling (defaults to `.http`; `.grpc` accepts bare `host[:port]` and rejects non-root
+  ///     base paths).
   public static func parseLegacy(
     _ rawDefaultEndpoint: String,
-    allowsBareHost: Bool = false
+    transport: Transport = .http
   ) throws -> _ServiceEndpoint {
-    let parsed = try FixedEndpoint(rawDefaultEndpoint, allowsBareHost: allowsBareHost)
+    let parsed = try FixedEndpoint(rawDefaultEndpoint, transport: transport)
     let hostLower = parsed.host.lowercased()
     let defaultSuffix = ".\(_UniverseDomain.defaultRawValue)"
     if parsed.isSecure,
@@ -72,13 +105,20 @@ public struct _ServiceEndpoint: Sendable, Equatable {
 
   /// Resolves and validates `host`, `port`, `isSecure`, `authority`, and session-URI routing
   /// policy for `universeDomain` with an optional caller `endpoint` override string.
+  ///
+  /// - Parameters:
+  ///   - universeDomain: The resolved client universe domain (defaults to `.default`).
+  ///   - endpoint: Optional caller-provided endpoint override string.
+  ///   - transport: Transport profile governing bare-host scheme omission and non-root base path
+  ///     handling (defaults to `.http`; `.grpc` accepts bare `host[:port]` and rejects non-root
+  ///     base paths on both overrides and fixed defaults).
   public func resolve(
     universeDomain: _UniverseDomain = .default,
     endpoint: String? = nil,
-    allowsBareHost: Bool = false
+    transport: Transport = .http
   ) throws -> _ResolvedEndpoint {
     let parsedOverride = try endpoint.map {
-      try FixedEndpoint($0, allowsBareHost: allowsBareHost)
+      try FixedEndpoint($0, transport: transport)
     }
     guard !universeDomain.rawValue.allSatisfy(\.isWhitespace) else {
       throw ClientError.invalidEndpoint("The universe_domain cannot be empty")
@@ -126,6 +166,9 @@ public struct _ServiceEndpoint: Sendable, Equatable {
 
     case .fixed(let fixedDefault):
       let target = parsedOverride ?? fixedDefault
+      guard transport.allowsBasePath || !target.hasBasePath else {
+        throw ClientError.invalidEndpoint(target.urlString)
+      }
       return _ResolvedEndpoint(
         target: target,
         universeDomain: universeDomain,

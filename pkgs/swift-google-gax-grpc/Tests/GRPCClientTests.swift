@@ -135,6 +135,10 @@ import Testing
     "[]",
     "::1",
     "http://[fe80::1%25eth0]:8080",
+    "https://proxy.example.com:8443/prefix/",
+    "https://proxy.example.com:8443/prefix",
+    "http://proxy.example.com:8443/prefix",
+    "proxy.example.com:8443/prefix",
   ]) func badEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
@@ -172,6 +176,10 @@ import Testing
     "[]",
     "::1",
     "http://[fe80::1%25eth0]:8080",
+    "https://proxy.example.com:8443/prefix/",
+    "https://proxy.example.com:8443/prefix",
+    "http://proxy.example.com:8443/prefix",
+    "proxy.example.com:8443/prefix",
   ]) func badDefaultEndpoint(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
@@ -331,11 +339,15 @@ import Testing
     #expect(client.endpoint.authority == wantAuthority)
   }
 
-  @Test func customEndpointIgnoresBasePathPrefix() throws {
+  @Test(arguments: [
+    "https://proxy.example.com:8443/",
+    "proxy.example.com:8443/",
+  ])
+  func customEndpointAcceptsTrailingRootSlash(input: String) throws {
     let credentials = try Credentials(configuration: .anonymous)
     let options = ClientOptions().with {
       $0.credentials = credentials
-      $0.endpoint = "https://proxy.example.com:8443/prefix/"
+      $0.endpoint = input
     }
     let client = try _GRPCClient(
       from: options,
