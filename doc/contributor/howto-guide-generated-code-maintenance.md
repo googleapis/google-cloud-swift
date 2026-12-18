@@ -1,10 +1,11 @@
 # How-To Guide: Generated Code Maintenance
 
 This guide is intended for contributors to the `google-cloud-swift` SDK. It will
-walk you through the steps necessary to generate a new library, update libraries
-with new changes in the proto specifications, and refresh the generated code
-when the generator changes. For instructions on bumping versions and publishing
-releases, see [Creating Releases](howto-guide-releases.md).
+walk you through the steps necessary to generate a new library, offboard a
+decommissioned library, update libraries with new changes in the proto
+specifications, and refresh the generated code when the generator changes. For
+instructions on bumping versions and publishing releases, see
+[Creating Releases](howto-guide-releases.md).
 
 ## Prerequisites
 
@@ -63,6 +64,67 @@ for further details.
 ### Troubleshooting
 
 See the [playbook](librarian-playbook.md).
+
+## Offboard a library
+
+When a Google Cloud service or API version is decommissioned, use
+`librarian offboard` to mark the library as offboarded and replace it with a
+minimal tombstone package. Keeping a tombstoned package in the repository
+ensures `librarian generate --all` continues to work after the upstream protos
+are removed from `googleapis`.
+
+Before offboarding, check for references to the library, package directory, or
+Swift module name in `librarian.yaml` (`default -> swift -> dependencies`),
+`Package.swift`, `generated/*/Package.swift`, `ci/`, `pkgs/`, `guide/`,
+`Tests/`, `Sources/`, and `.github/`. Resolve any active dependents first, and
+remove any obsolete `default -> swift -> dependencies` or repository
+references.
+
+In this example we will use `google-cloud-beyondcorp-appconnections-v1`. Change
+the pattern as needed (you can pass either a library name or an API path such
+as `google/cloud/beyondcorp/appconnections/v1`):
+
+```bash
+git checkout -b chore-offboard-google-cloud-beyondcorp-appconnections-v1
+V=$(go run github.com/googleapis/librarian/cmd/librarian@latest config get version)
+# Mark the library as offboarded in librarian.yaml
+go run github.com/googleapis/librarian/cmd/librarian@${V} offboard google-cloud-beyondcorp-appconnections-v1
+# Replace the package with a minimal tombstone package
+go run github.com/googleapis/librarian/cmd/librarian@${V} generate google-cloud-beyondcorp-appconnections-v1
+```
+
+- `librarian offboard` sets `offboarded: true` in `librarian.yaml`, removes
+  obsolete API, generation, and skip (`skip_generate`, `skip_release`)
+  configuration, preserves non-default `output` and Swift name overrides
+  (`library_name_override`, `package_name_override`), and tidies
+  `librarian.yaml`.
+- `librarian generate` cleans `generated/swift-<library>` and writes a minimal,
+  zero-dependency tombstone package (`.spi.yml`, `Package.swift`, `README.md`,
+  `Sources/<ModuleName>/<ModuleName>.docc/Index.md`, and
+  `Sources/<ModuleName>/PackageVersion.swift`) without reading upstream protos.
+  It also formats the package with `swift-format` and excludes it from
+  `generated/_libraries.json`.
+
+Validate the changes, commit them, and open a PR:
+
+```bash
+env GOOGLE_CLOUD_SWIFT_LOCAL_DEPS=true swift build -Xswiftc -warnings-as-errors --package-path generated/swift-google-cloud-beyondcorp-appconnections-v1
+swift-format lint --strict -r generated/swift-google-cloud-beyondcorp-appconnections-v1/Sources generated/swift-google-cloud-beyondcorp-appconnections-v1/Package.swift
+./ci/lint.sh pr
+go run github.com/googleapis/librarian/cmd/librarian@${V} generate --all
+git add .
+git commit -m "chore(beyondcorp-appconnections-v1): offboard library"
+```
+
+Leave `version` unchanged in `librarian.yaml` in the offboarding PR. On the
+next release (see [Creating Releases](howto-guide-releases.md)),
+`librarian bump --all` detects changes in the tombstoned package since the last
+release tag and automatically applies a breaking bump (the next major version
+for `>= 1.0.0`, or the next minor version for `0.x`), `librarian generate --all`
+updates `PackageVersion.swift`, and `librarian publish` publishes the tombstone
+once (unreleased libraries with no `version` set are skipped). Subsequent
+releases skip the offboarded package automatically as long as its files do not
+change.
 
 ## Update the code generation sources
 
@@ -177,7 +239,9 @@ The follow the instructions in the [Update librarian](#update-librarian) section
 
 Sometimes it may be useful to re-generate an existing library, to test the
 generation step, practice before generating a new library, or to test the
-documentation.
+documentation. Note that these manual removal steps are only for temporarily
+testing local regeneration; to permanently remove a decommissioned library,
+follow [Offboard a library](#offboard-a-library).
 
 We will use `google-cloud-secretmanager-v1` as an example. Start by removing the
 existing library:
