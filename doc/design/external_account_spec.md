@@ -217,7 +217,9 @@ extension ExternalAccountConfig {
   /// `AWS_SESSION_TOKEN`) without probing `169.254.169.254`. Workloads running on EC2 instances
   /// without AWS environment variables must configure the EC2 IMDS URLs or load a `gcloud` JSON
   /// configuration.
-  public struct AWSCredentialSource: Sendable, Hashable {
+  public struct AWSCredentialSource: Sendable, Hashable,
+    CustomStringConvertible, CustomDebugStringConvertible
+  {
     /// Default AWS regional STS `GetCallerIdentity` URL template.
     public static let defaultRegionalCredentialVerificationURLTemplate =
       "https://sts.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15"
@@ -232,6 +234,9 @@ extension ExternalAccountConfig {
 
     @inlinable
     public func with(_ configure: (inout Self) throws -> Void) rethrows -> Self
+
+    public var description: String { get }
+    public var debugDescription: String { get }
   }
 }
 ```
@@ -431,7 +436,7 @@ Shared internal parser for `.file` and `.url`:
 4. **Region Discovery Precedence:**
    1. `nonEmpty(environment["AWS_REGION"])`
    2. `nonEmpty(environment["AWS_DEFAULT_REGION"])`
-   3. `GET regionURL` (with IMDSv2 header if acquired) -> trim whitespace -> if the string ends with an ASCII letter immediately preceded by an ASCII digit (e.g., `us-east-1b`, `us-gov-west-1a`), strip that trailing availability-zone character (leaving `us-east-1` intact). Reject empty or URL-unsafe region strings (characters outside `[A-Za-z0-9-]`) with permanent `CredentialsError.parseError`.
+   3. `GET regionURL` (with IMDSv2 header if acquired) -> trim whitespace -> if the string ends with an ASCII letter immediately preceded by an ASCII digit (e.g., `us-east-1b`, `us-gov-west-1a`), strip that trailing availability-zone character (leaving `us-east-1` intact). Reject empty region strings and any region that fails `regional_cred_verification_url` endpoint resolution with permanent `CredentialsError.parseError` (without echoing raw IMDS response bodies).
    4. If none available, throw permanent `CredentialsError.parseError`.
 5. **Security Credentials Precedence:**
    1. `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (with optional `AWS_SESSION_TOKEN`) from `environment`.
@@ -514,8 +519,8 @@ Normative latching rules:
 
 ### 7.2 Secret Hygiene and Redaction Invariants
 
-1. `ClientAuthentication`, `ExternalAccountConfig.CredentialSource`, `URLCredentialSource`, `URLSubjectTokenProvider`, and `ExternalAccountData` MUST implement both `CustomStringConvertible` and `CustomDebugStringConvertible` to redact `clientSecret`, programmatic `SubjectTokenProvider` instances, and all HTTP header values (`"[redacted]"`).
-2. `AWSSubjectTokenProvider` and `ExecutableSubjectTokenProvider` MUST implement `CustomStringConvertible` and `CustomDebugStringConvertible` omitting `environment` (which may contain `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, or unrelated process secrets).
+1. `ClientAuthentication`, `ExternalAccountConfig.CredentialSource`, `URLCredentialSource`, `AWSCredentialSource`, `URLSubjectTokenProvider`, `AWSSubjectTokenProvider`, and `ExternalAccountData` MUST implement both `CustomStringConvertible` and `CustomDebugStringConvertible` to redact `clientSecret`, programmatic `SubjectTokenProvider` instances, configured URLs, and all HTTP header values (`"[redacted]"`).
+2. `AWSSubjectTokenProvider` and `ExecutableSubjectTokenProvider` MUST implement `CustomStringConvertible` and `CustomDebugStringConvertible` omitting raw process `environment` and redacting AWS credentials and URLs.
 3. `ExternalAccountCredentials` MUST implement `CustomStringConvertible` and `CustomDebugStringConvertible` omitting `environment` and delegating to redacted child descriptions.
 4. Parser and provider error messages MUST NOT include raw subject tokens, `id_token`, `saml_response`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, IMDSv2 session tokens, or raw 2xx file/HTTP/stdout response bodies.
 5. `ExternalAccountConfig(configurationJSON:)` and ADC documentation MUST warn applications accepting external account JSON files from untrusted sources to validate URLs, file paths, and executable commands before passing them to `Credentials`.
