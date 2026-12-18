@@ -273,7 +273,7 @@ import Testing
     switch wrappedFileSource {
     case .file(let source):
       #expect(source == fileSource)
-    case .programmatic, .url:
+    case .programmatic, .url, .aws:
       Issue.record("Expected file credential source")
     @unknown default:
       Issue.record("Unexpected credential source case")
@@ -317,7 +317,7 @@ import Testing
     switch wrappedURLSource {
     case .url(let source):
       #expect(source == urlSource)
-    case .programmatic, .file:
+    case .programmatic, .file, .aws:
       Issue.record("Expected url credential source")
     @unknown default:
       Issue.record("Unexpected credential source case")
@@ -381,5 +381,121 @@ import Testing
     let creds = try Credentials(configuration: .externalAccount(config))
     #expect(creds.accessTokenProvider != nil)
     #expect(try await creds.universeDomain() == customUniverse)
+  }
+
+  @Test func configuresAWSCredentialSourceAndAWS4RequestTokenType() async throws {
+    #expect(
+      ExternalAccountConfig.SubjectTokenType.aws4Request.rawValue
+        == "urn:ietf:params:aws:token-type:aws4_request"
+    )
+    let fipsTemplate =
+      "https://sts-fips.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15"
+    let regionURL = try #require(
+      URL(string: "http://169.254.169.254/latest/meta-data/placement/availability-zone")
+    )
+    let credsURL = try #require(
+      URL(string: "http://169.254.169.254/latest/meta-data/iam/security-credentials")
+    )
+    let imdsV2URL = try #require(URL(string: "http://169.254.169.254/latest/api/token"))
+
+    let defaultSource = ExternalAccountConfig.AWSCredentialSource()
+    #expect(
+      defaultSource.regionalCredentialVerificationURLTemplate
+        == ExternalAccountConfig.AWSCredentialSource
+        .defaultRegionalCredentialVerificationURLTemplate
+    )
+    #expect(defaultSource.regionURL == nil)
+    #expect(defaultSource.securityCredentialsURL == nil)
+    #expect(defaultSource.imdsV2SessionTokenURL == nil)
+    for output in [String(describing: defaultSource), String(reflecting: defaultSource)] {
+      #expect(!output.contains("amazonaws.com"))
+      #expect(output.contains(#"regionalCredentialVerificationURLTemplate: "[redacted]""#))
+      #expect(output.contains("regionURL: nil"))
+      #expect(output.contains("securityCredentialsURL: nil"))
+      #expect(output.contains("imdsV2SessionTokenURL: nil"))
+    }
+
+    let awsSource = ExternalAccountConfig.AWSCredentialSource().with {
+      $0.regionalCredentialVerificationURLTemplate = fipsTemplate
+      $0.regionURL = regionURL
+      $0.securityCredentialsURL = credsURL
+      $0.imdsV2SessionTokenURL = imdsV2URL
+    }
+    #expect(awsSource.regionalCredentialVerificationURLTemplate == fipsTemplate)
+    #expect(awsSource.regionURL == regionURL)
+    #expect(awsSource.securityCredentialsURL == credsURL)
+    #expect(awsSource.imdsV2SessionTokenURL == imdsV2URL)
+    #expect(awsSource != defaultSource)
+    #expect(Set([defaultSource, awsSource, awsSource]).count == 2)
+
+    let sensitiveAWSSource = ExternalAccountConfig.AWSCredentialSource().with {
+      $0.regionalCredentialVerificationURLTemplate =
+        "https://user:secret-verify-pass@sts-fips.{region}.amazonaws.com?sig=secret-verify-query"
+      $0.regionURL = URL(
+        string: "http://user:secret-region-pass@169.254.169.254/az?sig=secret-region-query"
+      )
+      $0.securityCredentialsURL = URL(
+        string: "http://user:secret-creds-pass@169.254.169.254/creds?sig=secret-creds-query"
+      )
+      $0.imdsV2SessionTokenURL = URL(
+        string: "http://user:secret-imds-pass@169.254.169.254/token?sig=secret-imds-query"
+      )
+    }
+    let wrappedSensitiveAWS = ExternalAccountConfig.CredentialSource.aws(sensitiveAWSSource)
+    for output in [
+      String(describing: sensitiveAWSSource),
+      String(reflecting: sensitiveAWSSource),
+      String(describing: wrappedSensitiveAWS),
+      String(reflecting: wrappedSensitiveAWS),
+    ] {
+      #expect(!output.contains("amazonaws.com"))
+      #expect(!output.contains("169.254.169.254"))
+      #expect(!output.contains("secret-verify-pass"))
+      #expect(!output.contains("secret-verify-query"))
+      #expect(!output.contains("secret-region-pass"))
+      #expect(!output.contains("secret-region-query"))
+      #expect(!output.contains("secret-creds-pass"))
+      #expect(!output.contains("secret-creds-query"))
+      #expect(!output.contains("secret-imds-pass"))
+      #expect(!output.contains("secret-imds-query"))
+      #expect(output.contains(#"regionalCredentialVerificationURLTemplate: "[redacted]""#))
+      #expect(output.contains(#"regionURL: "[redacted]""#))
+      #expect(output.contains(#"securityCredentialsURL: "[redacted]""#))
+      #expect(output.contains(#"imdsV2SessionTokenURL: "[redacted]""#))
+    }
+
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/aws"
+    let defaultAWSConfig = ExternalAccountConfig(
+      credentialSource: .aws(),
+      audience: audience,
+      subjectTokenType: .aws4Request
+    )
+    switch defaultAWSConfig.credentialSource {
+    case .aws(let matched):
+      #expect(matched == defaultSource)
+    case .programmatic, .file, .url:
+      Issue.record("Expected default .aws credential source")
+    @unknown default:
+      Issue.record("Unexpected unknown credential source")
+    }
+
+    let config = ExternalAccountConfig(
+      credentialSource: .aws(awsSource),
+      audience: audience,
+      subjectTokenType: .aws4Request
+    )
+    switch config.credentialSource {
+    case .aws(let matched):
+      #expect(matched == awsSource)
+    case .programmatic, .file, .url:
+      Issue.record("Expected .aws credential source")
+    @unknown default:
+      Issue.record("Unexpected unknown credential source")
+    }
+
+    let creds = try Credentials(configuration: .externalAccount(config))
+    #expect(creds.accessTokenProvider != nil)
+    #expect(try await creds.universeDomain() == Credentials.defaultUniverseDomain)
   }
 }

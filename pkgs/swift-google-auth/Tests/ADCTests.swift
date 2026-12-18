@@ -1192,4 +1192,65 @@ import Testing
     #expect(message.contains("universe-a.goog"))
     #expect(message.contains("universe-b.goog"))
   }
+
+  @Test func resolvesAWSExternalAccountFromADC() async throws {
+    let fipsTemplate =
+      "https://sts-fips.{region}.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15"
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/aws",
+        "subject_token_type": "urn:ietf:params:aws:token-type:aws4_request",
+        "quota_project_id": "json-aws-quota",
+        "universe_domain": "json-universe.goog",
+        "credential_source": {
+          "environment_id": "aws1",
+          "regional_cred_verification_url": "\(fipsTemplate)",
+          "region_url": "http://169.254.169.254/latest/meta-data/placement/availability-zone",
+          "url": "http://169.254.169.254/latest/meta-data/iam/security-credentials",
+          "imdsv2_session_token_url": "http://169.254.169.254/latest/api/token"
+        }
+      }
+      """
+    let tempFile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      UUID().uuidString + ".json"
+    )
+    defer { try? FileManager.default.removeItem(at: tempFile) }
+    try Data(json.utf8).write(to: tempFile)
+
+    let environment: [String: String] = [
+      "GOOGLE_APPLICATION_CREDENTIALS": tempFile.path,
+      "AWS_REGION": "us-west-2",
+      "AWS_ACCESS_KEY_ID": "TESTKEYID00000000021",
+      "AWS_SECRET_ACCESS_KEY": "test-aws-adc-secret-0021",
+      "AWS_SESSION_TOKEN": "test-aws-adc-session-0021",
+    ]
+    let resolved = try ADC.resolve(
+      quotaProjectID: "override-aws-quota",
+      universeDomain: "override-universe.goog",
+      scopes: ["https://www.googleapis.com/auth/devstorage.read_only"],
+      environment: environment
+    )
+    let external = try #require(resolved as? ExternalAccountCredentials)
+    #expect(external.quotaProjectID == "override-aws-quota")
+    #expect(try await external.universeDomain().rawValue == "override-universe.goog")
+    #expect(external.scopes == ["https://www.googleapis.com/auth/devstorage.read_only"])
+
+    let awsProvider = try #require(external.subjectTokenProvider as? AWSSubjectTokenProvider)
+    #expect(awsProvider.regionalCredentialVerificationURLTemplate == fipsTemplate)
+    #expect(awsProvider.regionSource == .fixed("us-west-2"))
+    #expect(
+      awsProvider.credentialsSource
+        == .fixed(
+          AWSSecurityCredentials(
+            accessKeyID: "TESTKEYID00000000021",
+            secretAccessKey: "test-aws-adc-secret-0021",
+            sessionToken: "test-aws-adc-session-0021"
+          )
+        )
+    )
+    #expect(
+      awsProvider.imdsV2SessionTokenURL?.absoluteString == "http://169.254.169.254/latest/api/token"
+    )
+  }
 }

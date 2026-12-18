@@ -345,6 +345,20 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       )
       subjectTokenProvider = provider
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
+    case let .aws(awsSource):
+      let provider = try AWSSubjectTokenProvider(
+        regionalCredentialVerificationURLTemplate:
+          awsSource.regionalCredentialVerificationURLTemplate,
+        regionURL: awsSource.regionURL,
+        securityCredentialsURL: awsSource.securityCredentialsURL,
+        imdsV2SessionTokenURL: awsSource.imdsV2SessionTokenURL,
+        audience: audience,
+        awsEnvironment: AWSEnvironment(environment: environment),
+        retryConfiguration: retryConfiguration,
+        httpClient: httpClient
+      )
+      subjectTokenProvider = provider
+      redactedSubjectTokenProviderDescription = String(reflecting: provider)
     }
 
     // Validate required configuration fields are not empty
