@@ -186,6 +186,11 @@ import Testing
       #"{"environment_id":"aws1","file":"/tmp/token"}"#,
       #"{"environment_id":"aws1","url":"http://169.254.169.254/latest/meta-data/iam/security-credentials","file":"/tmp/token"}"#,
       #"{"environment_id":"aws1","certificate":{"use_default_certificate_config":true}}"#,
+      #"{"executable":{"command":"/usr/bin/get-token"},"file":"/tmp/token"}"#,
+      #"{"executable":{"command":"/usr/bin/get-token"},"url":"https://idp.example.com/token"}"#,
+      #"{"executable":{"command":"/usr/bin/get-token"},"certificate":{"use_default_certificate_config":true}}"#,
+      #"{"executable":{"command":"/usr/bin/get-token"},"environment_id":"aws1"}"#,
+      #"{"executable":{"command":"/usr/bin/get-token"},"environment_id":"aws1","url":"http://169.254.169.254/latest/meta-data/iam/security-credentials"}"#,
     ]
   )
   func rejectsAmbiguousCredentialSources(sourceJSON: String) {
@@ -332,6 +337,52 @@ import Testing
     #expect(try await creds.universeDomain() == customUniverse)
   }
 
+  @Test("Parses executable external_account JSON into ExecutableCredentialSource")
+  func parsesExecutableExternalAccountJSON() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "credential_source": {
+          "executable": {
+            "command": "/usr/local/bin/get-token --env prod",
+            "timeout_millis": 15000,
+            "output_file": "/tmp/cached-token.json"
+          }
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    guard case let .executable(execSource) = config.credentialSource else {
+      Issue.record("Expected .executable credential source")
+      return
+    }
+    #expect(execSource.command == "/usr/local/bin/get-token --env prod")
+    #expect(execSource.timeout == .milliseconds(15_000))
+    #expect(execSource.outputFile == "/tmp/cached-token.json")
+
+    let defaultTimeoutJSON = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "credential_source": {
+          "executable": {
+            "command": "/usr/local/bin/get-token"
+          }
+        }
+      }
+      """
+    let defaultConfig = try ExternalAccountConfig(configurationJSON: Data(defaultTimeoutJSON.utf8))
+    guard case let .executable(defaultExec) = defaultConfig.credentialSource else {
+      Issue.record("Expected .executable credential source")
+      return
+    }
+    #expect(defaultExec.timeout == ExternalAccountConfig.ExecutableCredentialSource.defaultTimeout)
+    #expect(defaultExec.outputFile == nil)
+  }
   @Test(
     "Rejects unsupported external_account credential sources with notSupported",
     arguments: [
@@ -383,6 +434,10 @@ import Testing
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t","format":{"type":"json"}}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"file":"/tmp/t","format":{"type":"xml"}}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"url":"https://idp.example.com/tok","headers":{"Authorization":"Bearer bad\r\nX-Evil: 1"}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{"command":"/bin/true","timeout_millis":4999}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{"command":"/bin/true","timeout_millis":120001}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"executable":{"command":"/bin/echo 'unterminated"}}}"#,
     ]
   )
   func rejectsInvalidExternalAccountJSON(rawJSON: String) {
