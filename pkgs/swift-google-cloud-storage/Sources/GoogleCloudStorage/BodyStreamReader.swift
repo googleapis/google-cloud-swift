@@ -63,7 +63,7 @@ final class BodyStreamReader: Sendable {
     let task = Task {
       await Self.runReaderLoop(body: body, reader: reader)
     }
-    self.state.withLock { $0.readerTask = task }
+    self.state.withLock { state in state.readerTask = task }
   }
 
   deinit {
@@ -88,17 +88,17 @@ final class BodyStreamReader: Sendable {
   /// Cancels the stream reader immediately, stopping the reader `Task` and waking any waiting
   /// `pullOne()` caller with `CancellationError`.
   func cancel() {
-    let (task, demand, pull) = state.withLock {
-      state -> (Task<Void, Never>?, DemandContinuation?, PullContinuation?) in
-      state.isCancelled = true
-      state.isClosed = true
-      defer {
-        state.readerTask = nil
-        state.demandContinuation = nil
-        state.pullContinuation = nil
+    let (task, demand, pull): (Task<Void, Never>?, DemandContinuation?, PullContinuation?) =
+      state.withLock { state in
+        state.isCancelled = true
+        state.isClosed = true
+        defer {
+          state.readerTask = nil
+          state.demandContinuation = nil
+          state.pullContinuation = nil
+        }
+        return (state.readerTask, state.demandContinuation, state.pullContinuation)
       }
-      return (state.readerTask, state.demandContinuation, state.pullContinuation)
-    }
     task?.cancel()
     demand?.resume(returning: .stop)
     pull?.resume(throwing: CancellationError())
@@ -166,7 +166,7 @@ final class BodyStreamReader: Sendable {
       case eof
       case signal(DemandContinuation?)
     }
-    let action = state.withLock { state -> Action in
+    let action: Action = state.withLock { state in
       if state.isCancelled {
         return .fail(CancellationError())
       }
@@ -193,7 +193,7 @@ final class BodyStreamReader: Sendable {
   }
 
   private func completeStep(_ result: Result<NIOCore.ByteBuffer?, any Error>) {
-    let pull = state.withLock { state -> PullContinuation? in
+    let pull: PullContinuation? = state.withLock { state in
       switch result {
       case .success(.some):
         break

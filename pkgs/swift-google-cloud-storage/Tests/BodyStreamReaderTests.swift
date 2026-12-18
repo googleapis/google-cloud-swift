@@ -30,7 +30,7 @@ private final class TestSignal: Sendable {
   private let state = Mutex(State())
 
   func fire() {
-    let toResume = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+    let toResume: [CheckedContinuation<Void, Never>] = state.withLock { state in
       guard !state.fired else { return [] }
       state.fired = true
       let copy = state.waiters
@@ -43,11 +43,11 @@ private final class TestSignal: Sendable {
   }
 
   func wait() async {
-    if state.withLock({ $0.fired }) {
+    if state.withLock({ state in state.fired }) {
       return
     }
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-      let alreadyFired = state.withLock { state -> Bool in
+      let alreadyFired: Bool = state.withLock { state in
         if state.fired {
           return true
         }
@@ -65,11 +65,11 @@ private final class PullCounter: Sendable {
   private let count = Mutex<Int>(0)
 
   func increment() {
-    count.withLock { $0 += 1 }
+    count.withLock { count in count += 1 }
   }
 
   var value: Int {
-    count.withLock { $0 }
+    count.withLock { count in count }
   }
 }
 
@@ -121,11 +121,11 @@ private struct SignalingBlockingSequence: AsyncSequence, Sendable {
             terminated.fire()
             continuation.resume(throwing: CancellationError())
           } else {
-            contSlot.withLock { $0 = continuation }
+            contSlot.withLock { slot in slot = continuation }
           }
         }
       } onCancel: {
-        let cont = contSlot.withLock { slot -> CheckedContinuation<Void, any Error>? in
+        let cont: CheckedContinuation<Void, any Error>? = contSlot.withLock { slot in
           defer { slot = nil }
           return slot
         }
