@@ -189,7 +189,9 @@ import Testing
     }
 
     let client = AuthHTTPClient(
-      mock: MockHTTPClient([makeErrorResponse, makeErrorResponse, makeErrorResponse])
+      mock: MockHTTPClient([
+        makeErrorResponse, makeErrorResponse, makeErrorResponse, makeErrorResponse,
+      ])
     )
 
     let getStringError = await #expect(throws: AuthHTTPError.self) {
@@ -198,6 +200,13 @@ import Testing
     #expect(getStringError?.statusCode == 400)
     #expect(getStringError?.body == errorPayload)
     #expect(getStringError?.bodyData == errorData)
+
+    let putStringError = await #expect(throws: AuthHTTPError.self) {
+      _ = try await client.putString(url: targetURL)
+    }
+    #expect(putStringError?.statusCode == 400)
+    #expect(putStringError?.body == errorPayload)
+    #expect(putStringError?.bodyData == errorData)
 
     let postError = await #expect(throws: AuthHTTPError.self) {
       let _: MockTokenResponse = try await client.post(
@@ -249,6 +258,35 @@ import Testing
     #expect(result == mockEmail)
   }
 
+  @Test func clientPerformsPutAndReturnsPlainTextString() async throws {
+    let targetURL = URL(string: "http://169.254.169.254/latest/api/token")!
+    let mockToken = "imds-v2-session-token"
+
+    let mock = MockHTTPClient([
+      { (request: HTTPClientRequest) in
+        #expect(request.url == targetURL.absoluteString)
+        #expect(request.method == .PUT)
+        #expect(request.body == nil)
+        #expect(request.headers["x-aws-ec2-metadata-token-ttl-seconds"] == ["300"])
+
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          body: .bytes(.init(data: Data(mockToken.utf8))),
+        )
+      }
+    ])
+
+    let client = AuthHTTPClient(mock: mock)
+    let result = try await client.putString(
+      url: targetURL,
+      headers: ["x-aws-ec2-metadata-token-ttl-seconds": "300"]
+    )
+
+    #expect(result == mockToken)
+    #expect(mock.recordedTimeouts == [AuthHTTPClient.defaultTimeout])
+  }
+
   @Test func clientThrowsNetworkError() async throws {
     let targetURL = URL(string: "https://oauth2.googleapis.com/token")!
     let mock = MockHTTPClient([
@@ -284,6 +322,29 @@ import Testing
     await #expect(throws: AuthHTTPError.self) {
       let s = try await client.getString(url: targetURL)
       print(" s = \(s)")
+    }
+  }
+
+  @Test func clientPutStringFailsOnInvalidUTF8() async throws {
+    let targetURL = URL(string: "http://169.254.169.254/latest/api/token")!
+    let mockData = Data([0xFF, 0xFE, 0xFD])  // Invalid UTF-8
+    let mock = MockHTTPClient([
+      { _ in
+        HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          body: .bytes(.init(data: mockData)),
+        )
+      }
+    ])
+
+    let client = AuthHTTPClient(mock: mock)
+    let error = await #expect(throws: AuthHTTPError.self) {
+      _ = try await client.putString(url: targetURL)
+    }
+    guard case .decodingError = error else {
+      Issue.record("Expected AuthHTTPError.decodingError, got \(String(describing: error))")
+      return
     }
   }
 
@@ -406,6 +467,7 @@ import Testing
       makeJSONResponse,
       makeJSONResponse,
       makeStringResponse,
+      makeStringResponse,
       makeJSONResponse,
       makeJSONResponse,
     ])
@@ -414,6 +476,7 @@ import Testing
     let _: MockTokenResponse = try await client.get(url: targetURL)
     let _: MockTokenResponse = try await client.get(url: targetURL, timeout: .seconds(2))
     let _ = try await client.getString(url: targetURL, timeout: .seconds(3))
+    let _ = try await client.putString(url: targetURL, timeout: .seconds(4))
     let _: MockTokenResponse = try await client.post(
       url: targetURL,
       body: ["grant_type": "refresh_token"],
@@ -431,6 +494,7 @@ import Testing
         .seconds(30),
         .seconds(2),
         .seconds(3),
+        .seconds(4),
         .seconds(5),
         .milliseconds(750),
       ]
@@ -743,7 +807,9 @@ import Testing
     }
 
     let client = AuthHTTPClient(
-      mock: MockHTTPClient([makeOversizedOK, makeOversizedOK, makeOversizedOK, makeOversizedOK])
+      mock: MockHTTPClient([
+        makeOversizedOK, makeOversizedOK, makeOversizedOK, makeOversizedOK, makeOversizedOK,
+      ])
     )
 
     let getError = await #expect(throws: AuthHTTPError.self) {
@@ -767,6 +833,17 @@ import Testing
     #expect(getStringUnderlying is NIOTooManyBytesError)
     #expect(getStringError?.statusCode == nil)
     #expect(getStringError?.isRetryable == true)
+
+    let putStringError = await #expect(throws: AuthHTTPError.self) {
+      _ = try await client.putString(url: targetURL)
+    }
+    guard case .unknown(let putStringUnderlying) = putStringError else {
+      Issue.record("Expected AuthHTTPError.unknown, got \(String(describing: putStringError))")
+      return
+    }
+    #expect(putStringUnderlying is NIOTooManyBytesError)
+    #expect(putStringError?.statusCode == nil)
+    #expect(putStringError?.isRetryable == true)
 
     let postError = await #expect(throws: AuthHTTPError.self) {
       let _: MockTokenResponse = try await client.post(
@@ -1131,7 +1208,21 @@ import Testing
         }
         #expect(mdsTokenError?.statusCode == status.code)
         #expect(mdsTokenError?.isRetryable == false)
-        #expect(origin.requests.count == 2)
+
+        let putStringError = await #expect(throws: AuthHTTPError.self) {
+          _ = try await defaultClient.putString(
+            url: mdsURL,
+            headers: ["x-aws-ec2-metadata-token-ttl-seconds": "300"],
+            timeout: .seconds(10)
+          )
+        }
+        #expect(putStringError?.statusCode == status.code)
+        #expect(putStringError?.isRetryable == false)
+        if let putStringError {
+          #expect(!String(describing: putStringError).contains(redirectLocation))
+          #expect(!String(reflecting: putStringError).contains(redirectLocation))
+        }
+        #expect(origin.requests.count == 3)
         #expect(target.requests.isEmpty)
       }
     }
