@@ -448,6 +448,9 @@ public struct WriteObjectOptions: Sendable {
   /// The default threshold in bytes (8 MB) between simple and resumable uploads.
   public static let defaultResumableUploadThreshold: Int = 8 * 1024 * 1024
 
+  /// Default progress-based stall timeout for object uploads (`10 MiB/s` over `120` seconds).
+  public static let defaultStallTimeout = TransferStallTimeout()
+
   /// The chunk size in bytes for resumable uploads.
   ///
   /// When `nil`, seekable uploads with a known total size stream the full payload in a single PUT request.
@@ -460,7 +463,9 @@ public struct WriteObjectOptions: Sendable {
   /// Uploads of known size strictly less than this threshold use simple (multipart) upload;
   /// uploads greater than or equal to this threshold (or of unknown size) use resumable upload.
   /// When `nil`, the upload operation falls back to `StorageClientOptions.writeObject.resumableUploadThreshold`
-  /// or the default threshold (`defaultResumableUploadThreshold`, 8 MB).
+  /// or the default threshold (`defaultResumableUploadThreshold`, 8 MB). Set to `0` to force
+  /// resumable upload sessions when avoiding the `ifGenerationMatch = 0` simple-upload retry race
+  /// (see <doc:ConfiguringTimeoutsAndResumption>).
   public var resumableUploadThreshold: Int?
 
   /// Preconditions (e.g. `ifGenerationMatch`) for the upload operation.
@@ -529,7 +534,48 @@ public struct WriteObjectOptions: Sendable {
   /// Set this property to `true` to force single-shot uploads without preconditions to be
   /// retried on transient errors with an idempotency token, or `false` to suppress retries even
   /// when `ifGenerationMatch` is present.
+  ///
+  /// > Important: If a single-shot (multipart) upload stalls—for example because it is below
+  /// > ``resumableUploadThreshold``, has no `ifGenerationMatch` precondition, and leaves
+  /// > `idempotent` as `nil`—stall detection throws ``TransferStalledError`` immediately without
+  /// > retrying so the SDK never silently duplicates an unconditioned upload. To enable automatic
+  /// > retry on stalls for small uploads, provide an `ifGenerationMatch` precondition, set
+  /// > `idempotent = true`, or lower ``resumableUploadThreshold`` (for example, to `0`).
   public var idempotent: Bool? = nil
+
+  /// Overrides the per-attempt timeout for upload handshake and control requests.
+  ///
+  /// Applies to resumable session initiation, upload status queries, and zero-byte finalization
+  /// requests. Data-carrying upload requests are governed by ``stallTimeout`` instead.
+  ///
+  /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
+  /// `attemptTimeout`, and then ``StorageClientOptions/client``'s `attemptTimeout` (which defaults
+  /// to `15` seconds).
+  public var attemptTimeout: Duration? = nil
+
+  /// Overrides the progress-based stall timeout for data-carrying upload requests.
+  ///
+  /// Applies to simple multipart uploads, chunked resumable uploads, and streaming resumable
+  /// uploads.
+  ///
+  /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
+  /// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
+  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this write. See
+  /// <doc:ConfiguringTimeoutsAndResumption>:
+  ///
+  /// > Note: The default `10 MiB/s` floor targets server and cloud deployments. On slower, edge,
+  /// > or heavily multiplexed connections where uploads legitimately sustain lower throughput,
+  /// > customize ``TransferStallTimeout/minimumRateBytesPerSecond`` and
+  /// > ``TransferStallTimeout/timeout``, or pass ``TransferStallTimeout/disabled`` to opt out.
+  ///
+  /// > Important: When a non-idempotent single-shot upload (below ``resumableUploadThreshold``,
+  /// > without `ifGenerationMatch` and without `idempotent = true`) detects a stall, it fails
+  /// > immediately with ``TransferStalledError`` and is **not** retried. Provide
+  /// > `ifGenerationMatch`, set `idempotent = true`, or force resumable uploads
+  /// > (`resumableUploadThreshold = 0`) if automatic stall recovery is required.
+  ///
+  /// @Snippet(path: "ConfigureTimeouts", slice: "perOperation")
+  public var stallTimeout: TransferStallTimeout? = nil
 
   public static var `default`: WriteObjectOptions { WriteObjectOptions() }
 
@@ -560,6 +606,8 @@ extension WriteObjectOptions {
     copy.backoffPolicy = self.backoffPolicy ?? defaults.backoffPolicy
     copy.quotaProject = self.quotaProject ?? defaults.quotaProject
     copy.idempotent = self.idempotent ?? defaults.idempotent
+    copy.attemptTimeout = self.attemptTimeout ?? defaults.attemptTimeout
+    copy.stallTimeout = self.stallTimeout ?? defaults.stallTimeout ?? Self.defaultStallTimeout
     return copy
   }
 

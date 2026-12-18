@@ -42,10 +42,33 @@ extension StorageClient {
     options: ReadObjectOptions = .init()
   ) -> any ReadObjectHandleProtocol {
     let effectiveOptions = options.withDefaults(self.options.readObject)
+    let resolvedAttemptTimeout =
+      effectiveOptions.attemptTimeout ?? self.options.client.attemptTimeout
+    let resolvedStallTimeout =
+      effectiveOptions.stallTimeout ?? ReadObjectOptions.defaultStallTimeout
+    return makeReadObjectHandle(
+      from: bucket, object: object, effectiveOptions: effectiveOptions,
+      attemptTimeout: resolvedAttemptTimeout, stallConfig: resolvedStallTimeout)
+  }
+
+  func readObject(
+    from bucket: String, object: String, options: ReadObjectOptions,
+    attemptTimeout: Duration?, stallConfig: TransferStallTimeout
+  ) -> any ReadObjectHandleProtocol {
+    makeReadObjectHandle(
+      from: bucket, object: object, effectiveOptions: options.withDefaults(self.options.readObject),
+      attemptTimeout: attemptTimeout, stallConfig: stallConfig)
+  }
+
+  private func makeReadObjectHandle(
+    from bucket: String, object: String, effectiveOptions: ReadObjectOptions,
+    attemptTimeout: Duration?, stallConfig: TransferStallTimeout
+  ) -> any ReadObjectHandleProtocol {
     let resumeLoop = _ResumeLoop(
       resumePolicy: effectiveOptions.resumePolicy
         ?? StorageResumePolicy<ReadObjectDetails>.defaultPolicy,
-      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy
+      backoffPolicy: effectiveOptions.backoffPolicy ?? self.options.client.backoffPolicy,
+      clock: self.clock
     )
 
     let coordinator = ReadObjectCoordinator(
@@ -53,7 +76,11 @@ extension StorageClient {
       object: object,
       options: effectiveOptions,
       httpClient: inner,
-      resumeLoop: resumeLoop
+      resumeLoop: resumeLoop,
+      attemptTimeout: attemptTimeout,
+      stallConfig: stallConfig,
+      clock: self.clock,
+      logger: self.options.client.logger
     )
     return ReadObjectHandle(coordinator: coordinator)
   }

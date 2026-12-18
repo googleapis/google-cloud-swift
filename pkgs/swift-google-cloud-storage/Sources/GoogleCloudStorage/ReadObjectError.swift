@@ -60,6 +60,9 @@ public enum ReadObjectError: Error, Sendable, CustomStringConvertible,
   /// (for example, because consecutive error limits were exhausted).
   ///
   /// To recover:
+  /// - If `underlyingError` is `.io(let error)` with ``TransferStalledError`` (or `.exhausted(.elapsedTime(...))`
+  ///   wrapping a stall when ``ResumePolicy/withTimeLimit(_:)`` is active), tune ``ReadObjectOptions/stallTimeout``
+  ///   or ``ReadObjectOptions/attemptTimeout`` (see <doc:ConfiguringTimeoutsAndResumption>).
   /// - Increase the resume limits on ``ReadObjectOptions/resumePolicy`` (such as
   ///   `StorageResumePolicy<ReadObjectDetails>.unbounded().stopOnConsecutiveErrors(5)`).
   /// - Manually resume the download from `bytesReceived` (`UInt64`) using
@@ -92,8 +95,10 @@ public enum ReadObjectError: Error, Sendable, CustomStringConvertible,
   /// - `.binding(let bindingError)`: The bucket or object name could not be bound into a valid
   ///   request URL path (for example, an empty name, `.` or `..`, or a bucket name containing `/`).
   /// - `.exhausted(let exhaustedError)`: The initial request failed repeatedly and exhausted the
-  ///   resume policy before any response headers were received.
-  /// - `.http(let httpDetails)` or `.io(let ioError)`: A transport-level error occurred.
+  ///   resume policy (for example, `.elapsedTime` from ``ResumePolicy/withTimeLimit(_:)``) before any
+  ///   response headers were received.
+  /// - `.http(let httpDetails)` or `.io(let ioError)`: A transport-level error occurred (including
+  ///   ``TransferStalledError`` or handshake timeouts when ``ReadObjectOptions/attemptTimeout`` expires).
   case requestError(RequestError)
 
   public var description: String {

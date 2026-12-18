@@ -28,8 +28,10 @@ to mock the clients in your tests.
 
 ### Client Configuration
 
+- <doc:ConfiguringTimeoutsAndResumption>
 - ``StorageClientOptions``
 - ``StorageLoadBalancer``
+- ``TransferStallTimeout``
 
 ### Troubleshooting and Error Handling
 
@@ -37,4 +39,5 @@ to mock the clients in your tests.
 - ``ReadObjectError``
 - ``WriteObjectError``
 - ``WriteObjectSourceError``
+- ``TransferStalledError``
 - ``CustomerEncryptionKeyError``

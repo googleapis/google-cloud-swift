@@ -33,6 +33,7 @@ public final class StorageClient: StorageProtocol, Sendable {
 
   let inner: GoogleGax._HTTPClient
   let options: StorageClientOptions
+  let clock: any StorageClock
 
   /// Creates a new ``StorageClient`` instance.
   ///
@@ -41,12 +42,19 @@ public final class StorageClient: StorageProtocol, Sendable {
   /// files from disk). Prefer initializing the client at application startup and reusing it across
   /// requests.
   public convenience init(_ options: StorageClientOptions = .init()) throws {
+    let clock = SystemStorageClock()
     try self.init(
       options,
       credentials: options.client.credentials,
       resolveDefaultADC: true,
+      clock: clock,
       environment: ProcessInfo.processInfo.environment,
-      makeClients: { poolSize in (0..<poolSize).map { _ in StorageHTTPClientHolder() } }
+      makeClients: { n in
+        (0..<n).map { _ in
+          StorageHTTPClientHolder(
+            clock: clock, logger: options.client.logger, makeClient: { ManagedHTTPClient() })
+        }
+      }
     )
   }
 
@@ -64,11 +72,13 @@ public final class StorageClient: StorageProtocol, Sendable {
   convenience init(
     _ options: StorageClientOptions = .init(),
     mock: any _HTTPClientProtocol,
+    clock: any StorageClock = SystemStorageClock(),
     environment: [String: String]
   ) throws {
     try self.init(
       options,
       credentials: options.client.credentials,
+      clock: clock,
       environment: environment,
       makeClients: { _ in [mock] }
     )
@@ -78,6 +88,7 @@ public final class StorageClient: StorageProtocol, Sendable {
     _ options: StorageClientOptions = .init(),
     mocks: [any _HTTPClientProtocol],
     seed: UInt64? = nil,
+    clock: any StorageClock = SystemStorageClock(),
     environment: [String: String] = ProcessInfo.processInfo.environment
   ) throws {
     precondition(!mocks.isEmpty, "StorageClient requires at least one mock HTTP client")
@@ -85,6 +96,7 @@ public final class StorageClient: StorageProtocol, Sendable {
       options,
       credentials: options.client.credentials,
       seed: seed,
+      clock: clock,
       environment: environment,
       makeClients: { _ in mocks }
     )
@@ -95,6 +107,7 @@ public final class StorageClient: StorageProtocol, Sendable {
     credentials: GoogleAuth.Credentials?,
     resolveDefaultADC: Bool = false,
     seed: UInt64? = nil,
+    clock: any StorageClock = SystemStorageClock(),
     environment: [String: String] = ProcessInfo.processInfo.environment,
     makeClients: (Int) -> [any _HTTPClientProtocol]
   ) throws {
@@ -128,7 +141,7 @@ public final class StorageClient: StorageProtocol, Sendable {
       quotaProject: options.client.quotaProject,
       clientHeader: .veneer(packageVersion: PackageVersion.version)
     )
-    self.init(options, client: client)
+    self.init(options, client: client, clock: clock)
   }
 
   @_spi(GoogleCloudInternal) public init(
@@ -137,6 +150,16 @@ public final class StorageClient: StorageProtocol, Sendable {
   ) {
     self.options = options
     self.inner = client
+    self.clock = SystemStorageClock()
+  }
+
+  init(
+    _ options: StorageClientOptions = .init(), client: GoogleGax._HTTPClient,
+    clock: any StorageClock
+  ) {
+    self.options = options
+    self.inner = client
+    self.clock = clock
   }
 
   static func makeTransport(
