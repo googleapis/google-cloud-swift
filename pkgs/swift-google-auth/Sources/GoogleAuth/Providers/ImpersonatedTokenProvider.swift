@@ -14,6 +14,7 @@
 
 import Foundation
 import GoogleWKT
+import NIOSSL
 
 /// A `TokenProvider` that exchanges a source credential's authentication headers for a short-lived
 /// OAuth 2.0 access token impersonating a target Google Cloud service account.
@@ -85,8 +86,11 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
     }
 
     let sourceAuthHeaders: AuthHeaders
+    let tlsConfiguration: TLSConfiguration?
     do {
-      sourceAuthHeaders = try await sourceCredentials.headers()
+      let material = try await sourceCredentials.headersWithTLSConfiguration()
+      sourceAuthHeaders = material.headers
+      tlsConfiguration = material.tlsConfiguration
     } catch is CancellationError {
       throw CancellationError()
     } catch {
@@ -117,7 +121,8 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
         try await httpClient.post(
           url: iamEndpointURL,
           body: requestBody,
-          headers: requestHeaders
+          headers: requestHeaders,
+          options: .init(tlsConfiguration: tlsConfiguration)
         )
       }
     } catch is CancellationError {
