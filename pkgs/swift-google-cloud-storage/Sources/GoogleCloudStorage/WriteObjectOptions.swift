@@ -463,7 +463,9 @@ public struct WriteObjectOptions: Sendable {
   /// Uploads of known size strictly less than this threshold use simple (multipart) upload;
   /// uploads greater than or equal to this threshold (or of unknown size) use resumable upload.
   /// When `nil`, the upload operation falls back to `StorageClientOptions.writeObject.resumableUploadThreshold`
-  /// or the default threshold (`defaultResumableUploadThreshold`, 8 MB).
+  /// or the default threshold (`defaultResumableUploadThreshold`, 8 MB). Set to `0` to force
+  /// resumable upload sessions when avoiding the `ifGenerationMatch = 0` simple-upload retry race
+  /// (see <doc:ConfiguringTimeoutsAndResumption>).
   public var resumableUploadThreshold: Int?
 
   /// Preconditions (e.g. `ifGenerationMatch`) for the upload operation.
@@ -558,7 +560,8 @@ public struct WriteObjectOptions: Sendable {
   ///
   /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
   /// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
-  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this write.
+  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this write. See
+  /// <doc:ConfiguringTimeoutsAndResumption>:
   ///
   /// > Note: The default `10 MiB/s` floor targets server and cloud deployments. On slower, edge,
   /// > or heavily multiplexed connections where uploads legitimately sustain lower throughput,
@@ -571,7 +574,7 @@ public struct WriteObjectOptions: Sendable {
   /// > `ifGenerationMatch`, set `idempotent = true`, or force resumable uploads
   /// > (`resumableUploadThreshold = 0`) if automatic stall recovery is required.
   ///
-  /// @Snippet(path: "ConfigureTimeouts")
+  /// @Snippet(path: "ConfigureTimeouts", slice: "perOperation")
   public var stallTimeout: TransferStallTimeout? = nil
 
   public static var `default`: WriteObjectOptions { WriteObjectOptions() }
