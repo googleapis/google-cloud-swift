@@ -21,7 +21,9 @@ let uploadProgressSliceSize = 256 * 1024
 
 /// Coordinates upload stream progress accounting and stall/deadline monitoring across tasks.
 final class UploadStallMonitor: Sendable {
-  enum TerminalReason: Sendable, Equatable { case stall(StallDetails), globalDeadline }
+  enum TerminalReason: Sendable, Equatable {
+    case stall(TransferStalledError), globalDeadline
+  }
   enum WatchdogAction: Sendable, Equatable { case sleep(Duration), trigger(TerminalReason) }
 
   private struct State: Sendable {
@@ -60,7 +62,7 @@ final class UploadStallMonitor: Sendable {
 
   private static func recordPendingLocked(
     _ s: inout State, at now: ContinuousClock.Instant
-  ) -> StallDetails? {
+  ) -> TransferStalledError? {
     guard s.pendingSliceBytes > 0 else { return nil }
     let bytes = s.pendingSliceBytes
     let yieldTime = s.lastYieldTime ?? now
@@ -78,7 +80,7 @@ final class UploadStallMonitor: Sendable {
   }
 
   func advanceSlice(nextBytes: Int, at now: ContinuousClock.Instant) throws {
-    let stallError = state.withLock { s -> StallDetails? in
+    let stallError = state.withLock { s -> TransferStalledError? in
       if let err = Self.recordPendingLocked(&s, at: now) { return err }
       s.inLocalSourceRead = false; s.pendingSliceBytes = max(0, nextBytes); s.lastYieldTime = now
       return nil
@@ -129,7 +131,7 @@ final class UploadStallMonitor: Sendable {
         : ((s.lastYieldTime ?? s.anchorTime) + s.stallDetector.timeUntilStall())
       if now >= stallDeadline {
         let cfg = s.stallDetector.config
-        let err = StallDetails(
+        let err = TransferStalledError(
           minimumRateBytesPerSecond: cfg.minimumRateBytesPerSecond, stallTimeout: cfg.timeout,
           bytesTransferred: s.stallDetector.currentBytesInStallWindow, elapsed: cfg.timeout)
         s.terminalReason = .stall(err)
@@ -180,8 +182,10 @@ where Underlying.Element == ByteBuffer {
       while true {
         let nextBuffer: ByteBuffer?
         do {
-          monitor.beginLocalSourceRead(); defer { monitor.endLocalSourceRead() }
+          monitor.beginLocalSourceRead()
           nextBuffer = try await iterator.next(isolation: actor)
+        } catch {
+          monitor.endLocalSourceRead(); throw error
         }
         guard let nextBuffer else {
           monitor.enterResponsePhase(at: monitor.currentTime())

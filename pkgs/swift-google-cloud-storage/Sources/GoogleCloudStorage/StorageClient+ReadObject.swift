@@ -43,12 +43,12 @@ extension StorageClient {
   ) -> any ReadObjectHandleProtocol {
     readObject(
       from: bucket, object: object, options: options,
-      attemptTimeout: self.options.client.attemptTimeout, stallConfig: StallConfig())
+      attemptTimeout: self.options.client.attemptTimeout, stallConfig: TransferStallTimeout())
   }
 
   func readObject(
     from bucket: String, object: String, options: ReadObjectOptions,
-    attemptTimeout: Duration?, stallConfig: StallConfig
+    attemptTimeout: Duration?, stallConfig: TransferStallTimeout
   ) -> any ReadObjectHandleProtocol {
     let effectiveOptions = options.withDefaults(self.options.readObject)
     let resumeLoop = _ResumeLoop(
