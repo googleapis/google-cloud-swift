@@ -18,6 +18,8 @@ import Foundation
 import GoogleAuth
 
 func configureURLExternalAccountCredentials(metadataURL: URL) throws -> Credentials {
+  // For example, Azure IMDS:
+  // `http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01`
   let urlSource = ExternalAccountConfig.URLCredentialSource(url: metadataURL).with {
     $0.headers = ["Metadata": "True"]
     $0.format = .json(subjectTokenFieldName: "access_token")

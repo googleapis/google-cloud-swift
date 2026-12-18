@@ -18,7 +18,8 @@ import Foundation
 import GoogleAuth
 
 func configureRegionalSTSExternalAccountCredentials(regionalTokenURL: URL) throws -> Credentials {
-  // Override tokenURL explicitly when targeting a regional or Private Service Connect STS endpoint:
+  // Override tokenURL explicitly when targeting a regional or Private Service Connect STS endpoint
+  // (for example, `https://sts.us-central1.rep.googleapis.com/v1/token`).
   let config = ExternalAccountConfig(
     credentialSource: .file(.init(path: "/var/run/secrets/tokens/gcp-ksa")),
     audience:
