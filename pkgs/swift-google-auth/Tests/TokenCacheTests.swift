@@ -1440,4 +1440,190 @@ private actor DelayedFailedTokenProvider: TokenProvider {
     #expect(clock.hasSleepers)
     #expect(await provider.count == 3)
   }
+
+  /// Verifies that far-future expiration dates (such as server-supplied `expires_in: Int.max`,
+  /// `Date.distantFuture`, or `.infinity`) cap background refresh sleep to
+  /// `maxTokenRefreshSleepDuration` without overflowing `Duration.seconds(_:)` or refreshing early.
+  @Test(
+    arguments: ["Int.max", "distantFuture", "infinity"]
+  )
+  func farFutureExpirationCapsBackgroundSleepWithoutRefreshingEarly(
+    kind: String
+  ) async throws {
+    let provider = MockTokenProvider()
+    let clock = TestClock()
+    let now = Date()
+    let timeSource = MockTimeSource(currentDate: now)
+    let expirationDate: Date =
+      switch kind {
+      case "Int.max":
+        now.addingTimeInterval(Double(Int.max))
+      case "distantFuture":
+        .distantFuture
+      default:
+        Date(timeIntervalSinceReferenceDate: .infinity)
+      }
+
+    let farFutureToken = AccessToken(token: "far-future-\(kind)", expirationDate: expirationDate)
+    await provider.configure(token: farFutureToken)
+
+    let cache = TokenCache(
+      provider: provider,
+      clock: clock,
+      timeSource: timeSource,
+      normalRefreshSlack: .seconds(240),
+      shortRefreshSlack: .seconds(10),
+      jitter: TokenCache<TestClock>.defaultJitter
+    )
+
+    let token1 = try await cache.token()
+    #expect(token1.token == farFutureToken.token)
+    #expect(await provider.count == 1)
+
+    await clock.sleeperWaiting()
+    #expect(clock.hasSleepers)
+
+    // Advancing just short of the 365-day cap must keep the background task asleep.
+    clock.advance(by: maxTokenRefreshSleepDuration - .seconds(1))
+    await Task.yield()
+    #expect(clock.hasSleepers)
+    #expect(await provider.count == 1)
+
+    // Advancing across the capped sleep wakes the loop, re-checks staleness without overflowing,
+    // and schedules another bounded sleep without triggering an early refresh.
+    timeSource.advance(by: Double(maxTokenRefreshSleepDuration.components.seconds))
+    clock.advance(by: .seconds(1))
+    await clock.sleeperWaiting()
+    #expect(clock.hasSleepers)
+    #expect(await provider.count == 1)
+
+    let token2 = try await cache.token()
+    #expect(token2.token == farFutureToken.token)
+    #expect(await provider.count == 1)
+  }
+
+  /// Verifies that extreme past and non-finite expiration dates (such as `expires_in: Int.min`,
+  /// `Date.distantPast`, `-.infinity`, or `.nan`) never trap in `Duration.seconds(_:)` and fall
+  /// back to a bounded 1-second refresh delay.
+  @Test(
+    arguments: ["Int.min", "distantPast", "-infinity", "NaN"]
+  )
+  func farPastAndNonFiniteExpirationDoesNotOverflow(
+    kind: String
+  ) async throws {
+    let provider = MockTokenProvider()
+    let clock = TestClock()
+    let now = Date()
+    let timeSource = MockTimeSource(currentDate: now)
+    let expirationDate: Date =
+      switch kind {
+      case "Int.min":
+        now.addingTimeInterval(Double(Int.min))
+      case "distantPast":
+        .distantPast
+      case "-infinity":
+        Date(timeIntervalSinceReferenceDate: -.infinity)
+      default:
+        Date(timeIntervalSinceReferenceDate: .nan)
+      }
+
+    let extremeToken = AccessToken(token: "extreme-\(kind)", expirationDate: expirationDate)
+    await provider.configure(token: extremeToken)
+
+    let cache = TokenCache(
+      provider: provider,
+      clock: clock,
+      timeSource: timeSource,
+      normalRefreshSlack: .seconds(240),
+      shortRefreshSlack: .seconds(10)
+    )
+
+    let token1 = try await cache.token()
+    #expect(token1.token == extremeToken.token)
+    #expect(await provider.count == 1)
+
+    await clock.sleeperWaiting()
+    #expect(clock.hasSleepers)
+
+    let recoveredToken = AccessToken(
+      token: "recovered-\(kind)",
+      expirationDate: now.addingTimeInterval(3600)
+    )
+    await provider.configure(token: recoveredToken)
+    clock.advance(by: .seconds(1))
+
+    await clock.sleeperWaiting()
+    #expect(await provider.count == 2)
+    #expect(try await cache.token() == recoveredToken)
+  }
+
+  /// Regression test for #1800: verifies `TokenCache` on the real `ContinuousClock` does not
+  /// trap with SIGILL when a token has an `Int.max` lifetime.
+  @Test func extremeExpiresInDoesNotCrashContinuousClock() async throws {
+    let provider = MockTokenProvider()
+    let farFutureToken = AccessToken(
+      token: "int-max-continuous-token",
+      expirationDate: Date().addingTimeInterval(Double(Int.max))
+    )
+    await provider.configure(token: farFutureToken)
+
+    let cache = TokenCache(
+      provider: provider,
+      jitter: TokenCache<ContinuousClock>.defaultJitter
+    )
+
+    let token1 = try await cache.token()
+    #expect(token1.token == farFutureToken.token)
+
+    // Allow the unstructured background refresh task to enter `ContinuousClock.sleep(for:)`.
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(await cache.hasBackgroundTask)
+
+    let token2 = try await cache.token()
+    #expect(token2.token == farFutureToken.token)
+    #expect(await provider.count == 1)
+  }
+
+  /// Verifies that a jittered refresh sleep straddling the 365-day cap is clamped to
+  /// `maxTokenRefreshSleepDuration`.
+  @Test func jitteredSleepNearCapIsClampedToMaxRefreshSleepDuration() async throws {
+    let provider = MockTokenProvider()
+    let clock = TestClock()
+    let now = Date()
+    let timeSource = MockTimeSource(currentDate: now)
+
+    let boundaryExpiry = now.addingTimeInterval(
+      Double(maxTokenRefreshSleepDuration.components.seconds) + 120
+    )
+    let token = AccessToken(token: "boundary-token", expirationDate: boundaryExpiry)
+    await provider.configure(token: token)
+
+    let cache = TokenCache(
+      provider: provider,
+      clock: clock,
+      timeSource: timeSource,
+      normalRefreshSlack: .seconds(240),
+      shortRefreshSlack: .seconds(10),
+      jitter: { $0.upperBound }
+    )
+
+    #expect(try await cache.token() == token)
+    await clock.sleeperWaiting()
+    #expect(clock.hasSleepers)
+
+    // Without the final `min(..., maxTokenRefreshSleepDuration)` clamp, upper-bound jitter would
+    // sleep `maxTokenRefreshSleepDuration + 110s` instead of waking at `maxTokenRefreshSleepDuration`.
+    timeSource.advance(by: Double(maxTokenRefreshSleepDuration.components.seconds))
+    let refreshed = AccessToken(
+      token: "refreshed-token",
+      expirationDate: timeSource.now.addingTimeInterval(3600)
+    )
+    await provider.configure(token: refreshed)
+    clock.advance(by: maxTokenRefreshSleepDuration)
+
+    // At `now + 365d`, `timeUntilExpiry` is 120s (`<= 240s` normalRefreshSlack), so waking triggers refresh.
+    await clock.sleeperWaiting()
+    #expect(await provider.count == 2)
+    #expect(try await cache.token() == refreshed)
+  }
 }

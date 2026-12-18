@@ -60,6 +60,15 @@ private let defaultNormalRefreshSlack: Duration = .seconds(240)
 /// Default transient retry slack (10 seconds). The cache waits this duration (with jitter) after a transient error before retrying.
 private let defaultShortRefreshSlack: Duration = .seconds(10)
 
+/// Maximum duration a background refresh task will sleep in a single cycle (365 days).
+///
+/// Capping refresh sleeps prevents `Duration.seconds(_:)` and `ContinuousClock.sleep(for:)` from
+/// overflowing `Int64` when a server supplies an extreme `expires_in` value (such as `Int.max`)
+/// or an `AccessToken` carries a far-future `expirationDate`. When a capped sleep elapses, the
+/// background loop re-evaluates staleness and schedules another bounded sleep without refreshing
+/// early.
+let maxTokenRefreshSleepDuration: Duration = .seconds(365 * 24 * 60 * 60)
+
 /// A thread-safe generic actor that caches and refreshes tokens on-demand.
 ///
 /// ### How It Works
@@ -279,7 +288,7 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     guard let expirationDate = token.expirationDate else {
       return false
     }
-    return expirationDate <= timeSource.now
+    return !(expirationDate > timeSource.now)
   }
 
   private func isStale(_ token: AccessToken) -> Bool {
@@ -287,7 +296,12 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
       return false
     }
     let timeUntilExpiry = expirationDate.timeIntervalSince(timeSource.now)
-    return Duration.seconds(timeUntilExpiry) <= self.normalRefreshSlack
+    return !(timeUntilExpiry > Self.durationSeconds(self.normalRefreshSlack))
+  }
+
+  private static func durationSeconds(_ duration: Duration) -> Double {
+    Double(duration.components.seconds)
+      + Double(duration.components.attoseconds) / attosecondsPerSecond
   }
 
   private func triggerRefresh() -> Task<AccessToken, any Error> {
@@ -313,42 +327,66 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
 
   private func refreshSleepDuration(for expirationDate: Date) -> Duration {
     let timeUntilExpiry = expirationDate.timeIntervalSince(timeSource.now)
-    let duration = Duration.seconds(timeUntilExpiry)
+    guard timeUntilExpiry.isFinite else {
+      return timeUntilExpiry > 0 ? maxTokenRefreshSleepDuration : .seconds(1)
+    }
+
+    let maxSleepSeconds = Self.durationSeconds(maxTokenRefreshSleepDuration)
+    let normalSlackSeconds = min(
+      max(0, Self.durationSeconds(self.normalRefreshSlack)),
+      maxSleepSeconds
+    )
+    if timeUntilExpiry >= maxSleepSeconds + normalSlackSeconds {
+      return maxTokenRefreshSleepDuration
+    }
+
+    let duration: Duration = timeUntilExpiry <= 0 ? .zero : .seconds(timeUntilExpiry)
+    let sleepDuration: Duration
 
     if duration > self.normalRefreshSlack {
       let minSleep = duration - self.normalRefreshSlack
       let maxSleep = duration - self.shortRefreshSlack
       if maxSleep > minSleep, let jitter = self.jitter {
-        return min(max(jitter(minSleep...maxSleep), minSleep), maxSleep)
+        sleepDuration = min(max(jitter(minSleep...maxSleep), minSleep), maxSleep)
+      } else {
+        sleepDuration = minSleep
       }
-      return minSleep
-    }
-
-    if duration > self.shortRefreshSlack {
+    } else if duration > self.shortRefreshSlack {
       if let jitter = self.jitter {
         let maxSleep = min(self.shortRefreshSlack, duration)
         if maxSleep > .zero {
-          return min(max(jitter(.zero...maxSleep), .zero), maxSleep)
+          sleepDuration = min(max(jitter(.zero...maxSleep), .zero), maxSleep)
+        } else {
+          sleepDuration = self.shortRefreshSlack
         }
+      } else {
+        sleepDuration = self.shortRefreshSlack
       }
-      return self.shortRefreshSlack
-    }
-
-    if let jitter = self.jitter {
-      let maxSleep: Duration =
-        duration > .zero ? min(self.shortRefreshSlack, duration) : .seconds(1)
-      if maxSleep > .zero {
-        return min(max(jitter(.zero...maxSleep), .zero), maxSleep)
+    } else {
+      if let jitter = self.jitter {
+        let maxSleep: Duration =
+          duration > .zero ? min(self.shortRefreshSlack, duration) : .seconds(1)
+        if maxSleep > .zero {
+          sleepDuration = min(max(jitter(.zero...maxSleep), .zero), maxSleep)
+        } else {
+          sleepDuration = .seconds(1)
+        }
+      } else {
+        sleepDuration = .seconds(1)
       }
     }
-    return .seconds(1)
+    return min(sleepDuration, maxTokenRefreshSleepDuration)
   }
 
   private func transientErrorSleepDuration() -> Duration {
+    let sleepDuration: Duration
     if let jitter = self.jitter {
-      return min(max(jitter(.zero...self.shortRefreshSlack), .zero), self.shortRefreshSlack)
+      sleepDuration = min(
+        max(jitter(.zero...self.shortRefreshSlack), .zero), self.shortRefreshSlack)
+    } else {
+      sleepDuration = self.shortRefreshSlack
     }
-    return self.shortRefreshSlack
+    return min(sleepDuration, maxTokenRefreshSleepDuration)
   }
 
   private func checkStateAndTriggerRefresh(taskID: UInt64) async -> RefreshAction {

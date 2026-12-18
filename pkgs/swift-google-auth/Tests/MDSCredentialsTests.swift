@@ -1414,4 +1414,37 @@ import Testing
     }
     #expect(attempts.getCount() == 1)
   }
+
+  /// Regression test for #1800: decoding a metadata server response with `expires_in: Int.max`
+  /// must not crash `TokenCache` on `ContinuousClock`.
+  @Test func mdsTokenWithMaxIntExpiresInDoesNotOverflowTokenCache() async throws {
+    let jsonBody =
+      #"{"access_token":"max-expiry-mds-token","expires_in":\#(Int.max),"token_type":"Bearer"}"#
+    let mock = MockHTTPClient([
+      { _ in
+        HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([
+            ("Content-Type", "application/json"),
+            ("Metadata-Flavor", "Google"),
+          ]),
+          body: .bytes(.init(string: jsonBody))
+        )
+      }
+    ])
+
+    let credentials = MDSCredentials(
+      client: AuthHTTPClient(mock: mock),
+      environment: [:]
+    )
+    let headers1 = try await credentials.headers()
+    #expect(headers1["Authorization"] == "Bearer max-expiry-mds-token")
+
+    // Allow TokenCache's background refresh task to schedule its ContinuousClock sleep.
+    try await Task.sleep(for: .milliseconds(50))
+
+    let headers2 = try await credentials.headers()
+    #expect(headers2["Authorization"] == "Bearer max-expiry-mds-token")
+  }
 }
