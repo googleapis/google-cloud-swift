@@ -1,20 +1,20 @@
 ---
 name: tombstone-library
 description: >-
-  Use this skill to tombstone a decommissioned Google Cloud client library (or
-  group of libraries) in google-cloud-swift so a final tombstoned version can be
-  published while keeping `librarian generate --all` working after upstream
-  protos are removed. Covers removing `skip_generate`/`skip_release`, switching
-  `librarian.yaml` to the `package-version` module pattern, deleting generated
-  source files, snippets, and metadata, updating README and DocC notices,
-  validating builds and linting, and opening a draft pull request.
+  Use this skill to offboard and tombstone a decommissioned Google Cloud client
+  library (or group of libraries) in google-cloud-swift using `librarian offboard`
+  and `librarian generate` so a final tombstoned version can be published while
+  keeping `librarian generate --all` working after upstream protos are removed.
+  Covers checking reverse dependencies, running `librarian offboard` and
+  `librarian generate`, validating builds and linting, and opening a draft pull
+  request.
 ---
 
 # Tombstone Library
 
-This skill guides the agent through tombstoning a decommissioned Google Cloud client library (or group of libraries) in `google-cloud-swift`, following the precedent set for `google-cloud-timeseriesinsights-v1` in PR `#1332`.
+This skill guides the agent through offboarding and tombstoning a decommissioned Google Cloud client library (or group of libraries) in `google-cloud-swift` using `librarian offboard` and `librarian generate`.
 
-Before API turndown, libraries are often temporarily disabled with `skip_generate: true` (as in `#1753` and `#1756`) or `skip_release: true` (as in `#1324`). Tombstoning goes a step further: it replaces the generated API surface with a minimal stub package containing only `PackageVersion.swift` and decommissioned notices, and re-enables generation and release so the next release publishes a final tombstoned version to the standalone package repository (`googleapis/swift-*`) while keeping `librarian generate --all` working after upstream protos are removed from `googleapis`.
+Before API turndown, libraries are sometimes temporarily disabled with `skip_generate: true` or `skip_release: true`. Offboarding goes a step further: `librarian offboard` marks the library with `offboarded: true` in `librarian.yaml` and strips obsolete generation configuration, and `librarian generate` replaces the generated API surface with a minimal, zero-dependency tombstone package (`.spi.yml`, `Package.swift`, `README.md`, DocC `Index.md`, and `PackageVersion.swift`) without reading upstream protos. The next release then publishes a final tombstoned version to the standalone package repository (`googleapis/swift-*`) while keeping `librarian generate --all` working after upstream protos are removed from `googleapis`.
 
 --------------------------------------------------------------------------------
 
@@ -110,112 +110,43 @@ git checkout -b chore-tombstone-<short-name>
 
 *(If working with git worktrees, fetch `upstream main` and create a dedicated worktree with `git worktree add -b chore-tombstone-<short-name> <worktree-path> upstream/main`.)*
 
-### Step 3: Update `librarian.yaml`
+### Step 3: Run `librarian offboard` and `librarian generate`
 
-Update each target library's entry in [`librarian.yaml`](../../../librarian.yaml) to switch it to a `package-version`-only mixed library:
-
-1. **Remove `skip_generate: true` and `skip_release: true`** if either is set. Both must be omitted so `librarian generate` writes `PackageVersion.swift` and the next release bumps and publishes the tombstoned version.
-2. **Leave `version` unchanged** at its current value (do not bump it in this PR; see the note below).
-3. **Keep `copyright_year`** and **`swift.library_name_override`** (if already set).
-4. **Remove API-generation fields** if present: `apis:`, `roots:`, `specification_format:`, `keep:`, and any code-generation-only fields under `swift:` (such as `per_service_traits`, `default_traits`, `discovery`, `include_list`, `included_ids`, `skipped_ids`, `quickstart_service_override`, `dependencies`).
-5. **Set `output` and `swift.modules`** to point at `generated/<package-dir>/Sources/<ModuleName>/version` with `module_type: package-version` and `api_path: ""`:
-
-```yaml
-  - name: <library-name>
-    version: <current-version>
-    copyright_year: "<year>"
-    output: generated/<package-dir>/Sources/<ModuleName>/version
-    swift:
-      library_name_override: <ModuleName>
-      modules:
-        - output: generated/<package-dir>/Sources/<ModuleName>/version
-          api_path: ""
-          module_type: package-version
-```
-
-*(Omit `library_name_override` if the library did not previously specify one.)*
-
-How this configuration behaves in `librarian`:
-- **`librarian generate` / `generate --all`**: Treats the library as a mixed library (`swift.modules` is non-empty), cleans **only** `output` (`.../version/`), and writes `PackageVersion.swift` without reading any upstream protos. `Package.swift`, `README.md`, `.spi.yml`, and `Index.md` are left untouched.
-- **`generated/_libraries.json`**: Automatically excludes the library because it has no `apis:` and its only module has `api_path: ""`.
-- **`librarian bump` & `librarian publish`**: Resolves the package root (`generated/<package-dir>`) by walking up from `output` to `Package.swift`, detects changes since the last release tag, bumps `version` using `Sources/<ModuleName>/version/PackageVersion.swift`, and publishes the split repository tag.
-
-> [!IMPORTANT]
-> **Do NOT bump `version` in the tombstone PR.**
-> `librarian bump` enforces idempotency by checking `git log -p <lastTag>..HEAD -- <versionFile>` for both a removed (`-`) and added (`+`) `static let version:` line. Because `Sources/<ModuleName>/version/PackageVersion.swift` is a **new file** (replacing `Clients.swift` or top-level `PackageVersion.swift`), pre-bumping `version` here would cause the next `librarian bump --all` before the release tag to bump it a **second time**. Leaving `version` unchanged ensures the next `librarian bump --all` increments it cleanly once.
-
-### Step 4: Delete Generated Code, Snippets, and Repo Metadata
-
-For each tombstoned package (`PKG_DIR="generated/<package-dir>"`, `MODULE="<ModuleName>"`):
-
-1. **Delete `.repo-metadata.json`** (if present):
-   ```bash
-   [ -f "${PKG_DIR}/.repo-metadata.json" ] && git rm -f "${PKG_DIR}/.repo-metadata.json"
-   ```
-2. **Delete `Snippets/` and `Tests/`** (if present):
-   ```bash
-   [ -d "${PKG_DIR}/Snippets" ] && git rm -rf "${PKG_DIR}/Snippets"
-   [ -d "${PKG_DIR}/Tests" ] && git rm -rf "${PKG_DIR}/Tests"
-   ```
-3. **Delete all generated `.swift` files under `Sources/${MODULE}/`** (including clients, models, transports, `Clients.swift`, and any top-level `PackageVersion.swift` in type-only packages), while preserving `Sources/${MODULE}/${MODULE}.docc/`:
-   ```bash
-   git rm -f "${PKG_DIR}/Sources/${MODULE}"/*.swift
-   ```
-   *(If there are any subdirectories under `Sources/${MODULE}/` other than `${MODULE}.docc` and `version`, remove them as well.)*
-4. **Leave `Package.swift` and `.spi.yml` as-is.** Do not delete or edit `${PKG_DIR}/Package.swift` or `${PKG_DIR}/.spi.yml`.
-
-### Step 5: Update `README.md` and DocC `Index.md`
-
-Because `librarian.yaml` now scopes `output` to `Sources/<ModuleName>/version`, `README.md` and `Index.md` are no longer managed by `librarian` and must be updated manually:
-
-1. **Update `generated/<package-dir>/README.md`**:
-   - Keep the title heading, Swift Package Index badges, and `## License` section.
-   - Remove the `<!-- Code generated by sidekick. DO NOT EDIT. -->` comment and all API sections (`## Overview`, `## Quickstart`, `## Requirements`, `## Installation`, `## Troubleshooting`, `## Contributing`).
-   - Replace the body with the decommissioned notice (optionally including a migration link if the user provides one):
-
-   ```markdown
-   # Google Cloud Client Libraries for Swift - <Service Pretty Name>
-
-   [![Swift Compatibility](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fgoogleapis%2F<package-dir>%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/googleapis/<package-dir>)
-   [![Platform Compatibility](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fgoogleapis%2F<package-dir>%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/googleapis/<package-dir>)
-
-   This service is decommissioned. The package will see no more updates.
-
-   ## License
-
-   Apache 2.0 - See [LICENSE](LICENSE) for more information.
-   ```
-
-2. **Update `generated/<package-dir>/Sources/<ModuleName>/<ModuleName>.docc/Index.md`** (if present):
-   - Replace the file contents with only the module heading and decommissioned notice.
-   - **Remove** `<!-- Code generated by sidekick. DO NOT EDIT. -->`, `## Overview`, client symbol references, `## Quickstart`, and `@Snippet(...)` directives so DocC does not emit broken-link or missing-snippet warnings:
-
-   ```markdown
-   # ``<ModuleName>``
-
-   The <Service Pretty Name> has been decommissioned. The library will receive no
-   more updates.
-   ```
-
-### Step 6: Run `librarian tidy` and `librarian generate`
-
-Retrieve the pinned `librarian` version and regenerate:
+Retrieve the pinned `librarian` version and offboard each target library (or API path):
 
 ```bash
 V=$(go run github.com/googleapis/librarian/cmd/librarian@latest config get version)
-go run github.com/googleapis/librarian/cmd/librarian@${V} tidy
-go run github.com/googleapis/librarian/cmd/librarian@${V} generate <library-name>
+go run github.com/googleapis/librarian/cmd/librarian@${V} offboard <library-name>
 ```
 
-*(Run `generate <library-name>` for each tombstoned library if tombstoning multiple libraries.)*
+*(Run `offboard` for each library being tombstoned; `<library-name>` may also be an API path such as `google/cloud/...`.)*
 
-Then run `generate --all` to confirm repository-wide regeneration matches `.github/workflows/regenerate.yml` cleanly:
+What `librarian offboard` does:
+- Sets `offboarded: true` on the library entry in [`librarian.yaml`](../../../librarian.yaml).
+- Removes obsolete `apis`, `skip_generate`, `skip_release`, `keep`, `roots`, `specification_format`, and code-generation-only `swift` fields while preserving `version`, `copyright_year`, `title_override`, non-default `output`, and non-default Swift name overrides (`library_name_override`, `package_name_override`).
+- Automatically runs `librarian tidy`.
+
+If Step 1 found an unused `<ModuleName>` entry under `default -> swift -> dependencies` in [`librarian.yaml`](../../../librarian.yaml), remove it manually and re-run `tidy`:
 
 ```bash
+go run github.com/googleapis/librarian/cmd/librarian@${V} tidy
+```
+
+Next, generate the tombstone package(s) and confirm repository-wide generation:
+
+```bash
+go run github.com/googleapis/librarian/cmd/librarian@${V} generate <library-name>
 go run github.com/googleapis/librarian/cmd/librarian@${V} generate --all
 ```
 
-Verify the resulting directory layout for each tombstoned package:
+*(Run `generate <library-name>` for each offboarded library before `generate --all`, or run `generate --all` directly.)*
+
+What `librarian generate` does for offboarded Swift libraries:
+- Cleans `generated/<package-dir>` and generates a minimal, zero-dependency tombstone package without reading upstream protos (removing `.repo-metadata.json`, `Snippets/`, `Tests/`, and old generated `.swift` files).
+- Formats the generated files with `swift-format`.
+- Excludes the offboarded library from `generated/_libraries.json`.
+
+Verify the resulting directory layout for each tombstoned package (`PackageVersion.swift` lives directly under `Sources/<ModuleName>/`):
 
 ```text
 generated/<package-dir>/
@@ -226,11 +157,14 @@ generated/<package-dir>/
     └── <ModuleName>/
         ├── <ModuleName>.docc/
         │   └── Index.md
-        └── version/
-            └── PackageVersion.swift
+        └── PackageVersion.swift
 ```
 
-### Step 7: Validate the Changes
+> [!IMPORTANT]
+> **Do NOT bump `version` in the offboarding PR.**
+> Leave `version` unchanged in `librarian.yaml` so the next `librarian bump --all` detects the tombstone changes since the last release tag and increments the version cleanly once.
+
+### Step 4: Validate the Changes
 
 1. **Inspect `git status` and Diff**:
    ```bash
@@ -238,7 +172,7 @@ generated/<package-dir>/
    git diff --stat
    ```
    Confirm:
-   - `generated/<package-dir>/Sources/<ModuleName>/version/PackageVersion.swift` exists with the current version string.
+   - `generated/<package-dir>/Sources/<ModuleName>/PackageVersion.swift` exists with the current version string.
    - `generated/_libraries.json` no longer contains `<package-dir>`.
    - Only `librarian.yaml`, `generated/_libraries.json`, the tombstoned package directory(ies), and any explicitly removed repo references from Step 1 are modified.
 
@@ -268,22 +202,22 @@ generated/<package-dir>/
    ```
    Revert or delete any `Package.resolved` side effects before committing.
 
-### Step 8: Commit, Push, and Create a Draft Pull Request
+### Step 5: Commit, Push, and Create a Draft Pull Request
 
 1. **Commit Changes**:
-   Use Conventional Commits format:
-   - Single library: `chore(<short-service-name>): tombstone the library`
-     *(Example: `chore(blockchainnodeengine-v1): tombstone the library`)*
+   Use Conventional Commits format (keeping titles strictly under 50 characters):
+   - Single library: `chore(<short-service-name>): tombstone library`
+     *(Example: `chore(blockchainnodeengine-v1): tombstone`)*
    - Group of libraries: `chore(<service-group>): tombstone libraries`
      *(Example: `chore(beyondcorp): tombstone libraries`)*
 
    ```bash
    git add .
    git commit -F - <<'EOF'
-   chore(<short-service-name>): tombstone the library
+   chore(<short-service-name>): tombstone library
 
-   Switch `<library-name>` to a `package-version` stub and remove its
-   generated API surface ahead of the final tombstoned release so
+   Offboard `<library-name>` with `librarian offboard` and generate its
+   minimal tombstone package ahead of the final release so
    `librarian generate --all` continues to work after upstream protos are
    removed.
    EOF
@@ -293,21 +227,9 @@ generated/<package-dir>/
    ```bash
    git push -u origin HEAD
 
-   gh pr create --draft \
-     --title "chore(<short-service-name>): tombstone the library" \
-     --body "$(cat <<'EOF'
-   Tombstone `<library-name>` following the pattern established in #1332.
-
-   - Remove `skip_generate` / `skip_release` (if set) and switch the library in `librarian.yaml` to the `package-version` module pointing at `Sources/<ModuleName>/version`.
-   - Remove generated API sources, snippets, and `.repo-metadata.json`.
-   - Update `README.md` and DocC `Index.md` with decommissioned notices.
-   - Remove the library from `generated/_libraries.json` via `librarian generate`.
-
-   The library's version is left unchanged here so the next `librarian bump --all` release bumps and publishes the final tombstoned version.
-   EOF
-   )"
+   gh pr create --draft --fill -R googleapis/google-cloud-swift
    ```
-   *(Add `Fixes #<issue-number>` to the PR body if a GitHub issue was referenced.)*
+   *(If pushing from a personal fork, pass `--head <fork-owner>:chore-tombstone-<short-name>`. Add `Fixes #<issue-number>` to the commit/PR body if a GitHub issue was referenced.)*
 
 3. **Report PR Link**:
    Provide the created draft PR URL and a summary of the tombstoned library(ies) to the user.
@@ -316,12 +238,7 @@ generated/<package-dir>/
 
 ## Releasing and Post-Release Lifecycle
 
-- **Standard Release (Default)**:
-  Once this PR is merged, run the normal release workflow in the [Create Release Skill](../create-release/SKILL.md) (see also [Creating Releases](../../../doc/contributor/howto-guide-releases.md)). `librarian bump --all` will detect the tombstoning changes in `generated/<package-dir>/`, bump the version in `librarian.yaml`, and `librarian generate --all` will update `PackageVersion.swift`. After merging the release PR, `librarian publish` will push and tag the tombstoned release on `googleapis/<package-dir>`.
-- **Major Version Bump for `>= 1.0.0` Libraries**:
-  Removing all public types is a breaking change. If a tombstoned library is already at `>= 1.0.0`, `librarian bump --all` only derives a minor bump (`1.x.0` -> `1.(x+1).0`). During release preparation, explicitly bump it to the next major version instead:
-  ```bash
-  go run github.com/googleapis/librarian/cmd/librarian@${V} bump <library-name> --version <next-major>.0.0
-  ```
+- **Standard Release**:
+  Once this PR is merged, run the normal release workflow in the [Create Release Skill](../create-release/SKILL.md) (see also [Creating Releases](../../../doc/contributor/howto-guide-releases.md)). `librarian bump --all` detects the tombstoning changes in `generated/<package-dir>/` and automatically applies a breaking version bump (`0.x` -> next minor version, `>= 1.0.0` -> next major version). `librarian generate --all` updates `PackageVersion.swift`, and after merging the release PR, `librarian publish` pushes and tags the tombstoned release on `googleapis/<package-dir>`. Unreleased libraries (with no `version` set) are skipped by `bump` and `publish`.
 - **After the Tombstoned Version Is Published**:
-  Once the tombstoned version is published and the monorepo release commit is tagged, `librarian bump --all` skips the library as long as nothing changes under `generated/<package-dir>/`, and `librarian publish` skips versions already tagged on the remote repository. To prevent a future `PackageVersion.swift` template update or synchronized version bump from accidentally releasing another version, you can optionally add `skip_release: true` in a follow-up PR after the tombstone tag is published (or remove the library later once the split repository is archived).
+  Once the tombstoned version is published and the monorepo release commit is tagged, `librarian bump --all` skips the offboarded library automatically as long as nothing changes under `generated/<package-dir>/`, and `librarian publish` skips versions already tagged on the remote repository.

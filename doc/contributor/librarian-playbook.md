@@ -131,6 +131,23 @@ these hooks are handwritten, the new request type must be extended with
    (under `- name: <library-name>`, such as `google-cloud-storage`), run
    `librarian tidy`, and open a GitHub issue to fix the hooks in a follow-up PR.
 
+## Upstream protos removed for a decommissioned API
+
+**Symptom:** `librarian generate --all` fails after updating `sources.googleapis`
+because the proto directory or service configuration for a decommissioned API is
+missing.
+
+**Context:** Active entries in `librarian.yaml` require their upstream protos in
+`googleapis`. Once an API is decommissioned and its protos are removed, those
+libraries must be offboarded.
+
+**Resolution:** Run `librarian offboard <library>` followed by
+`librarian generate <library>` (or `librarian generate --all`) to mark the
+library `offboarded: true` and replace it with a tombstone package that no longer
+reads upstream protos. See
+[Offboard a library](howto-guide-generated-code-maintenance.md#offboard-a-library)
+for the full workflow.
+
 ## Other
 
 Please contact the Swift SDK team.
