@@ -61,24 +61,31 @@ struct FixedEndpoint: Sendable, Equatable {
     port == defaultPort ? uriHost : "\(uriHost):\(port)"
   }
 
+  /// Normalized endpoint URL string (falling back to `authority` if serialization fails).
+  var urlString: String {
+    baseURL.string ?? authority
+  }
+
   /// Parses and validates a raw fixed endpoint string into normalized `URLComponents`
   /// (preserving any non-root base path prefix with trailing slashes stripped and clearing query
   /// parameters).
   ///
   /// - Parameters:
   ///   - rawEndpoint: The endpoint string to parse (e.g. `"https://us-central1-storage.googleapis.com"`
-  ///     or `"localhost:5678"` when `allowsBareHost` is `true`).
-  ///   - allowsBareHost: When `true`, bare `host[:port]` strings without a scheme default to `https`.
-  /// - Throws: ``ClientError/invalidEndpoint(_:)`` if `rawEndpoint` is malformed or lacks a valid
-  ///   `http`/`https` scheme and non-empty host.
-  init(_ rawEndpoint: String, allowsBareHost: Bool = false) throws {
+  ///     or `"localhost:5678"` under `.grpc`).
+  ///   - transport: Transport profile governing bare-host scheme omission and non-root base paths
+  ///     (`.http` requires an explicit scheme and allows validated non-root base paths; `.grpc`
+  ///     accepts bare `host[:port]` strings defaulting to `https` and rejects non-root base paths).
+  /// - Throws: ``ClientError/invalidEndpoint(_:)`` if `rawEndpoint` is malformed, lacks a valid
+  ///   `http`/`https` scheme and non-empty host, or carries a non-root base path under `.grpc`.
+  init(_ rawEndpoint: String, transport: _ServiceEndpoint.Transport = .http) throws {
     guard !rawEndpoint.isEmpty, !rawEndpoint.hasPrefix("/") else {
       throw ClientError.invalidEndpoint(rawEndpoint)
     }
     let normalized: String
     if rawEndpoint.contains("://") {
       normalized = rawEndpoint
-    } else if allowsBareHost {
+    } else if transport.allowsBareHost {
       normalized = "https://\(rawEndpoint)"
     } else {
       throw ClientError.invalidEndpoint(rawEndpoint)
@@ -102,7 +109,7 @@ struct FixedEndpoint: Sendable, Equatable {
       basePath.removeLast()
     }
     if !basePath.isEmpty {
-      guard Self.hasSafePathSegments(basePath) else {
+      guard transport.allowsBasePath, Self.hasSafePathSegments(basePath) else {
         throw ClientError.invalidEndpoint(rawEndpoint)
       }
     }
