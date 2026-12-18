@@ -12,13 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import AsyncHTTPClient
+import Foundation
 import NIOFoundationCompat
+import NIOHTTP1
+import NIOPosix
+import NIOSSL
 import struct Logging.Logger
 import struct NIOCore.ByteBuffer
 import struct NIOCore.ByteBufferAllocator
-import NIOHTTP1
 
 /// Internal protocol abstracting an HTTP client to support testing and mocking.
 protocol HTTPClientProtocol: Sendable {
@@ -91,8 +93,13 @@ struct AuthHTTPClient: Sendable {
 
   /// Initializes the client with an `AsyncHTTPClient.HTTPClient` (defaulting to the shared pool).
   ///
-  /// - Parameter httpClient: The underlying `HTTPClient` used to execute requests. When a custom
-  ///   instance is supplied, the caller remains responsible for calling `shutdown()` on it.
+  /// Requests carrying a per-request `TLSConfiguration` (such as mTLS token exchanges) bypass
+  /// `httpClient` and execute on a request-scoped `MultiThreadedEventLoopGroup.singleton`-backed
+  /// `HTTPClient` (NIOSSL) so client certificates work consistently across platforms without
+  /// retaining rotated keys or connection pools.
+  ///
+  /// - Parameter httpClient: The underlying `HTTPClient` used to execute non-mTLS requests. When a
+  ///   custom instance is supplied, the caller remains responsible for calling `shutdown()` on it.
   init(_ httpClient: HTTPClient = SharedHTTPClient.defaultClient) {
     self.inner = SharedHTTPClient(httpClient)
   }
@@ -188,6 +195,8 @@ struct AuthHTTPClient: Sendable {
   ///   - body: The encodable JSON body structure.
   ///   - headers: Optional HTTP request headers.
   ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
+  ///   - tlsConfiguration: Optional per-request `TLSConfiguration` (for example, mTLS client
+  ///     certificates).
   /// - Returns: The parsed JSON response structure.
   /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, or `AuthHTTPError.decodingError` on parse failure.
   @concurrent
@@ -195,7 +204,8 @@ struct AuthHTTPClient: Sendable {
     url: URL,
     body: Body,
     headers: [String: String] = [:],
-    timeout: Duration? = nil
+    timeout: Duration? = nil,
+    tlsConfiguration: TLSConfiguration? = nil
   ) async throws -> Response {
     return try await self.mapError {
       var request = HTTPClientRequest(url: url.absoluteString)
@@ -206,7 +216,11 @@ struct AuthHTTPClient: Sendable {
       let buffer = try encoder.encodeAsByteBuffer(body, allocator: ByteBufferAllocator())
       request.body = .bytes(buffer)
 
-      let recvBuffer = try await self.executeAndCollectBody(request, timeout: timeout)
+      let recvBuffer = try await self.executeAndCollectBody(
+        request,
+        timeout: timeout,
+        tlsConfiguration: tlsConfiguration
+      )
 
       do {
         return try self.makeDecoder().decode(Response.self, from: recvBuffer)
@@ -226,6 +240,8 @@ struct AuthHTTPClient: Sendable {
   ///   - contentType: The `Content-Type` header value (e.g. `application/x-www-form-urlencoded`).
   ///   - headers: Optional HTTP request headers.
   ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
+  ///   - tlsConfiguration: Optional per-request `TLSConfiguration` (for example, mTLS client
+  ///     certificates).
   /// - Returns: The parsed JSON response structure.
   /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, or `AuthHTTPError.decodingError` on parse failure.
   @concurrent
@@ -234,7 +250,8 @@ struct AuthHTTPClient: Sendable {
     bodyData: Data,
     contentType: String,
     headers: [String: String] = [:],
-    timeout: Duration? = nil
+    timeout: Duration? = nil,
+    tlsConfiguration: TLSConfiguration? = nil
   ) async throws -> Response {
     return try await self.mapError {
       var request = HTTPClientRequest(url: url.absoluteString)
@@ -243,7 +260,11 @@ struct AuthHTTPClient: Sendable {
       request.headers.add(name: "Content-Type", value: contentType)
       request.body = .bytes(bodyData)
 
-      let buffer = try await self.executeAndCollectBody(request, timeout: timeout)
+      let buffer = try await self.executeAndCollectBody(
+        request,
+        timeout: timeout,
+        tlsConfiguration: tlsConfiguration
+      )
 
       do {
         return try self.makeDecoder().decode(Response.self, from: Data(buffer: buffer))
@@ -279,16 +300,104 @@ struct AuthHTTPClient: Sendable {
   private func executeAndCollectBody(
     _ request: HTTPClientRequest,
     timeout: Duration? = nil,
-    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil
+    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil,
+    tlsConfiguration: TLSConfiguration? = nil
   ) async throws -> ByteBuffer {
     let effectiveTimeout = timeout ?? Self.defaultTimeout
     let deadline = ContinuousClock.now.advanced(by: effectiveTimeout)
-    let response = try await self.performRequest(request, timeout: effectiveTimeout)
+
+    if let tlsConfiguration, inner is SharedHTTPClient {
+      return try await self.executeEphemeralMTLSRequest(
+        request,
+        tlsConfiguration: tlsConfiguration,
+        effectiveTimeout: effectiveTimeout,
+        deadline: deadline,
+        validateResponseHeaders: validateResponseHeaders
+      )
+    }
+
+    var outgoingRequest = request
+    if let tlsConfiguration {
+      outgoingRequest.tlsConfiguration = tlsConfiguration
+    }
+    let response = try await self.performRequest(outgoingRequest, timeout: effectiveTimeout)
     return try await self.collectBody(
       response,
       deadline: deadline,
       validateResponseHeaders: validateResponseHeaders
     )
+  }
+
+  /// Executes a single mTLS request on a request-scoped `HTTPClient` backed by
+  /// `MultiThreadedEventLoopGroup.singleton` (NIOSSL/BoringSSL).
+  ///
+  /// Using an ephemeral NIOSSL client ensures client certificates work identically on Linux and
+  /// macOS (avoiding `NIOTransportServices`' `preconditionFailure` on client certificates),
+  /// prevents retaining rotated client keys or connection pools, disables pool-level connection
+  /// retries so `RetryEngine` remains the single retry layer, and avoids blocking cancellation on
+  /// an in-flight TCP/TLS connect during shutdown.
+  @concurrent
+  private func executeEphemeralMTLSRequest(
+    _ request: HTTPClientRequest,
+    tlsConfiguration: TLSConfiguration,
+    effectiveTimeout: Duration,
+    deadline: ContinuousClock.Instant,
+    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)?
+  ) async throws -> ByteBuffer {
+    try Task.checkCancellation()
+
+    let boundedTimeout = max(effectiveTimeout, .zero)
+    let connectTimeout = min(Duration.seconds(10), boundedTimeout)
+    var connectionPool = HTTPClient.Configuration.ConnectionPool()
+    connectionPool.retryConnectionEstablishment = false
+
+    let ephemeralClient = HTTPClient(
+      eventLoopGroup: MultiThreadedEventLoopGroup.singleton,
+      configuration: .init(
+        tlsConfiguration: tlsConfiguration,
+        redirectConfiguration: .disallow,
+        timeout: .init(connect: .init(connectTimeout), read: .init(boundedTimeout)),
+        connectionPool: connectionPool
+      )
+    )
+
+    let result: Result<ByteBuffer, any Error>
+    do {
+      let response = try await ephemeralClient.execute(
+        request,
+        timeout: .init(boundedTimeout),
+        logger: nil
+      )
+      let buffer = try await self.collectBody(
+        response,
+        deadline: deadline,
+        validateResponseHeaders: validateResponseHeaders
+      )
+      result = .success(buffer)
+    } catch {
+      result = .failure(error)
+    }
+
+    let shutdownInline: Bool
+    if case .success = result, !Task.isCancelled {
+      shutdownInline = true
+    } else {
+      shutdownInline = false
+    }
+
+    if shutdownInline {
+      try? await ephemeralClient.shutdown()
+    } else {
+      // AsyncHTTPClient cannot abort an in-flight `.starting` TCP/TLS connect during shutdown,
+      // and NIOSSL waits up to 5 seconds for a stalled peer's TLS `close_notify` reply on
+      // failed/timed-out sockets. Shut down asynchronously on a detached task so timeouts and
+      // cancellations propagate immediately while still retaining `ephemeralClient` until
+      // teardown finishes cleanly.
+      Task.detached {
+        try? await ephemeralClient.shutdown()
+      }
+    }
+    return try result.get()
   }
 
   @concurrent

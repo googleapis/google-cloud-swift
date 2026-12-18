@@ -14,6 +14,19 @@
 
 import Foundation
 import GoogleWKT
+import NIOSSL
+
+/// Internal refinement of `CredentialsProvider` for mutual TLS source credentials (such as X.509
+/// STS tokens) that pair each returned bearer token with the client `TLSConfiguration` bound to
+/// that token.
+protocol MTLSCredentialsProvider: CredentialsProvider {
+  /// Returns authorization headers together with the client `TLSConfiguration` bound to the
+  /// returned token (or `nil` when no mTLS client certificate is associated with the token).
+  func headersWithTLSConfiguration() async throws -> (
+    headers: AuthHeaders,
+    tlsConfiguration: TLSConfiguration?
+  )
+}
 
 /// A `TokenProvider` that exchanges a source credential's authentication headers for a short-lived
 /// OAuth 2.0 access token impersonating a target Google Cloud service account.
@@ -85,8 +98,16 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
     }
 
     let sourceAuthHeaders: AuthHeaders
+    let tlsConfiguration: TLSConfiguration?
     do {
-      sourceAuthHeaders = try await sourceCredentials.headers()
+      if let mtlsSource = sourceCredentials as? any MTLSCredentialsProvider {
+        let material = try await mtlsSource.headersWithTLSConfiguration()
+        sourceAuthHeaders = material.headers
+        tlsConfiguration = material.tlsConfiguration
+      } else {
+        sourceAuthHeaders = try await sourceCredentials.headers()
+        tlsConfiguration = nil
+      }
     } catch is CancellationError {
       throw CancellationError()
     } catch {
@@ -117,7 +138,8 @@ struct ImpersonatedTokenProvider: TokenProvider, Sendable {
         try await httpClient.post(
           url: iamEndpointURL,
           body: requestBody,
-          headers: requestHeaders
+          headers: requestHeaders,
+          tlsConfiguration: tlsConfiguration
         )
       }
     } catch is CancellationError {
