@@ -21,16 +21,38 @@ import Synchronization
 /// Owns a long-lived reader `Task` capturing `[weak self]` that pulls at most one `ByteBuffer`
 /// per `pullOne()` call (preserving HTTP/2 backpressure) so the coordinator can use `Mutex` and
 /// cancel stalled pulls. See `doc/design/storage_timeouts_spec.md` (Section 5.1) for details.
+///
+/// The reader `Task` and external callers (`pullOne()` / `cancel()`) coordinate through
+/// `state` (`Mutex<State>`) using two continuations as a single-item rendezvous:
+/// 1. When idle, the reader `Task` suspends on a `DemandContinuation` until `pullOne()` signals
+///    `.pull` (via `demandContinuation`, or `hasDemand` if the pull arrives first) or `cancel()`
+///    signals `.stop`.
+/// 2. `pullOne()` suspends on a `PullContinuation` stored in `pullContinuation` until the reader
+///    `Task` receives the next chunk or error from `iterator.next()` and delivers it via
+///    `completeStep(_:)`, or until `cancel()` resumes it with `CancellationError`.
 final class BodyStreamReader: Sendable {
-  private typealias DemandCont = CheckedContinuation<Void, any Error>
-  private typealias PullCont = CheckedContinuation<NIOCore.ByteBuffer?, any Error>
+  /// Wake-up signal delivered to the internal reader `Task` when waiting for demand.
+  private enum DemandSignal: Sendable {
+    /// Pull at most one chunk from the underlying response body iterator.
+    case pull
+    /// Stop the reader `Task` immediately due to cancellation or deallocation.
+    case stop
+  }
+
+  /// Non-throwing continuation suspended by the reader `Task` while waiting for `pullOne()`
+  /// demand or cancellation.
+  private typealias DemandContinuation = CheckedContinuation<DemandSignal, Never>
+
+  /// Throwing continuation suspended by `pullOne()` while waiting for the next `ByteBuffer?`
+  /// chunk, EOF (`nil`), stream error, or cancellation from the reader `Task`.
+  private typealias PullContinuation = CheckedContinuation<NIOCore.ByteBuffer?, any Error>
 
   private struct State: Sendable {
     var hasDemand = false
     var isCancelled = false
     var isClosed = false
-    var demandCont: DemandCont?
-    var pullCont: PullCont?
+    var demandContinuation: DemandContinuation?
+    var pullContinuation: PullContinuation?
     var readerTask: Task<Void, Never>?
   }
 
@@ -40,23 +62,25 @@ final class BodyStreamReader: Sendable {
     let task = Task { [weak self] in
       var iterator = body.makeAsyncIterator()
       while true {
-        do {
-          try await withCheckedThrowingContinuation { (cont: DemandCont) in
-            guard let r = self else { return cont.resume(throwing: CancellationError()) }
-            let result: Result<Void, any Error>? = r.state.withLock { s in
-              if s.isCancelled { return .failure(CancellationError()) }
-              if s.hasDemand { s.hasDemand = false; return .success(()) }
-              s.demandCont = cont
-              return nil
-            }
-            if let result { cont.resume(with: result) }
+        let signal = await withCheckedContinuation { (continuation: DemandContinuation) in
+          guard let reader = self else {
+            continuation.resume(returning: .stop)
+            return
           }
-        } catch { return }
+          reader.registerDemand(continuation)
+        }
+        guard signal == .pull else {
+          return
+        }
         do {
           let chunk = try await iterator.next()
-          guard let reader = self else { return }
+          guard let reader = self else {
+            return
+          }
           reader.completeStep(.success(chunk))
-          if chunk == nil { return }
+          if chunk == nil {
+            return
+          }
         } catch {
           self?.completeStep(.failure(error))
           return
@@ -66,56 +90,109 @@ final class BodyStreamReader: Sendable {
     self.state.withLock { $0.readerTask = task }
   }
 
-  deinit { cancel() }
+  deinit {
+    cancel()
+  }
+
+  /// Registers the reader `Task`'s demand waiter, or immediately resumes it if demand or
+  /// cancellation has already occurred.
+  private func registerDemand(_ continuation: DemandContinuation) {
+    let signal: DemandSignal? = state.withLock { state in
+      if state.isCancelled {
+        return .stop
+      }
+      if state.hasDemand {
+        state.hasDemand = false
+        return .pull
+      }
+      state.demandContinuation = continuation
+      return nil
+    }
+    if let signal {
+      continuation.resume(returning: signal)
+    }
+  }
+
+  /// Registers a `pullOne()` waiter and wakes any waiting reader `Task` with `.pull`.
+  private func registerPull(_ continuation: PullContinuation) {
+    enum Action {
+      case fail(any Error)
+      case eof
+      case signal(DemandContinuation?)
+    }
+    let action = state.withLock { state -> Action in
+      if state.isCancelled {
+        return .fail(CancellationError())
+      }
+      if state.isClosed {
+        return .eof
+      }
+      precondition(state.pullContinuation == nil, "Concurrent pullOne() not supported")
+      state.pullContinuation = continuation
+      if let demand = state.demandContinuation {
+        state.demandContinuation = nil
+        return .signal(demand)
+      }
+      state.hasDemand = true
+      return .signal(nil)
+    }
+    switch action {
+    case .fail(let error):
+      continuation.resume(throwing: error)
+    case .eof:
+      continuation.resume(returning: nil)
+    case .signal(let demand):
+      demand?.resume(returning: .pull)
+    }
+  }
 
   private func completeStep(_ result: Result<NIOCore.ByteBuffer?, any Error>) {
-    let pull = state.withLock { s -> PullCont? in
-      if case .success(.some) = result {} else { s.isClosed = true }
-      defer { s.pullCont = nil }
-      return s.pullCont
+    let pull = state.withLock { state -> PullContinuation? in
+      switch result {
+      case .success(.some):
+        break
+      case .success(.none), .failure:
+        state.isClosed = true
+      }
+      defer {
+        state.pullContinuation = nil
+      }
+      return state.pullContinuation
     }
     pull?.resume(with: result)
   }
 
   /// Pulls the next `ByteBuffer` chunk on demand, or `nil` at EOF.
   func pullOne() async throws -> NIOCore.ByteBuffer? {
-    if Task.isCancelled { cancel(); throw CancellationError() }
+    if Task.isCancelled {
+      cancel()
+      throw CancellationError()
+    }
     return try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation { (cont: PullCont) in
-        enum Action { case fail(any Error), eof, signal(DemandCont?) }
-        let action = state.withLock { s -> Action in
-          if s.isCancelled { return .fail(CancellationError()) }
-          if s.isClosed { return .eof }
-          precondition(s.pullCont == nil, "Concurrent pullOne() not supported")
-          s.pullCont = cont
-          if let demand = s.demandCont {
-            s.demandCont = nil
-            return .signal(demand)
-          }
-          s.hasDemand = true
-          return .signal(nil)
-        }
-        switch action {
-        case .fail(let err): cont.resume(throwing: err)
-        case .eof: cont.resume(returning: nil)
-        case .signal(let d): d?.resume()
-        }
+      try await withCheckedThrowingContinuation { (continuation: PullContinuation) in
+        registerPull(continuation)
       }
     } onCancel: {
       self.cancel()
     }
   }
 
-  /// Cancels the stream reader immediately, waking any waiters with `CancellationError`.
+  /// Cancels the stream reader immediately, stopping the reader `Task` and waking any waiting
+  /// `pullOne()` caller with `CancellationError`.
   func cancel() {
-    let (task, demand, pull) = state.withLock { s -> (Task<Void, Never>?, DemandCont?, PullCont?) in
-      s.isCancelled = true
-      s.isClosed = true
-      defer { s.readerTask = nil; s.demandCont = nil; s.pullCont = nil }
-      return (s.readerTask, s.demandCont, s.pullCont)
+    let (task, demand, pull) = state.withLock {
+      state -> (Task<Void, Never>?, DemandContinuation?, PullContinuation?) in
+      state.isCancelled = true
+      state.isClosed = true
+      defer {
+        state.readerTask = nil
+        state.demandContinuation = nil
+        state.pullContinuation = nil
+      }
+      return (state.readerTask, state.demandContinuation, state.pullContinuation)
     }
     task?.cancel()
-    demand?.resume(throwing: CancellationError())
+    demand?.resume(returning: .stop)
     pull?.resume(throwing: CancellationError())
   }
 }
