@@ -179,9 +179,8 @@ private struct STSCredentialsProvider: CredentialsProvider, Sendable {
   let cache: TokenCache<ContinuousClock>
   let resolvedUniverseDomain: _UniverseDomain
 
-  func headers() async throws -> AuthHeaders {
-    let token = try await cache.token()
-    return [("Authorization", "\(token.tokenType) \(token.token)")]
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    try await cache.token(ifNoneMatch: entityTag).makeAuthHeaders(quotaProjectID: nil)
   }
 
   func universeDomain() async throws -> _UniverseDomain {
@@ -457,24 +456,24 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     }
   }
 
-  /// Returns authorization headers containing the federated (or impersonated) access token.
+  /// Returns authorization headers containing the federated (or impersonated) access token, or
+  /// `.notModified` when the cached token matches `entityTag`.
   ///
   /// Includes `Authorization: <token_type> <access_token>` and, if configured,
   /// `x-goog-user-project: <quotaProjectID>`.
   ///
-  /// - Returns: The HTTP header fields to apply to the request.
+  /// - Parameter entityTag: The tag returned by a previous call, or `nil` to unconditionally fetch
+  ///   headers.
+  /// - Returns: A cacheable resource containing the HTTP header fields or `.notModified`.
   /// - Throws: `CredentialsError.cannotFetchToken` if token resolution fails.
-  func headers() async throws -> AuthHeaders {
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
     switch backend {
     case let .direct(cache):
-      let token = try await cache.token()
-      var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
-      if let project = quotaProjectID {
-        headers.append(name: "x-goog-user-project", value: project)
-      }
-      return headers
+      return try await cache.token(ifNoneMatch: entityTag).makeAuthHeaders(
+        quotaProjectID: quotaProjectID
+      )
     case let .impersonated(impersonated):
-      return try await impersonated.headers()
+      return try await impersonated.headers(ifNoneMatch: entityTag)
     }
   }
 

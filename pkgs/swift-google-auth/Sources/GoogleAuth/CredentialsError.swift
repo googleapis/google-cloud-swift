@@ -160,4 +160,13 @@ extension CredentialsError {
   public var _isRetryable: Bool {
     self.errorDisposition == .retryable
   }
+
+  /// Creates a non-retryable ``CredentialsError/cannotFetchToken(message:underlyingError:)``
+  /// indicating that a credential provider returned `.notModified` without a cached ``EntityTag``.
+  public static func _unexpectedNotModified() -> CredentialsError {
+    .cannotFetchToken(
+      message: "Credential provider returned notModified when no entity tag was supplied.",
+      underlyingError: UnexpectedNotModifiedError()
+    )
+  }
 }

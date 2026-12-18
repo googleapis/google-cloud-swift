@@ -19,8 +19,13 @@
 /// public Cloud Storage buckets or public BigQuery datasets), or when connecting to local
 /// service emulators that do not enforce authentication.
 struct AnonymousCredentials: CredentialsProvider {
-  func headers() async throws -> AuthHeaders {
-    return []
+  private let entityTag = EntityTag()
+
+  func headers(ifNoneMatch entityTag: EntityTag?) async throws -> CacheableResource<AuthHeaders> {
+    if let entityTag, entityTag == self.entityTag {
+      return .notModified
+    }
+    return .new(entityTag: self.entityTag, value: [])
   }
 
   func validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws {}
