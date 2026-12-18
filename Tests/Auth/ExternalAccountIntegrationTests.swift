@@ -91,6 +91,13 @@ struct ExternalAccountIntegrationTests {
     try #require(created, "Failed to create temporary token file at \(url.path)")
   }
 
+  private func makeExecutableScript(_ body: String, prefix: String) throws -> URL {
+    let url = makeTempFileURL(prefix: prefix).appendingPathExtension("sh")
+    try Data(body.utf8).write(to: url)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    return url
+  }
+
   private func encodeJSON(_ object: [String: Any]) throws -> Data {
     try JSONSerialization.data(withJSONObject: object)
   }
@@ -574,6 +581,199 @@ struct ExternalAccountIntegrationTests {
 
     try await verifyAccessTokenHeaders(credentials)
     try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Exchanges executable-sourced OIDC token via STS and verifies BigQuery API access",
+    .enabled(if: googleOIDCIntegrationEnabled()),
+    arguments: [false, true]
+  )
+  func testExecutableSourced(withImpersonation: Bool) async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let targetEmail = impersonationTargetEmail(env: env)!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let expirationTime = Int64(Date().timeIntervalSince1970) + 3600
+    let payload: [String: Any] = [
+      "version": 1,
+      "success": true,
+      "token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "id_token": idToken,
+      "expiration_time": expirationTime,
+    ]
+    let payloadURL = makeTempFileURL(prefix: "exec-payload")
+    try encodeJSON(payload).write(to: payloadURL)
+    defer { try? FileManager.default.removeItem(at: payloadURL) }
+
+    let impersonationCheck =
+      if withImpersonation {
+        """
+        if [ "${GOOGLE_EXTERNAL_ACCOUNT_IMPERSONATED_EMAIL:-}" != '\(targetEmail)' ]; then
+          echo "unexpected impersonated email" >&2
+          exit 2
+        fi
+        """
+      } else {
+        """
+        if [ -n "${GOOGLE_EXTERNAL_ACCOUNT_IMPERSONATED_EMAIL:-}" ]; then
+          echo "impersonated email should not be set" >&2
+          exit 2
+        fi
+        """
+      }
+    let scriptURL = try makeExecutableScript(
+      """
+      #!/bin/sh
+      set -eu
+      if [ "${GOOGLE_EXTERNAL_ACCOUNT_AUDIENCE:-}" != '\(audience)' ]; then
+        echo "unexpected audience" >&2
+        exit 2
+      fi
+      if [ "${GOOGLE_EXTERNAL_ACCOUNT_TOKEN_TYPE:-}" != 'urn:ietf:params:oauth:token-type:jwt' ]; then
+        echo "unexpected token type" >&2
+        exit 2
+      fi
+      if [ "${GOOGLE_EXTERNAL_ACCOUNT_INTERACTIVE:-}" != '0' ]; then
+        echo "unexpected interactive flag" >&2
+        exit 2
+      fi
+      \(impersonationCheck)
+      exec cat '\(payloadURL.path)'
+      """,
+      prefix: "exec-source"
+    )
+    defer { try? FileManager.default.removeItem(at: scriptURL) }
+
+    let config = ExternalAccountConfig(
+      credentialSource: .executable(.init(command: "'\(scriptURL.path)'")),
+      audience: audience,
+      subjectTokenType: .jwt
+    ).with {
+      if withImpersonation {
+        $0.serviceAccountImpersonation = .init(target: .principal(targetEmail))
+      }
+    }
+
+    var execEnv = env
+    execEnv.removeValue(forKey: "GOOGLE_EXTERNAL_ACCOUNT_IMPERSONATED_EMAIL")
+    execEnv["GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES"] = "1"
+    if execEnv["PATH"] == nil {
+      execEnv["PATH"] = "/usr/bin:/bin"
+    }
+
+    let credentials = try Credentials(
+      configuration: .externalAccount(config),
+      environment: execEnv
+    )
+
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Loads executable external_account JSON via ADC using cached output_file",
+    .enabled(if: googleOIDCIntegrationEnabled())
+  )
+  func testExecutableSourcedADCWithOutputFileCache() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let project = externalAccountProject(env: env)!
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+    let idToken = try await fetchGoogleOIDCSubjectToken(env: env, audience: audience)
+
+    let expirationTime = Int64(Date().timeIntervalSince1970) + 3600
+    let cachedPayload: [String: Any] = [
+      "version": 1,
+      "success": true,
+      "token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "id_token": idToken,
+      "expiration_time": expirationTime,
+    ]
+    let outputFileURL = makeTempFileURL(prefix: "exec-output-cache")
+    try encodeJSON(cachedPayload).write(to: outputFileURL)
+    defer { try? FileManager.default.removeItem(at: outputFileURL) }
+
+    // The command intentionally fails if invoked, proving the valid output_file cache is used.
+    let failingScriptURL = try makeExecutableScript(
+      """
+      #!/bin/sh
+      exit 1
+      """,
+      prefix: "exec-cache-should-not-run"
+    )
+    defer { try? FileManager.default.removeItem(at: failingScriptURL) }
+
+    let adcJSON: [String: Any] = [
+      "type": "external_account",
+      "audience": audience,
+      "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+      "token_url": "https://sts.googleapis.com/v1/token",
+      "credential_source": [
+        "executable": [
+          "command": "'\(failingScriptURL.path)'",
+          "timeout_millis": 10000,
+          "output_file": outputFileURL.path,
+        ]
+      ],
+    ]
+    let adcFileURL = makeTempFileURL(prefix: "adc-executable-cache")
+    try encodeJSON(adcJSON).write(to: adcFileURL)
+    defer { try? FileManager.default.removeItem(at: adcFileURL) }
+
+    var execEnv = sanitizedADCEnvironment(credentialsPath: adcFileURL.path)
+    execEnv["GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES"] = "1"
+    if execEnv["PATH"] == nil {
+      execEnv["PATH"] = "/usr/bin:/bin"
+    }
+
+    let credentials = try Credentials(configuration: .adc(), environment: execEnv)
+
+    try await verifyAccessTokenHeaders(credentials)
+    try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Blocks executable-sourced credentials when GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES is unset",
+    .enabled(if: googleOIDCIntegrationEnabled())
+  )
+  func testExecutableSourcedBlockedWithoutOptInEnvVar() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE"]!
+
+    let failingScriptURL = try makeExecutableScript(
+      """
+      #!/bin/sh
+      exit 1
+      """,
+      prefix: "exec-blocked"
+    )
+    defer { try? FileManager.default.removeItem(at: failingScriptURL) }
+
+    let config = ExternalAccountConfig(
+      credentialSource: .executable(.init(command: "'\(failingScriptURL.path)'")),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+
+    var blockedEnv = env
+    blockedEnv.removeValue(forKey: "GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES")
+
+    let credentials = try Credentials(
+      configuration: .externalAccount(config),
+      environment: blockedEnv
+    )
+
+    let error = await #expect(throws: CredentialsError.self) {
+      _ = try await credentials.headers()
+    }
+    guard case .cannotFetchToken(_, let underlying) = error,
+      case .notSupported = underlying as? CredentialsError
+    else {
+      Issue.record(
+        "Expected cannotFetchToken wrapping notSupported, got \(String(describing: error))")
+      return
+    }
   }
 
   @Test(
