@@ -345,6 +345,18 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       )
       subjectTokenProvider = provider
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
+    case let .executable(executableSource):
+      let provider = try ExecutableSubjectTokenProvider(
+        command: executableSource.command,
+        timeout: executableSource.timeout,
+        outputFile: executableSource.outputFile,
+        audience: audience,
+        subjectTokenType: subjectTokenType,
+        serviceAccountImpersonation: serviceAccountImpersonation,
+        environment: environment
+      )
+      subjectTokenProvider = provider
+      redactedSubjectTokenProviderDescription = String(reflecting: provider)
     }
 
     // Validate required configuration fields are not empty

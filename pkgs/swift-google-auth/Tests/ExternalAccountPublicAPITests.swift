@@ -273,7 +273,7 @@ import Testing
     switch wrappedFileSource {
     case .file(let source):
       #expect(source == fileSource)
-    case .programmatic, .url:
+    case .programmatic, .url, .executable:
       Issue.record("Expected file credential source")
     @unknown default:
       Issue.record("Unexpected credential source case")
@@ -317,7 +317,7 @@ import Testing
     switch wrappedURLSource {
     case .url(let source):
       #expect(source == urlSource)
-    case .programmatic, .file:
+    case .programmatic, .file, .executable:
       Issue.record("Expected url credential source")
     @unknown default:
       Issue.record("Unexpected credential source case")
@@ -381,5 +381,31 @@ import Testing
     let creds = try Credentials(configuration: .externalAccount(config))
     #expect(creds.accessTokenProvider != nil)
     #expect(try await creds.universeDomain() == customUniverse)
+  }
+  @Test func configuresExecutableCredentialSource() async throws {
+    let execSource = ExternalAccountConfig.ExecutableCredentialSource(
+      command: "/usr/local/bin/initial-token"
+    ).with {
+      $0.command = "/usr/local/bin/get-token --env prod"
+      $0.timeout = .seconds(20)
+      $0.outputFile = "/tmp/pluggable-cache.json"
+    }
+    #expect(execSource.command == "/usr/local/bin/get-token --env prod")
+    #expect(execSource.timeout == .seconds(20))
+    #expect(execSource.outputFile == "/tmp/pluggable-cache.json")
+    #expect(ExternalAccountConfig.ExecutableCredentialSource.defaultTimeout == .seconds(30))
+    #expect(ExternalAccountConfig.ExecutableCredentialSource.minimumTimeout == .seconds(5))
+    #expect(ExternalAccountConfig.ExecutableCredentialSource.maximumTimeout == .seconds(120))
+
+    let audience =
+      "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/p/providers/exec"
+    let config = ExternalAccountConfig(
+      credentialSource: .executable(execSource),
+      audience: audience,
+      subjectTokenType: .jwt
+    )
+    let creds = try Credentials(configuration: .externalAccount(config))
+    #expect(creds.accessTokenProvider != nil)
+    #expect(try await creds.universeDomain() == Credentials.defaultUniverseDomain)
   }
 }

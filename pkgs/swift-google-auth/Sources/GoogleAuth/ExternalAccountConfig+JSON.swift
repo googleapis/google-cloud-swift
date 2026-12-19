@@ -143,30 +143,58 @@ extension ExternalAccountConfig {
   }
 
   /// Validates and parses `credential_source`, rejecting ambiguous payloads that combine mutually
-  /// exclusive primary source kinds (`environment_id`, `certificate`, `file`, and standalone `url`).
-  /// `environment_id` and `url` are permitted together because AWS uses `url` for EC2 IMDS.
+  /// exclusive primary source kinds (`environment_id`, `executable`, `certificate`, `file`, and
+  /// standalone `url`). `environment_id` and `url` are permitted together because AWS uses `url`
+  /// for EC2 IMDS.
   private static func parseCredentialSource(
     _ source: ExternalAccountData.CredentialSourceData
   ) throws -> CredentialSource {
     let hasEnvironmentID = nonEmpty(source.environmentID) != nil
+    let hasExecutable = source.executable != nil
     let hasCertificate = source.certificate != nil
     let hasFile = nonEmpty(source.file) != nil
     let hasStandaloneURL = !hasEnvironmentID && nonEmpty(source.url) != nil
     let sourceCount =
       (hasEnvironmentID ? 1 : 0)
+      + (hasExecutable ? 1 : 0)
       + (hasCertificate ? 1 : 0)
       + (hasFile ? 1 : 0)
       + (hasStandaloneURL ? 1 : 0)
     if sourceCount > 1 {
       throw CredentialsError.parseError(
         "Ambiguous external_account credential_source: specify only one of "
-          + "'environment_id', 'certificate', 'file', or 'url'"
+          + "'environment_id', 'executable', 'certificate', 'file', or 'url'"
       )
     }
 
     if let environmentID = nonEmpty(source.environmentID) {
       throw CredentialsError.notSupported(
         "Unsupported external_account credential_source environment_id: '\(environmentID)'"
+      )
+    }
+    if let executableInfo = source.executable {
+      guard let command = nonEmpty(executableInfo.command) else {
+        throw CredentialsError.parseError(
+          "Missing or empty 'command' in external_account credential_source.executable"
+        )
+      }
+      _ = try CommandLineParser.split(command)
+      let timeout: Duration
+      if let timeoutMillis = executableInfo.timeoutMillis {
+        guard (5_000...120_000).contains(timeoutMillis) else {
+          throw CredentialsError.parseError(
+            "Executable timeout_millis must be between 5000 and 120000 milliseconds"
+          )
+        }
+        timeout = .milliseconds(timeoutMillis)
+      } else {
+        timeout = ExecutableCredentialSource.defaultTimeout
+      }
+      return .executable(
+        ExecutableCredentialSource(command: command).with {
+          $0.timeout = timeout
+          $0.outputFile = nonEmpty(executableInfo.outputFile)
+        }
       )
     }
     if source.certificate != nil {
