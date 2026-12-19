@@ -88,3 +88,63 @@ package func resolveWellKnownADCPathPOSIX(
   path.append("application_default_credentials.json")
   return path
 }
+
+/// Expands a leading `~` or `~/` path prefix against `environment["HOME"]`.
+func expandLeadingTilde(_ path: String, environment: [String: String]) -> String {
+  guard let home = nonEmpty(environment["HOME"]) else {
+    return path
+  }
+  if path == "~" {
+    return home
+  }
+  if path.hasPrefix("~/") {
+    let suffix = path.dropFirst(2)
+    if home.hasSuffix("/") {
+      return "\(home)\(suffix)"
+    }
+    return "\(home)/\(suffix)"
+  }
+  return path
+}
+
+/// Resolves the default workload certificate configuration file path (`certificate_config.json`).
+///
+/// Discovery order (matching `google-cloud-go`, `google-auth-library-java`, and
+/// `google-auth-library-python`):
+/// 1. `GOOGLE_API_CERTIFICATE_CONFIG` environment variable, if non-empty.
+/// 2. `$CLOUDSDK_CONFIG/certificate_config.json`, if `CLOUDSDK_CONFIG` is non-empty.
+/// 3. Platform well-known `gcloud` location:
+///    - Windows: `%APPDATA%\gcloud\certificate_config.json`
+///    - POSIX: `$HOME/.config/gcloud/certificate_config.json`
+func resolveWellKnownCertificateConfigPath(
+  environment: [String: String] = ProcessInfo.processInfo.environment
+) -> String? {
+  if let envConfigPath = nonEmpty(environment["GOOGLE_API_CERTIFICATE_CONFIG"]) {
+    return expandLeadingTilde(envConfigPath, environment: environment)
+  }
+
+  if let cloudSDKConfig = nonEmpty(environment["CLOUDSDK_CONFIG"]) {
+    var path = FilePath(expandLeadingTilde(cloudSDKConfig, environment: environment))
+    path.append("certificate_config.json")
+    return path.string
+  }
+
+  #if os(Windows)
+    guard let appData = nonEmpty(environment["APPDATA"]) else {
+      return nil
+    }
+    var path = FilePath(appData)
+    path.append("gcloud")
+    path.append("certificate_config.json")
+    return path.string
+  #else
+    guard let home = nonEmpty(environment["HOME"]) else {
+      return nil
+    }
+    var path = FilePath(home)
+    path.append(".config")
+    path.append("gcloud")
+    path.append("certificate_config.json")
+    return path.string
+  #endif
+}
