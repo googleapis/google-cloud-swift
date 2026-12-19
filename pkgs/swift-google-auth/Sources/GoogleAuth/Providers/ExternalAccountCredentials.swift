@@ -13,6 +13,72 @@
 // limitations under the License.
 
 import Foundation
+import NIOSSL
+import Synchronization
+
+/// Internal refinement of `SubjectTokenProvider` for mutual TLS sources that supply a matching
+/// client `TLSConfiguration` alongside each subject token snapshot.
+protocol MTLSSubjectTokenProvider: SubjectTokenProvider {
+  /// Loads the subject token and matching client `TLSConfiguration` from a single consistent read.
+  func subjectTokenWithTLSConfiguration() async throws -> (
+    subjectToken: String,
+    tlsConfiguration: TLSConfiguration
+  )
+}
+
+/// Retryable internal error thrown when a cached certificate-bound STS token no longer has a
+/// recorded client `TLSConfiguration` in `TokenTLSBindingStore`, preventing a silent downgrade
+/// to a non-mTLS connection (which would trigger a permanent HTTP 401 from `iamcredentials.mtls.*`).
+enum TokenTLSBindingError: Error, Sendable, ClassifiedAuthError, CustomStringConvertible,
+  CustomDebugStringConvertible
+{
+  case missingBinding
+
+  var errorDisposition: TokenErrorDisposition {
+    .retryable
+  }
+
+  var description: String {
+    "Missing mTLS client certificate binding for cached STS token; retry to refresh"
+  }
+
+  var debugDescription: String {
+    "TokenTLSBindingError.missingBinding: \(description)"
+  }
+}
+
+/// Bounded thread-safe mapping from STS access token strings to the client `TLSConfiguration`
+/// presented when minting each certificate-bound STS token.
+///
+/// Retains the most recent two bindings so a concurrent proactive STS refresh cannot evict the
+/// binding for an STS token currently being presented to `iamcredentials.mtls.*`.
+final class TokenTLSBindingStore: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
+  private let bindings = Mutex<[(token: String, tlsConfiguration: TLSConfiguration)]>([])
+
+  var description: String {
+    "TokenTLSBindingStore"
+  }
+
+  var debugDescription: String {
+    "TokenTLSBindingStore"
+  }
+
+  func record(token: String, tlsConfiguration: TLSConfiguration) {
+    bindings.withLock { entries in
+      entries.removeAll { $0.token == token }
+      entries.append((token: token, tlsConfiguration: tlsConfiguration))
+      if entries.count > 2 {
+        entries.removeFirst(entries.count - 2)
+      }
+    }
+  }
+
+  func tlsConfiguration(for token: String) -> TLSConfiguration? {
+    bindings.withLock { entries in
+      entries.last { $0.token == token }?.tlsConfiguration
+    }
+  }
+}
 
 /// Adapter registered with `CredentialParserRegistry` to construct `ExternalAccountCredentials`
 /// from raw `"external_account"` ADC JSON `Data`.
@@ -81,6 +147,9 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   /// The retry configuration controlling backoff and attempt limits for token exchange requests.
   private let retryConfiguration: RetryConfiguration?
 
+  /// Optional store recording the client `TLSConfiguration` bound to each minted STS token.
+  private let tlsBindingStore: TokenTLSBindingStore?
+
   /// Initializes a new instance of `ExternalAccountTokenProvider`.
   ///
   /// - Parameters:
@@ -93,6 +162,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   ///   - clientAuthentication: Optional client credentials for workforce pool authentication.
   ///   - retryConfiguration: Optional retry configuration.
   ///   - httpClient: HTTP client instance.
+  ///   - tlsBindingStore: Optional store recording `(accessToken, tlsConfiguration)` bindings.
   init(
     subjectTokenProvider: any SubjectTokenProvider,
     tokenURL: URL,
@@ -102,7 +172,8 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
     workforcePoolUserProject: String?,
     clientAuthentication: ClientAuthentication? = nil,
     retryConfiguration: RetryConfiguration? = nil,
-    httpClient: AuthHTTPClient = AuthHTTPClient()
+    httpClient: AuthHTTPClient = AuthHTTPClient(),
+    tlsBindingStore: TokenTLSBindingStore? = nil
   ) {
     self.subjectTokenProvider = subjectTokenProvider
     self.tokenURL = tokenURL
@@ -113,6 +184,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
     self.clientAuthentication = clientAuthentication
     self.retryConfiguration = retryConfiguration
     self.stsHandler = STSHandler(httpClient: httpClient)
+    self.tlsBindingStore = tlsBindingStore
   }
 
   /// Fetches a fresh Google Cloud access token by retrieving a subject token and exchanging it via STS.
@@ -122,8 +194,16 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   @concurrent
   func fetchToken() async throws -> AccessToken {
     let subjectToken: String
+    let tlsConfiguration: TLSConfiguration?
     do {
-      subjectToken = try await subjectTokenProvider.subjectToken()
+      if let mtlsProvider = subjectTokenProvider as? any MTLSSubjectTokenProvider {
+        let material = try await mtlsProvider.subjectTokenWithTLSConfiguration()
+        subjectToken = material.subjectToken
+        tlsConfiguration = material.tlsConfiguration
+      } else {
+        subjectToken = try await subjectTokenProvider.subjectToken()
+        tlsConfiguration = nil
+      }
     } catch is CancellationError {
       throw CancellationError()
     } catch {
@@ -151,7 +231,8 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
         try await stsHandler.exchangeToken(
           request: request,
           url: tokenURL,
-          encoding: .urlEncoded
+          encoding: .urlEncoded,
+          tlsConfiguration: tlsConfiguration
         )
       }
     } catch is CancellationError {
@@ -163,6 +244,10 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
       )
     }
 
+    if let tlsConfiguration {
+      tlsBindingStore?.record(token: response.accessToken, tlsConfiguration: tlsConfiguration)
+    }
+
     let expirationDate = Date().addingTimeInterval(Double(response.expiresIn))
     return AccessToken(
       token: response.accessToken,
@@ -172,16 +257,36 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   }
 }
 
-/// Internal `CredentialsProvider` wrapping a cached STS token for chaining into
+/// Internal `MTLSCredentialsProvider` wrapping a cached STS token for chaining into
 /// `ImpersonatedCredentials`. Emits only `Authorization` (never `x-goog-user-project`) on the
-/// intermediate STS-to-IAM `:generateAccessToken` request.
-private struct STSCredentialsProvider: CredentialsProvider, Sendable {
+/// intermediate STS-to-IAM `:generateAccessToken` request and pairs each cached STS token with
+/// the exact client `TLSConfiguration` that minted it.
+private struct STSCredentialsProvider: MTLSCredentialsProvider, Sendable {
   let cache: TokenCache<ContinuousClock>
   let resolvedUniverseDomain: _UniverseDomain
+  let tlsBindingStore: TokenTLSBindingStore?
 
   func headers() async throws -> AuthHeaders {
     let token = try await cache.token()
     return [("Authorization", "\(token.tokenType) \(token.token)")]
+  }
+
+  func headersWithTLSConfiguration() async throws -> (
+    headers: AuthHeaders,
+    tlsConfiguration: TLSConfiguration?
+  ) {
+    let token = try await cache.token()
+    let headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
+    guard let tlsBindingStore else {
+      return (headers: headers, tlsConfiguration: nil)
+    }
+    guard let tlsConfiguration = tlsBindingStore.tlsConfiguration(for: token.token) else {
+      throw CredentialsError.cannotFetchToken(
+        message: "Could not resolve mTLS client certificate binding for STS token.",
+        underlyingError: TokenTLSBindingError.missingBinding
+      )
+    }
+    return (headers: headers, tlsConfiguration: tlsConfiguration)
   }
 
   func universeDomain() async throws -> _UniverseDomain {
@@ -210,7 +315,7 @@ private struct STSCredentialsProvider: CredentialsProvider, Sendable {
 ///
 /// - SeeAlso: [Workforce Identity Federation Documentation](https://cloud.google.com/iam/docs/workforce-identity-federation)
 /// - SeeAlso: [AIP-4117: Workforce and Workload Identity Federation](https://google.aip.dev/auth/4117)
-struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sendable,
+struct ExternalAccountCredentials: MTLSCredentialsProvider, AccessTokenProvider, Sendable,
   CustomStringConvertible, CustomDebugStringConvertible
 {
   /// The OAuth 2.0 scope requested on the STS token exchange when chaining into IAM service
@@ -228,6 +333,10 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
 
   /// Active token-acquisition backend (direct STS or chained IAM service account impersonation).
   private let backend: Backend
+
+  /// Optional binding store pairing certificate-bound STS tokens with the client
+  /// `TLSConfiguration` that minted them.
+  let tlsBindingStore: TokenTLSBindingStore?
 
   /// Redacted textual description of the underlying subject token provider.
   private let redactedSubjectTokenProviderDescription: String
@@ -375,6 +484,9 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     }
     let resolvedTokenURL = try endpoint.resolve(universeDomain: effectiveUniverse)
 
+    let tlsBindingStore: TokenTLSBindingStore? =
+      subjectTokenProvider is any MTLSSubjectTokenProvider ? TokenTLSBindingStore() : nil
+
     let stsScopes = serviceAccountImpersonation != nil ? [Self.iamScope] : effectiveScopes
     let stsProvider = ExternalAccountTokenProvider(
       subjectTokenProvider: subjectTokenProvider,
@@ -385,7 +497,8 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       workforcePoolUserProject: effectiveWorkforcePoolUserProject,
       clientAuthentication: clientAuthentication,
       retryConfiguration: retryConfiguration,
-      httpClient: httpClient
+      httpClient: httpClient,
+      tlsBindingStore: tlsBindingStore
     )
     let stsCache = TokenCache(
       provider: stsProvider,
@@ -398,7 +511,8 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     if let impersonation = serviceAccountImpersonation {
       let stsSource = STSCredentialsProvider(
         cache: stsCache,
-        resolvedUniverseDomain: effectiveUniverse
+        resolvedUniverseDomain: effectiveUniverse,
+        tlsBindingStore: tlsBindingStore
       )
       let effectiveRetryConfig = retryConfiguration ?? .defaultConfiguration
       let impersonated: ImpersonatedCredentials
@@ -445,7 +559,18 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     self.scopes = effectiveScopes
     self.universeDomain = effectiveUniverse
     self.environment = environment
+    self.tlsBindingStore = tlsBindingStore
     self.backend = backend
+  }
+
+  /// Exposed internally for unit tests verifying chained impersonation refresh behavior.
+  var impersonatedTokenProvider: ImpersonatedTokenProvider? {
+    switch backend {
+    case .direct:
+      return nil
+    case let .impersonated(impersonated):
+      return impersonated.provider
+    }
   }
 
   func accessToken() async throws -> AccessToken {
@@ -468,14 +593,41 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     switch backend {
     case let .direct(cache):
       let token = try await cache.token()
-      var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
-      if let project = quotaProjectID {
-        headers.append(name: "x-goog-user-project", value: project)
-      }
-      return headers
+      return directHeaders(for: token)
     case let .impersonated(impersonated):
       return try await impersonated.headers()
     }
+  }
+
+  func headersWithTLSConfiguration() async throws -> (
+    headers: AuthHeaders,
+    tlsConfiguration: TLSConfiguration?
+  ) {
+    switch backend {
+    case let .direct(cache):
+      let token = try await cache.token()
+      let headers = directHeaders(for: token)
+      guard let tlsBindingStore else {
+        return (headers: headers, tlsConfiguration: nil)
+      }
+      guard let tlsConfiguration = tlsBindingStore.tlsConfiguration(for: token.token) else {
+        throw CredentialsError.cannotFetchToken(
+          message: "Could not resolve mTLS client certificate binding for STS token.",
+          underlyingError: TokenTLSBindingError.missingBinding
+        )
+      }
+      return (headers: headers, tlsConfiguration: tlsConfiguration)
+    case let .impersonated(impersonated):
+      return (headers: try await impersonated.headers(), tlsConfiguration: nil)
+    }
+  }
+
+  private func directHeaders(for token: AccessToken) -> AuthHeaders {
+    var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
+    if let project = quotaProjectID {
+      headers.append(name: "x-goog-user-project", value: project)
+    }
+    return headers
   }
 
   func universeDomain() async throws -> _UniverseDomain {

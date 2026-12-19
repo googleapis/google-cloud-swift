@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import Foundation
+import NIOSSL
 
 /// Encapsulates the request parameters required for exchanging an external token
 /// with Google Cloud's Secure Token Service (STS) according to [RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)
@@ -113,12 +114,14 @@ struct STSHandler: Sendable {
   ///   - request: The exchange request parameters.
   ///   - url: The STS endpoint URL (typically `https://sts.googleapis.com/v1/token`).
   ///   - encoding: The request body serialization format (default `.urlEncoded`).
+  ///   - tlsConfiguration: Optional per-request `TLSConfiguration` (used for mTLS token exchange).
   /// - Returns: A `TokenResponse` containing the exchanged access token.
   @concurrent
   func exchangeToken(
     request: ExchangeTokenRequest,
     url: URL,
-    encoding: STSBodyEncoding = .urlEncoded
+    encoding: STSBodyEncoding = .urlEncoded,
+    tlsConfiguration: TLSConfiguration? = nil
   ) async throws -> TokenResponse {
     var params = [
       "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
@@ -166,7 +169,8 @@ struct STSHandler: Sendable {
       url: url,
       bodyData: bodyData,
       contentType: contentType,
-      headers: headers
+      headers: headers,
+      tlsConfiguration: tlsConfiguration
     )
   }
 }
