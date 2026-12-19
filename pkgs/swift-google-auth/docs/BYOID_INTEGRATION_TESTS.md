@@ -6,9 +6,16 @@ ______________________________________________________________________
 
 ## 1. Overview & Architecture
 
-Google Cloud Workload and Workforce Identity Federation allows applications to authenticate to Google Cloud APIs using external identity providers (OIDC, SAML, AWS, Apple ID) without long-lived service account keys ([AIP-4117](https://google.aip.dev/auth/4117)).
+Google Cloud Workload and Workforce Identity Federation allows applications to authenticate to Google Cloud APIs using external identity providers (OIDC, SAML, AWS, Apple ID, X.509 mTLS certificates) without long-lived service account keys ([AIP-4117](https://google.aip.dev/auth/4117)).
 
 In the programmatic external account flow, the SDK delegates third-party identity token retrieval to a `SubjectTokenProvider` callback, then exchanges that token with Google's Security Token Service (STS) at `https://sts.googleapis.com/v1/token` for a short-lived Google Cloud access token (`Bearer ya29...`).
+
+- **Programmatic (`SubjectTokenProvider`)**: Direct STS exchange, service account impersonation via `.principal(...)` and `.url(...)` (with custom `lifetime`), and `quotaProjectID` (`x-goog-user-project`) attribution.
+- **File-sourced (`FileCredentialSource`)**: Plain-text and JSON token files, with and without service account impersonation.
+- **URL-sourced (`URLCredentialSource`)**: Loopback HTTP server (`CaptureServer`) verifying custom request headers (`Metadata: True`) with plain-text and JSON responses, with and without impersonation.
+- **JSON & ADC (`ExternalAccountConfig(configurationJSON:)` & `.adc()`)**: AIP-4117 `"type": "external_account"` JSON configs loaded directly and via `GOOGLE_APPLICATION_CREDENTIALS`, plus nested `"impersonated_service_account"` wrapping `"external_account"`.
+- **X.509 Certificate / mTLS (`CertificateCredentialSource`)**: Env-gated live mTLS exchange against `https://sts.mtls.googleapis.com/v1/token` (and optional mTLS IAM impersonation) via programmatic configuration.
+- **Apple ID**: Env-gated live OIDC exchange using an Apple ID JWT.
 
 Following the architecture in `google-cloud-rust`, the Swift integration tests obtain test OIDC identity tokens directly via the **IAM Credentials `generateIdToken` REST API** using ambient Application Default Credentials (ADC), or via an injected `EXTERNAL_ACCOUNT_SUBJECT_TOKEN` environment variable.
 
@@ -106,12 +113,20 @@ ______________________________________________________________________
 
 The integration tests check for the presence of the following environment variables. If they are not set, the tests are safely skipped:
 
-| Variable | Description | Example Value |
-| :--- | :--- | :--- |
-| `GOOGLE_CLOUD_PROJECT` | GCP Project ID | `rust-external-account-joonix` |
-| `GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE` | Full Identity Provider Audience URI | `//iam.googleapis.com/projects/1092239828259/locations/global/workloadIdentityPools/google-idp/providers/google-idp` |
-| `EXTERNAL_ACCOUNT_SERVICE_ACCOUNT_EMAIL` | Service Account to generate ID token for via IAM API | `testsa@rust-external-account-joonix.iam.gserviceaccount.com` |
-| `EXTERNAL_ACCOUNT_SUBJECT_TOKEN` | *(Optional)* Direct subject token override (e.g. Apple ID JWT) | `eyJhbGci...` |
+| Variable | Suite | Description | Example Value |
+| :--- | :--- | :--- | :--- |
+| `EXTERNAL_ACCOUNT_PROJECT` (or `GOOGLE_CLOUD_PROJECT`) | OIDC / Apple ID | GCP Project ID hosting the WIF pool and BigQuery metadata check | `rust-external-account-joonix` |
+| `GOOGLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE` | OIDC / File / URL / JSON / ADC | Full Workload Identity Provider Audience URI | `//iam.googleapis.com/projects/1092239828259/locations/global/workloadIdentityPools/google-idp/providers/google-idp` |
+| `EXTERNAL_ACCOUNT_SERVICE_ACCOUNT_EMAIL` | OIDC / File / URL / JSON / ADC | Service account used to mint OIDC ID tokens via IAM API | `testsa@rust-external-account-joonix.iam.gserviceaccount.com` |
+| `EXTERNAL_ACCOUNT_IMPERSONATION_TARGET_EMAIL` | Impersonation | *(Optional)* Target SA for impersonation tests (defaults to `impersonation-target@<project>.iam.gserviceaccount.com`) | `impersonation-target@rust-external-account-joonix.iam.gserviceaccount.com` |
+| `EXTERNAL_ACCOUNT_SUBJECT_TOKEN` | OIDC | *(Optional)* Static OIDC subject token override | `eyJhbGci...` |
+| `APPLE_WORKLOAD_IDENTITY_OIDC_AUDIENCE` | Apple ID | Apple OIDC provider audience URI | `//iam.googleapis.com/projects/1092239828259/locations/global/workloadIdentityPools/google-idp/providers/apple-idp` |
+| `APPLE_ID_TOKEN` | Apple ID | Short-lived Apple ID JWT from Sign in with Apple | `eyJhbGci...` |
+| `GOOGLE_WORKLOAD_IDENTITY_X509_AUDIENCE` | X.509 (mTLS) | Full X.509 Workload Identity Provider audience URI | `//iam.googleapis.com/projects/<NUM>/locations/global/workloadIdentityPools/<POOL>/providers/<X509_PROV>` |
+| `EXTERNAL_ACCOUNT_X509_CERTIFICATE_CONFIG` (or `GOOGLE_API_CERTIFICATE_CONFIG`) | X.509 (mTLS) | Path to `certificate_config.json` with `cert_configs.workload.{cert_path, key_path}` | `/path/to/certificate_config.json` |
+| `EXTERNAL_ACCOUNT_X509_TRUST_CHAIN_PATH` | X.509 (mTLS) | *(Optional)* Path to PEM intermediate trust chain file | `/path/to/trust_chain.pem` |
+| `EXTERNAL_ACCOUNT_X509_IMPERSONATION_TARGET_EMAIL` | X.509 (mTLS) | *(Optional)* Target GCP SA to impersonate via `iamcredentials.mtls.googleapis.com` | `impersonation-target@<project>.iam.gserviceaccount.com` |
+| `EXTERNAL_ACCOUNT_X509_PROJECT` | X.509 (mTLS) | *(Optional)* GCP project ID for live BigQuery `datasets.list` verification | `<project-id>` |
 
 ### 4.2 Execute the Test
 
@@ -147,6 +162,18 @@ swift test -q --filter ExternalAccountIntegrationTests/testAppleIDWorkloadIdenti
 ✔ Test run with 1 test in 1 suite passed after 0.560 seconds.
 ```
 
+### 4.4 Execute the X.509 Certificate (mTLS) Tests
+
+Live X.509 mTLS tests require an X.509 Workload Identity Pool Provider configured with a trust store trusting your workload certificate chain, along with a local `certificate_config.json` defining `cert_configs.workload.{cert_path, key_path}`:
+
+```bash
+GOOGLE_CLOUD_SWIFT_LOCAL_DEPS=true \
+GOOGLE_WORKLOAD_IDENTITY_X509_AUDIENCE="//iam.googleapis.com/projects/<PROJECT_NUM>/locations/global/workloadIdentityPools/<YOUR_POOL>/providers/<X509_PROV>" \
+EXTERNAL_ACCOUNT_X509_CERTIFICATE_CONFIG="/path/to/certificate_config.json" \
+swift test -q --filter ExternalAccountIntegrationTests/testX509
+```
+
+Optionally export `EXTERNAL_ACCOUNT_X509_TRUST_CHAIN_PATH`, `EXTERNAL_ACCOUNT_X509_IMPERSONATION_TARGET_EMAIL`, and `EXTERNAL_ACCOUNT_X509_PROJECT`.
 ______________________________________________________________________
 
 ## 5. What the Integration Test Validates

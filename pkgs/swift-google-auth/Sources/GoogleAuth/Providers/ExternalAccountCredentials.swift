@@ -380,7 +380,8 @@ struct ExternalAccountCredentials: MTLSCredentialsProvider, AccessTokenProvider,
     config: ExternalAccountConfig,
     environment: [String: String] = ProcessInfo.processInfo.environment,
     retryConfiguration: RetryConfiguration? = nil,
-    httpClient: AuthHTTPClient = AuthHTTPClient()
+    httpClient: AuthHTTPClient = AuthHTTPClient(),
+    baseTLSConfiguration: TLSConfiguration = .makeClientConfiguration()
   ) throws {
     try self.init(
       credentialSource: config.credentialSource,
@@ -395,7 +396,8 @@ struct ExternalAccountCredentials: MTLSCredentialsProvider, AccessTokenProvider,
       universeDomain: config.universeDomain,
       environment: environment,
       retryConfiguration: retryConfiguration,
-      httpClient: httpClient
+      httpClient: httpClient,
+      baseTLSConfiguration: baseTLSConfiguration
     )
   }
 
@@ -415,6 +417,7 @@ struct ExternalAccountCredentials: MTLSCredentialsProvider, AccessTokenProvider,
   ///   - environment: Environment variable dictionary (defaults to `ProcessInfo.processInfo.environment`).
   ///   - retryConfiguration: Optional retry policy configuration.
   ///   - httpClient: HTTP client instance.
+  ///   - baseTLSConfiguration: Base client `TLSConfiguration` used for mTLS certificate sources.
   /// - Throws: `CredentialsError.parseError` if parameters are invalid.
   init(
     credentialSource: ExternalAccountConfig.CredentialSource,
@@ -429,7 +432,8 @@ struct ExternalAccountCredentials: MTLSCredentialsProvider, AccessTokenProvider,
     universeDomain: String? = nil,
     environment: [String: String] = ProcessInfo.processInfo.environment,
     retryConfiguration: RetryConfiguration? = nil,
-    httpClient: AuthHTTPClient = AuthHTTPClient()
+    httpClient: AuthHTTPClient = AuthHTTPClient(),
+    baseTLSConfiguration: TLSConfiguration = .makeClientConfiguration()
   ) throws {
     let subjectTokenProvider: any SubjectTokenProvider
     let redactedSubjectTokenProviderDescription: String
@@ -451,6 +455,22 @@ struct ExternalAccountCredentials: MTLSCredentialsProvider, AccessTokenProvider,
         format: urlSource.format,
         retryConfiguration: retryConfiguration,
         httpClient: httpClient
+      )
+      subjectTokenProvider = provider
+      redactedSubjectTokenProviderDescription = String(reflecting: provider)
+    case let .certificate(certificateSource):
+      let providerConfigSource: CertificateSubjectTokenProvider.ConfigurationSource
+      switch certificateSource.configurationSource {
+      case .defaultConfiguration:
+        providerConfigSource = .defaultConfiguration
+      case let .file(path):
+        providerConfigSource = .file(path)
+      }
+      let provider = try CertificateSubjectTokenProvider(
+        configurationSource: providerConfigSource,
+        trustChainPath: certificateSource.trustChainPath,
+        environment: environment,
+        baseTLSConfiguration: baseTLSConfiguration
       )
       subjectTokenProvider = provider
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
