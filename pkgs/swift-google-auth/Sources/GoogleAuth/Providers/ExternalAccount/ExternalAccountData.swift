@@ -43,12 +43,26 @@ struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
     }
   }
 
+  /// Executable (Pluggable Auth) configuration inside `credential_source.executable`.
+  struct ExecutableInfo: Sendable, Decodable {
+    let command: String?
+    let timeoutMillis: Int?
+    let outputFile: String?
+
+    enum CodingKeys: String, CodingKey {
+      case command
+      case timeoutMillis = "timeout_millis"
+      case outputFile = "output_file"
+    }
+  }
+
   /// Raw `credential_source` object from an external account JSON file.
   ///
-  /// Primary source discriminators (`environment_id`, `certificate`, `file`, and standalone `url`)
-  /// are mutually exclusive and validated in `ExternalAccountConfig.parseCredentialSource(_:)`.
-  /// `environment_id` and `url` are permitted together because AWS (`environment_id: "aws1"`)
-  /// reuses `url` for the EC2 IMDS security-credentials endpoint.
+  /// Primary source discriminators (`environment_id`, `executable`, `certificate`, `file`, and
+  /// standalone `url`) are mutually exclusive and validated in
+  /// `ExternalAccountConfig.parseCredentialSource(_:)`. `environment_id` and `url` are permitted
+  /// together because AWS (`environment_id: "aws1"`) reuses `url` for the EC2 IMDS
+  /// security-credentials endpoint.
   struct CredentialSourceData: Sendable, Decodable, CustomStringConvertible,
     CustomDebugStringConvertible
   {
@@ -57,6 +71,7 @@ struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
     let headers: [String: String]?
     let format: Format?
     let environmentID: String?
+    let executable: ExecutableInfo?
     let certificate: WKTStruct?
 
     enum CodingKeys: String, CodingKey {
@@ -65,6 +80,7 @@ struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
       case headers
       case format
       case environmentID = "environment_id"
+      case executable
       case certificate
     }
 
