@@ -74,6 +74,14 @@ private func appleIDIntegrationEnabled() -> Bool {
     && !(env["APPLE_ID_TOKEN"] ?? "").isEmpty
 }
 
+private func awsIntegrationEnabled() -> Bool {
+  let env = ProcessInfo.processInfo.environment
+  return !(env["GOOGLE_WORKLOAD_IDENTITY_AWS_AUDIENCE"] ?? "").isEmpty
+    && !(env["AWS_ACCESS_KEY_ID"] ?? "").isEmpty
+    && !(env["AWS_SECRET_ACCESS_KEY"] ?? "").isEmpty
+    && (!(env["AWS_REGION"] ?? "").isEmpty || !(env["AWS_DEFAULT_REGION"] ?? "").isEmpty)
+}
+
 @Suite("External Account (BYOID) Integration Tests")
 struct ExternalAccountIntegrationTests {
   private func makeTempFileURL(prefix: String) -> URL {
@@ -574,6 +582,150 @@ struct ExternalAccountIntegrationTests {
 
     try await verifyAccessTokenHeaders(credentials)
     try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Exchanges AWS environment credentials via SigV4 and live Google STS",
+    .enabled(if: awsIntegrationEnabled())
+  )
+  func testAWSEnvironmentCredentialsWorkloadIdentityFederation() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_AWS_AUDIENCE"]!
+
+    let config = ExternalAccountConfig(
+      credentialSource: .aws(),
+      audience: audience,
+      subjectTokenType: .aws4Request
+    ).with {
+      if let targetEmail = env["EXTERNAL_ACCOUNT_AWS_IMPERSONATION_TARGET_EMAIL"],
+        !targetEmail.isEmpty
+      {
+        $0.serviceAccountImpersonation = .init(target: .principal(targetEmail))
+      }
+    }
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials)
+    if let awsProject = env["EXTERNAL_ACCOUNT_AWS_PROJECT"], !awsProject.isEmpty {
+      try await verifyBigQueryDatasetsAccess(credentials, project: awsProject)
+    }
+  }
+
+  @Test(
+    "Exchanges AWS IMDSv2 credentials via ADC JSON, SigV4, and live Google STS",
+    .enabled(if: awsIntegrationEnabled())
+  )
+  func testAWSIMDSv2LoopbackADCWorkloadIdentityFederation() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_AWS_AUDIENCE"]!
+    let accessKeyID = env["AWS_ACCESS_KEY_ID"]!
+    let secretAccessKey = env["AWS_SECRET_ACCESS_KEY"]!
+    let sessionToken = env["AWS_SESSION_TOKEN"]
+    let region =
+      if let awsRegion = env["AWS_REGION"], !awsRegion.isEmpty {
+        awsRegion
+      } else {
+        env["AWS_DEFAULT_REGION"]!
+      }
+
+    var credsPayload: [String: Any] = [
+      "AccessKeyId": accessKeyID,
+      "SecretAccessKey": secretAccessKey,
+    ]
+    if let sessionToken, !sessionToken.isEmpty {
+      credsPayload["Token"] = sessionToken
+    }
+    let credsBody = try encodeJSON(credsPayload)
+    let imdsSessionToken = "loopback-imds-v2-session"
+    let availabilityZone = "\(region)a"
+
+    try await CaptureServer.withServer(
+      handler: { request in
+        if request.method == .PUT && request.uri == "/latest/api/token" {
+          guard request.headers.first(name: "x-aws-ec2-metadata-token-ttl-seconds") != nil else {
+            return CaptureServer.Response(status: .badRequest)
+          }
+          return CaptureServer.Response(
+            status: .ok,
+            headers: HTTPHeaders([("Content-Type", "text/plain")]),
+            body: Data(imdsSessionToken.utf8)
+          )
+        }
+        guard request.method == .GET,
+          request.headers.first(name: "x-aws-ec2-metadata-token") == imdsSessionToken
+        else {
+          return CaptureServer.Response(status: .unauthorized)
+        }
+        switch request.uri {
+        case "/latest/meta-data/placement/availability-zone":
+          return CaptureServer.Response(
+            status: .ok,
+            headers: HTTPHeaders([("Content-Type", "text/plain")]),
+            body: Data(availabilityZone.utf8)
+          )
+        case "/latest/meta-data/iam/security-credentials":
+          return CaptureServer.Response(
+            status: .ok,
+            headers: HTTPHeaders([("Content-Type", "text/plain")]),
+            body: Data("test-ec2-role".utf8)
+          )
+        case "/latest/meta-data/iam/security-credentials/test-ec2-role":
+          return CaptureServer.Response(
+            status: .ok,
+            headers: HTTPHeaders([("Content-Type", "application/json")]),
+            body: credsBody
+          )
+        default:
+          return CaptureServer.Response(status: .notFound)
+        }
+      }
+    ) { server in
+      var adcJSON: [String: Any] = [
+        "type": "external_account",
+        "audience": audience,
+        "subject_token_type": "urn:ietf:params:aws:token-type:aws4_request",
+        "token_url": "https://sts.googleapis.com/v1/token",
+        "credential_source": [
+          "environment_id": "aws1",
+          "region_url": server.url("/latest/meta-data/placement/availability-zone"),
+          "url": server.url("/latest/meta-data/iam/security-credentials"),
+          "imdsv2_session_token_url": server.url("/latest/api/token"),
+          "regional_cred_verification_url":
+            ExternalAccountConfig.AWSCredentialSource
+            .defaultRegionalCredentialVerificationURLTemplate,
+        ],
+      ]
+      if let targetEmail = env["EXTERNAL_ACCOUNT_AWS_IMPERSONATION_TARGET_EMAIL"],
+        !targetEmail.isEmpty
+      {
+        adcJSON["service_account_impersonation_url"] =
+          impersonationURL(for: targetEmail)
+          .absoluteString
+      }
+
+      let adcFileURL = makeTempFileURL(prefix: "adc-aws-imds")
+      defer { try? FileManager.default.removeItem(at: adcFileURL) }
+      try writeOwnerOnlyTempFile(try encodeJSON(adcJSON), to: adcFileURL)
+
+      // Strip ambient AWS_* variables so credentials and region must be resolved via IMDSv2.
+      var imdsEnv = sanitizedADCEnvironment(credentialsPath: adcFileURL.path)
+      for key in [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        "AWS_REGION",
+        "AWS_DEFAULT_REGION",
+      ] {
+        imdsEnv.removeValue(forKey: key)
+      }
+
+      let credentials = try Credentials(configuration: .adc(), environment: imdsEnv)
+      try await verifyAccessTokenHeaders(credentials)
+      if let awsProject = env["EXTERNAL_ACCOUNT_AWS_PROJECT"], !awsProject.isEmpty {
+        try await verifyBigQueryDatasetsAccess(credentials, project: awsProject)
+      }
+      #expect(server.requests.count == 4)
+    }
   }
 
   @Test(

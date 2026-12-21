@@ -57,6 +57,9 @@ struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
     let headers: [String: String]?
     let format: Format?
     let environmentID: String?
+    let regionURL: String?
+    let regionalCredVerificationURL: String?
+    let imdsV2SessionTokenURL: String?
     let certificate: WKTStruct?
 
     enum CodingKeys: String, CodingKey {
@@ -65,6 +68,9 @@ struct ExternalAccountData: Sendable, Decodable, CustomStringConvertible,
       case headers
       case format
       case environmentID = "environment_id"
+      case regionURL = "region_url"
+      case regionalCredVerificationURL = "regional_cred_verification_url"
+      case imdsV2SessionTokenURL = "imdsv2_session_token_url"
       case certificate
     }
 
