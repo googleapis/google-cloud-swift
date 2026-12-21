@@ -102,7 +102,7 @@ private final class TimeoutRecorder: Sendable {
 
     // Consumer pauses for 20s (> 5s): initial timer wakes while inActivePull == false and parks.
     clock.advance(by: .seconds(20))
-    await Task.yield()
+    try await waitUntilParked(watchdog)
     #expect(recorder.count == 0)
     #expect(watchdog.triggeredReason == nil)
 
@@ -160,7 +160,24 @@ private final class TimeoutRecorder: Sendable {
     #expect(recorder.count == 0)
   }
 
-  @Test func deinitWithoutStopCancelsWatchdogTaskWithNoRetainCycle() async throws {
+  @Test func stopDuringActivePullWithoutEndPullDoesNotTrigger() async throws {
+    let clock = SleepRecordingClock()
+    let recorder = TimeoutRecorder()
+    let watchdog = DownloadStallWatchdog(clock: clock) { recorder.fire() }
+
+    watchdog.beginPull(deadline: clock.now() + .seconds(5), isGlobalDeadline: false)
+    await clock.sleeperWaiting()
+    watchdog.stop()
+
+    clock.advance(by: .seconds(10))
+    await Task.yield()
+    #expect(recorder.count == 0)
+    #expect(watchdog.triggeredReason == nil)
+    #expect(watchdog.endPull() == nil)
+    #expect(!watchdog.beginPull(deadline: clock.now() + .seconds(5), isGlobalDeadline: false))
+  }
+
+  @Test func deinitWhileSleepingWithoutStopHasNoRetainCycle() async throws {
     let sleepingClock = SleepRecordingClock()
     let sleepingRecorder = TimeoutRecorder()
 
@@ -180,12 +197,14 @@ private final class TimeoutRecorder: Sendable {
     sleepingClock.advance(by: .seconds(10))
     await Task.yield()
     #expect(sleepingRecorder.count == 0)
+  }
 
+  @Test func deinitWhileParkedWithoutStopHasNoRetainCycle() async throws {
     let parkedClock = SleepRecordingClock()
     let parkedRecorder = TimeoutRecorder()
 
     @Sendable
-    func dropWhileParked() async -> Bool {
+    func dropWhileParked() async throws -> Bool {
       weak var weakWatchdog: DownloadStallWatchdog?
       do {
         let watchdog = DownloadStallWatchdog(clock: parkedClock) { parkedRecorder.fire() }
@@ -194,14 +213,30 @@ private final class TimeoutRecorder: Sendable {
         await parkedClock.sleeperWaiting()
         watchdog.endPull()
         parkedClock.advance(by: .seconds(10))
-        await Task.yield()
+        try await waitUntilParked(watchdog)
       }
       return weakWatchdog == nil
     }
 
-    #expect(await dropWhileParked())
+    #expect(try await dropWhileParked())
     parkedClock.advance(by: .seconds(10))
     await Task.yield()
     #expect(parkedRecorder.count == 0)
+  }
+
+  private func waitUntilParked(_ watchdog: DownloadStallWatchdog) async throws {
+    for _ in 0..<100 {
+      if watchdog.isParked {
+        return
+      }
+      await Task.yield()
+    }
+    for _ in 0..<200 {
+      if watchdog.isParked {
+        return
+      }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    try #require(watchdog.isParked)
   }
 }

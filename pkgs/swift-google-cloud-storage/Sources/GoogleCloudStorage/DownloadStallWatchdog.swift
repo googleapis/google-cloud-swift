@@ -73,6 +73,11 @@ final class DownloadStallWatchdog: Sendable {
     state.withLock { state in state.triggered }
   }
 
+  /// Returns `true` when the background watchdog loop is parked waiting for the next pull.
+  var isParked: Bool {
+    state.withLock { state in state.wakeContinuation != nil }
+  }
+
   /// Arms the watchdog for an active pull until `deadline`.
   ///
   /// - Returns: `true` if the watchdog had already triggered before this pull began.
