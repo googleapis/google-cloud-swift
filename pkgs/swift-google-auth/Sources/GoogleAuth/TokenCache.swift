@@ -14,7 +14,7 @@
 
 import Foundation
 
-/// An internal, uncached backend fetcher that mints or exchanges fresh access tokens for `TokenCache`.
+/// An internal, uncached backend fetcher that mints or exchanges fresh tokens for `TokenCache`.
 ///
 /// ### `TokenProvider` vs. ``AccessTokenProvider``
 /// - `TokenProvider` (`internal`) represents a raw, **uncached** token acquisition step (such as
@@ -28,12 +28,15 @@ import Foundation
 ///   global concurrent pool (avoiding blocking cached reads during CPU-bound JWT signing), whereas
 ///   ``AccessTokenProvider/accessToken()`` omits `@concurrent` so caller-defined `actor` conformances
 ///   can isolate `accessToken()` directly to their own executor.
-protocol TokenProvider: Sendable {
-  /// Unconditionally mints or fetches a fresh access token from the underlying source.
+protocol TokenProvider<Token>: Sendable {
+  /// The expiring token type produced by this provider (defaults to ``AccessToken``).
+  associatedtype Token: ExpiringToken = AccessToken
+
+  /// Unconditionally mints or fetches a fresh token from the underlying source.
   ///
-  /// - Returns: A newly acquired ``AccessToken``.
+  /// - Returns: A newly acquired token.
   @concurrent
-  func fetchToken() async throws -> AccessToken
+  func fetchToken() async throws -> Token
 }
 
 /// An abstraction over time measurement used by `TokenCache`.
@@ -84,7 +87,7 @@ private let defaultShortRefreshSlack: Duration = .seconds(10)
 ///
 /// ### Memory Safety
 /// The background task captures `self` weakly. It only holds a strong reference during state evaluation and releases it before sleeping on the `Clock`. This guarantees `TokenCache` can `deinit` cleanly when out of scope, which automatically cancels the background task.
-actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
+actor TokenCache<Token: ExpiringToken, C: Clock> where C.Instant.Duration == Duration {
   /// A closure that generates a randomized sleep duration within a given range to prevent synchronized requests.
   typealias JitterGenerator = @Sendable (ClosedRange<Duration>) -> Duration
 
@@ -104,9 +107,9 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     }
   }
 
-  private let provider: any TokenProvider
-  private var cachedToken: AccessToken?
-  private var activeRefreshTask: Task<AccessToken, any Error>?
+  private let provider: any TokenProvider<Token>
+  private var cachedToken: Token?
+  private var activeRefreshTask: Task<Token, any Error>?
   private var backgroundTask: Task<Void, Never>?
   private var backgroundTaskID: UInt64 = 0
   private let clock: C
@@ -140,7 +143,7 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
   ///   - shouldCachePermanentError: A closure determining whether a non-retryable error is
   ///     definitively permanent and should be latched in `permanentError` (defaults to `{ _ in true }`).
   init(
-    provider: any TokenProvider,
+    provider: any TokenProvider<Token>,
     clock: C,
     timeSource: any TimeSource = SystemTimeSource(),
     normalRefreshSlack: Duration = defaultNormalRefreshSlack,
@@ -186,7 +189,7 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
   ///
   /// If missing/expired, awaits the active refresh task (sharing it concurrently to prevent thundering herds)
   /// and lazily starts the proactive background refresh loop.
-  func token() async throws -> AccessToken {
+  func token() async throws -> Token {
     if let cached = self.cachedToken, !self.isExpired(cached) {
       return cached
     }
@@ -275,14 +278,14 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     }
   }
 
-  private func isExpired(_ token: AccessToken) -> Bool {
+  private func isExpired(_ token: Token) -> Bool {
     guard let expirationDate = token.expirationDate else {
       return false
     }
     return expirationDate <= timeSource.now
   }
 
-  private func isStale(_ token: AccessToken) -> Bool {
+  private func isStale(_ token: Token) -> Bool {
     guard let expirationDate = token.expirationDate else {
       return false
     }
@@ -290,7 +293,7 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     return Duration.seconds(timeUntilExpiry) <= self.normalRefreshSlack
   }
 
-  private func triggerRefresh() -> Task<AccessToken, any Error> {
+  private func triggerRefresh() -> Task<Token, any Error> {
     if let task = self.activeRefreshTask {
       return task
     }
@@ -302,7 +305,7 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
     return task
   }
 
-  private func updateCache(with token: AccessToken) {
+  private func updateCache(with token: Token) {
     self.cachedToken = token
     self.activeRefreshTask = nil
   }
@@ -431,7 +434,7 @@ actor TokenCache<C: Clock> where C.Instant.Duration == Duration {
 extension TokenCache where C == ContinuousClock {
   /// Initializes the cache wrapping a concrete token provider source using the system ContinuousClock.
   init(
-    provider: any TokenProvider,
+    provider: any TokenProvider<Token>,
     normalRefreshSlack: Duration = defaultNormalRefreshSlack,
     shortRefreshSlack: Duration = defaultShortRefreshSlack,
     jitter: JitterGenerator? = nil,

@@ -1088,7 +1088,7 @@ private actor DelayedFailedTokenProvider: TokenProvider {
       token: "token-1", expirationDate: timeSource.now.addingTimeInterval(3600.0))
     await provider.configure(token: token)
 
-    var cache: TokenCache<TestClock>? = TokenCache(
+    var cache: TokenCache<AccessToken, TestClock>? = TokenCache(
       provider: provider,
       clock: clock,
       timeSource: timeSource
@@ -1439,5 +1439,73 @@ private actor DelayedFailedTokenProvider: TokenProvider {
     #expect(await cache.hasBackgroundTask)
     #expect(clock.hasSleepers)
     #expect(await provider.count == 3)
+  }
+
+  /// Verifies that `TokenCache` can cache and proactively refresh custom `ExpiringToken` values,
+  /// preserving associated metadata atomically alongside each cached token.
+  @Test func cachesAndRefreshesCustomExpiringTokenType() async throws {
+    struct TaggedToken: ExpiringToken, Equatable {
+      let value: String
+      let tag: String
+      let expirationDate: Date?
+    }
+
+    actor TaggedTokenProvider: TokenProvider {
+      var nextToken: TaggedToken
+      var fetchCount = 0
+
+      init(initialToken: TaggedToken) {
+        self.nextToken = initialToken
+      }
+
+      func setNextToken(_ token: TaggedToken) {
+        self.nextToken = token
+      }
+
+      func fetchToken() async throws -> TaggedToken {
+        fetchCount += 1
+        return nextToken
+      }
+    }
+
+    let clock = TestClock()
+    let now = Date()
+    let timeSource = MockTimeSource(currentDate: now)
+    let firstToken = TaggedToken(
+      value: "token-1",
+      tag: "binding-a",
+      expirationDate: now.addingTimeInterval(10.0)
+    )
+    let provider = TaggedTokenProvider(initialToken: firstToken)
+
+    let cache = TokenCache(
+      provider: provider,
+      clock: clock,
+      timeSource: timeSource,
+      normalRefreshSlack: .seconds(2),
+      shortRefreshSlack: .seconds(1)
+    )
+
+    // Initial fetch and cached hit both return the exact token + associated metadata.
+    #expect(try await cache.token() == firstToken)
+    #expect(try await cache.token() == firstToken)
+    #expect(await provider.fetchCount == 1)
+
+    await clock.sleeperWaiting()
+
+    // Proactive background refresh atomically swaps both value and metadata together.
+    let secondToken = TaggedToken(
+      value: "token-2",
+      tag: "binding-b",
+      expirationDate: now.addingTimeInterval(3600.0)
+    )
+    await provider.setNextToken(secondToken)
+    timeSource.advance(by: 8.0)
+    clock.advance(by: .seconds(8))
+
+    await clock.sleeperWaiting()
+    #expect(await provider.fetchCount == 2)
+    #expect(try await cache.token() == secondToken)
+    #expect(await provider.fetchCount == 2)
   }
 }

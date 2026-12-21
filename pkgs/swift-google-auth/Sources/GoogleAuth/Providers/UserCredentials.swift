@@ -55,7 +55,7 @@ struct UserCredentialsParser: CredentialSourceParser {
 /// APIs typically require a quota project ID to attribute billing and rate limits. The project ID is sent
 /// via the `x-goog-user-project` HTTP header.
 struct UserCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
-  private let cache: TokenCache<ContinuousClock>
+  private let cache: TokenCache<AccessToken, ContinuousClock>
   let provider: UserAccountTokenProvider
   let quotaProjectID: String?
 

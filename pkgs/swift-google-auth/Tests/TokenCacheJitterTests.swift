@@ -86,7 +86,7 @@ private actor JitterMockTokenProvider: TokenProvider {
     let range = lower...upper
 
     for _ in 0..<100 {
-      let result = TokenCache<ContinuousClock>.defaultJitter(range)
+      let result = TokenCache<AccessToken, ContinuousClock>.defaultJitter(range)
       #expect(result >= lower, "Result \(result) must be >= lowerBound \(lower)")
       #expect(result <= upper, "Result \(result) must be <= upperBound \(upper)")
     }
@@ -94,7 +94,7 @@ private actor JitterMockTokenProvider: TokenProvider {
 
   @Test func defaultJitterZeroWidthRange() {
     let exact = Duration.seconds(42)
-    let result = TokenCache<ContinuousClock>.defaultJitter(exact...exact)
+    let result = TokenCache<AccessToken, ContinuousClock>.defaultJitter(exact...exact)
     #expect(result == exact)
   }
 
@@ -104,7 +104,7 @@ private actor JitterMockTokenProvider: TokenProvider {
     let range = lower...upper
 
     for _ in 0..<50 {
-      let result = TokenCache<ContinuousClock>.defaultJitter(range)
+      let result = TokenCache<AccessToken, ContinuousClock>.defaultJitter(range)
       #expect(result >= lower)
       #expect(result <= upper)
     }
@@ -117,7 +117,7 @@ private actor JitterMockTokenProvider: TokenProvider {
 
     var uniqueResults = Set<Duration>()
     for _ in 0..<20 {
-      uniqueResults.insert(TokenCache<ContinuousClock>.defaultJitter(range))
+      uniqueResults.insert(TokenCache<AccessToken, ContinuousClock>.defaultJitter(range))
     }
     #expect(uniqueResults.count > 1, "defaultJitter should generate distinct random values")
   }
@@ -275,7 +275,7 @@ private actor JitterMockTokenProvider: TokenProvider {
       timeSource: timeSource,
       normalRefreshSlack: .seconds(4),
       shortRefreshSlack: .seconds(1),
-      jitter: TokenCache<TestClock>.defaultJitter
+      jitter: TokenCache<AccessToken, TestClock>.defaultJitter
     )
 
     _ = try await cache.token()

@@ -176,7 +176,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
 /// `ImpersonatedCredentials`. Emits only `Authorization` (never `x-goog-user-project`) on the
 /// intermediate STS-to-IAM `:generateAccessToken` request.
 private struct STSCredentialsProvider: CredentialsProvider, Sendable {
-  let cache: TokenCache<ContinuousClock>
+  let cache: TokenCache<AccessToken, ContinuousClock>
   let resolvedUniverseDomain: _UniverseDomain
 
   func headers() async throws -> AuthHeaders {
@@ -222,7 +222,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   /// Using an enum keeps the two modes mutually exclusive so callers can't accidentally return an
   /// intermediate IAM-scoped STS token when impersonation is configured.
   private enum Backend: Sendable {
-    case direct(TokenCache<ContinuousClock>)
+    case direct(TokenCache<AccessToken, ContinuousClock>)
     case impersonated(ImpersonatedCredentials)
   }
 
