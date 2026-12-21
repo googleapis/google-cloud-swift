@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import Testing
-@testable import GoogleAuth
+@_spi(GoogleCloudInternal) @testable import GoogleAuth
 
 @Suite struct APIKeyCredentialsTests {
   @Test func debugDescriptionRedactsAPIKey() {
@@ -31,5 +31,12 @@ import Testing
     let headers = try await credentials.headers()
 
     #expect(headers == [("x-goog-api-key", "test-api-key")])
+  }
+
+  @Test(arguments: ["googleapis.com", "custom.universe.com", "apis-tpclp.goog"])
+  func validateUniverseDomainSucceedsForAnyUniverse(expectedUniverse: String) async throws {
+    let credentials = APIKeyCredentials(apiKey: "test-api-key")
+    #expect(try await credentials.universeDomain() == .default)
+    try await credentials.validateUniverseDomain(_UniverseDomain(expectedUniverse))
   }
 }

@@ -69,8 +69,9 @@ public struct ClientOptions: Sendable {
   /// also configured).
   ///
   /// Setting `universeDomain` on `ClientOptions` does not override the universe domain of
-  /// ``credentials`` (or default [Application Default Credentials]); non-anonymous credentials must
-  /// belong to the same universe domain or requests fail with a `CredentialsError`.
+  /// ``credentials`` (or default [Application Default Credentials]); universe-bound credentials
+  /// (all credential types other than `.anonymous` and `.apiKey(_:)`) must belong to the same
+  /// universe domain or requests fail with a `CredentialsError`.
   ///
   /// [Application Default Credentials]: https://docs.cloud.google.com/docs/authentication/client-libraries
   public var universeDomain: String? = nil

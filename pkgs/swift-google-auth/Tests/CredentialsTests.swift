@@ -545,19 +545,27 @@ import Testing
     #expect(try await impCreds.universeDomain() == "json.universe.com")
   }
 
-  @Test func defaultUniverseDomainAndValidation() async throws {
+  @Test(arguments: [
+    CredentialsConfiguration.anonymous,
+    .apiKey("test-api-key"),
+  ])
+  func universeAgnosticCredentialsSkipValidation(configuration: CredentialsConfiguration)
+    async throws
+  {
+    let credentials = try Credentials(configuration: configuration)
+    #expect(try await credentials.universeDomain() == Credentials.defaultUniverseDomain)
+    try await credentials.validateUniverseDomain("googleapis.com")
+    try await credentials.validateUniverseDomain("custom.universe.com")
+  }
+
+  @Test func defaultUniverseDomainAndMismatchValidation() async throws {
     #expect(Credentials.defaultUniverseDomain == "googleapis.com")
 
-    let anon = try Credentials(configuration: .anonymous)
-    #expect(try await anon.universeDomain() == "googleapis.com")
-    try await anon.validateUniverseDomain("googleapis.com")
-    try await anon.validateUniverseDomain("custom.universe.com")
-
-    let apiKey = try Credentials(configuration: .apiKey("test-api-key"))
-    #expect(try await apiKey.universeDomain() == "googleapis.com")
-    try await apiKey.validateUniverseDomain("googleapis.com")
+    let token = try Credentials(configuration: .accessToken(AccessTokenConfig(token: "test-token")))
+    #expect(try await token.universeDomain() == "googleapis.com")
+    try await token.validateUniverseDomain("googleapis.com")
     await #expect(throws: CredentialsError.self) {
-      try await apiKey.validateUniverseDomain("custom.universe.com")
+      try await token.validateUniverseDomain("custom.universe.com")
     }
   }
 
