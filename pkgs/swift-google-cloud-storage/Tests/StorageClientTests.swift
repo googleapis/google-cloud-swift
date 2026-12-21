@@ -343,7 +343,9 @@ import Testing
       $0.client = try .init().with {
         $0.endpoint = endpoint
         $0.universeDomain = optionUniverse
-        $0.credentials = try Credentials(configuration: .apiKey("test-api-key"))
+        $0.credentials = try Credentials(
+          configuration: .accessToken(AccessTokenConfig(token: "test-token"))
+        )
         $0.backoffPolicy = ZeroBackoff()
       }
     }
@@ -369,20 +371,30 @@ import Testing
       endpoint: "https://private.googleapis.com",
       universeDomain: "googleapis.com",
       credentials: CredentialsConfiguration.apiKey("test-api-key"),
-      expectedHost: "storage.googleapis.com"
+      expectedHost: "storage.googleapis.com",
+      expectedAPIKey: "test-api-key" as String?
+    ),
+    (
+      endpoint: "https://private.my-universe.com",
+      universeDomain: "my-universe.com",
+      credentials: CredentialsConfiguration.apiKey("test-api-key"),
+      expectedHost: "storage.my-universe.com",
+      expectedAPIKey: "test-api-key"
     ),
     (
       endpoint: "https://private.my-universe.com",
       universeDomain: "my-universe.com",
       credentials: .anonymous,
-      expectedHost: "storage.my-universe.com"
+      expectedHost: "storage.my-universe.com",
+      expectedAPIKey: nil
     ),
   ])
   func readObjectUniverseDomainSuccess(
     endpoint: String,
     universeDomain: String,
     credentials: CredentialsConfiguration,
-    expectedHost: String
+    expectedHost: String,
+    expectedAPIKey: String?
   ) async throws {
     let registry = MockRegistry.create()
     let requestUrl = "\(endpoint)/storage/v1/b/test-bucket/o/test-obj?alt=media"
@@ -403,6 +415,7 @@ import Testing
     _ = try await task.metadata
     let request = registry.lastRequest(for: requestUrl)
     #expect(request?.value(forHTTPHeaderField: "Host") == expectedHost)
+    #expect(request?.value(forHTTPHeaderField: "x-goog-api-key") == expectedAPIKey)
   }
 
   @Test(arguments: [false, true])
@@ -430,7 +443,9 @@ import Testing
       $0.client = try .init().with {
         $0.endpoint = endpoint
         $0.universeDomain = "my-universe.com"
-        $0.credentials = try Credentials(configuration: .apiKey("test-api-key"))
+        $0.credentials = try Credentials(
+          configuration: .accessToken(AccessTokenConfig(token: "test-token"))
+        )
         $0.backoffPolicy = ZeroBackoff()
       }
     }

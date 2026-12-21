@@ -1240,6 +1240,49 @@ import NIOHTTP1
     #expect(request.headers["Host"] == ["secretmanager.env-universe.com"])
   }
 
+  @Test(arguments: [
+    (
+      optionUniverse: nil as String?,
+      environment: [:] as [String: String],
+      expectedHost: "example.googleapis.com"
+    ),
+    (
+      optionUniverse: "googleapis.com",
+      environment: [:],
+      expectedHost: "example.googleapis.com"
+    ),
+    (
+      optionUniverse: "my-custom-universe.com",
+      environment: [:],
+      expectedHost: "example.my-custom-universe.com"
+    ),
+    (
+      optionUniverse: nil,
+      environment: ["GOOGLE_CLOUD_UNIVERSE_DOMAIN": "env-universe.com"],
+      expectedHost: "example.env-universe.com"
+    ),
+  ])
+  func apiKeyCredentialsAllowedAcrossUniverseDomains(
+    optionUniverse: String?,
+    environment: [String: String],
+    expectedHost: String
+  ) async throws {
+    let credentials = try Credentials(configuration: .apiKey("test-api-key"))
+    let options = ClientOptions().with {
+      $0.credentials = credentials
+      $0.universeDomain = optionUniverse
+    }
+    let client = try _HTTPClient(
+      from: options,
+      withDefaultEndpoint: "https://example.googleapis.com",
+      environment: environment
+    )
+    let request = try await client.newRequest(path: "/v1/test", query: [])
+    #expect(request.components.url?.absoluteString == "https://\(expectedHost)/v1/test")
+    #expect(request.headers["Host"] == [expectedHost])
+    #expect(request.headers["x-goog-api-key"] == ["test-api-key"])
+  }
+
   @Test(arguments: ["", "   \t "])
   func emptyOrWhitespaceEnvironmentUniverseDomainFallsBackToDefault(emptyEnv: String) throws {
     let credentials = try Credentials(configuration: .anonymous)

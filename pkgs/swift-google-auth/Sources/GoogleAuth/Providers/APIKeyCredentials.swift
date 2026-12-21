@@ -42,6 +42,10 @@ struct APIKeyCredentials: CredentialsProvider, Sendable, CustomStringConvertible
     return [("x-goog-api-key", self.apiKey)]
   }
 
+  /// API keys are opaque strings without embedded universe domain metadata, so skip universe domain
+  /// mismatch validation (matching ``AnonymousCredentials``).
+  func validateUniverseDomain(_ expectedUniverseDomain: _UniverseDomain) async throws {}
+
   // MARK: - CustomStringConvertible & CustomDebugStringConvertible
 
   var description: String {

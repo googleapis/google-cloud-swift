@@ -681,7 +681,9 @@ import Testing
     var options = ClientOptions()
     options.endpoint = endpoint
     options.universeDomain = optionUniverse
-    options.credentials = try Credentials(configuration: .apiKey("test-api-key"))
+    options.credentials = try Credentials(
+      configuration: .accessToken(AccessTokenConfig(token: "test-token"))
+    )
 
     let client = try _GRPCClient(
       from: options,
@@ -755,23 +757,60 @@ import Testing
   @Test(arguments: [
     (
       universeDomain: "googleapis.com",
-      credentials: CredentialsConfiguration.apiKey("test-api-key")
+      credentials: CredentialsConfiguration.apiKey("test-api-key"),
+      expectedAPIKey: "test-api-key" as String?
     ),
     (
       universeDomain: "my-custom-universe.com",
-      credentials: .anonymous
+      credentials: CredentialsConfiguration.apiKey("test-api-key"),
+      expectedAPIKey: "test-api-key"
+    ),
+    (
+      universeDomain: "my-custom-universe.com",
+      credentials: .anonymous,
+      expectedAPIKey: nil
     ),
   ])
   func executeUniverseDomainSuccess(
     universeDomain: String,
-    credentials: CredentialsConfiguration
+    credentials: CredentialsConfiguration,
+    expectedAPIKey: String?
   ) async throws {
+    actor APIKeyCollector {
+      var recorded: [String] = []
+      func record(_ values: [String]) {
+        recorded = values
+      }
+    }
+    let collector = APIKeyCollector()
+
+    struct InspectingEchoService: RegistrableRPCService {
+      let collector: APIKeyCollector
+      func registerMethods<Transport: ServerTransport>(with router: inout RPCRouter<Transport>) {
+        router.registerHandler(
+          forMethod: MethodDescriptor(
+            service: ServiceDescriptor(package: "test", service: "Echo"),
+            method: "Echo"
+          ),
+          deserializer: ProtobufDeserializer<Google_Protobuf_Empty>(),
+          serializer: ProtobufSerializer<Google_Protobuf_Empty>()
+        ) { request, _ in
+          let keys = request.metadata[stringValues: "x-goog-api-key"].map { String($0) }
+          await collector.record(keys)
+          return StreamingServerResponse(metadata: [:]) { writer in
+            try await writer.write(Google_Protobuf_Empty())
+            return [:]
+          }
+        }
+      }
+    }
+
     let server = GRPCServer(
       transport: .http2NIOPosix(
         address: .ipv4(host: "127.0.0.1", port: 0),
         transportSecurity: .plaintext
       ),
-      services: [EchoService()]
+      services: [InspectingEchoService(collector: collector)]
     )
 
     try await withThrowingDiscardingTaskGroup { group in
@@ -807,6 +846,7 @@ import Testing
         request: Google_Protobuf_Empty(),
         options: RequestOptions()
       )
+      #expect(await collector.recorded == expectedAPIKey.map { [$0] } ?? [])
     }
   }
 
@@ -916,7 +956,9 @@ import Testing
     var options = ClientOptions()
     options.endpoint = endpoint
     options.universeDomain = "custom-universe.com"
-    options.credentials = try Credentials(configuration: .apiKey("test-api-key"))
+    options.credentials = try Credentials(
+      configuration: .accessToken(AccessTokenConfig(token: "test-token"))
+    )
     options.retryThrottler = CircuitBreaker()
 
     let client = try _GRPCClient(

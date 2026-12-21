@@ -768,6 +768,39 @@ private struct FailingSourceCredentials: CredentialsProvider {
     #expect(headers["Authorization"] == "Bearer mock-anon-impersonated-token")
   }
 
+  @Test func apiKeySourceCredentialsAllowedInCustomUniverse() async throws {
+    let responsePayload = IAMGenerateAccessTokenResponse(
+      accessToken: "mock-apikey-impersonated-token",
+      expireTime: try #require(WKTTimestamp(rfc3339: "2099-01-01T01:00:00Z"))
+    )
+    let encoder = JSONEncoder()
+    encoder.keyEncodingStrategy = .convertToSnakeCase
+    let responseData = try encoder.encode(responsePayload)
+    let mock = MockHTTPClient([
+      { (request: HTTPClientRequest) in
+        #expect(
+          request.url
+            == "https://iamcredentials.custom.universe.com/v1/projects/-/serviceAccounts/target@project.iam.gserviceaccount.com:generateAccessToken"
+        )
+        #expect(request.headers["x-goog-api-key"] == ["source-api-key"])
+        return HTTPClientResponse(
+          version: .http2,
+          status: .ok,
+          headers: .init([("Content-Type", "application/json")]),
+          body: .bytes(.init(data: responseData))
+        )
+      }
+    ])
+    let creds = try ImpersonatedCredentials(
+      sourceCredentials: APIKeyCredentials(apiKey: "source-api-key"),
+      targetPrincipal: "target@project.iam.gserviceaccount.com",
+      universeDomain: "custom.universe.com",
+      httpClient: AuthHTTPClient(mock: mock)
+    )
+    let headers = try await creds.headers()
+    #expect(headers["Authorization"] == "Bearer mock-apikey-impersonated-token")
+  }
+
   @Test func customAccessTokenProviderSourceRetriesAndRecoversWithoutPoisoningCache()
     async throws
   {

@@ -124,9 +124,10 @@ public enum CredentialsConfiguration: Sendable {
   /// > them in the Google Cloud Console to specific APIs, IP addresses, or application identifiers.
   ///
   /// Note that only some Google Cloud APIs support API keys. Consult the documentation for the specific API you
-  /// intend to use before using API keys. API key credentials configured via `.apiKey(_:)` are bound to the
-  /// Google Default Universe (`googleapis.com`) and fail universe domain validation if used with a client
-  /// configured for a different universe domain.
+  /// intend to use before using API keys. Because API keys are opaque strings without embedded universe domain
+  /// metadata, `.apiKey(_:)` credentials are universe-agnostic and skip universe domain mismatch validation
+  /// (matching ``anonymous``), allowing them to be used with clients targeting either `googleapis.com` or custom
+  /// universe domains.
   ///
   /// - Parameter apiKey: The API key string.
   case apiKey(String)
@@ -388,8 +389,9 @@ public struct Credentials: Sendable {
 
   /// Validates that the universe domain associated with these credentials matches `expectedUniverseDomain`.
   ///
-  /// For `.anonymous` credentials, this method succeeds without performing a comparison so
-  /// unauthenticated callers can access public resources in any universe domain.
+  /// For ``CredentialsConfiguration/anonymous`` and ``CredentialsConfiguration/apiKey(_:)`` credentials,
+  /// this method succeeds without performing a comparison so unauthenticated callers and API keys can be
+  /// used in any universe domain.
   ///
   /// - Parameter expectedUniverseDomain: The universe domain expected by the caller (e.g., the client's configured universe domain).
   /// - Throws: A ``CredentialsError`` if resolving the universe domain fails or if the resolved universe domain does not match `expectedUniverseDomain`.
