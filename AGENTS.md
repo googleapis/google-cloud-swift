@@ -6,6 +6,9 @@ This document outlines critical rules, coding standards, and workflow practices 
 
 - **Google Swift Style**: This project follows the naming conventions and general practices defined in the [Google Swift Style Guide](https://google.github.io/swift/).
 - **Swift Formatter**: Code formatting is verified and enforced via `swift-format`. **When the style guide and the formatter disagree, always prefer the output from `swift-format`.**
+- **File Organization**:
+  - Prefer one primary top-level type (`struct`, `class`, `actor`, `enum`, or `protocol`) per Swift source file, named after that type (for example, `AWSSecurityCredentials.swift` for `AWSSecurityCredentials`).
+  - Keep small helper types nested (or `private`) inside the type that uses them, and place extensions for a distinct concern in `<Type>+<Concern>.swift` (for example, `ExternalAccountConfig+JSON.swift`).
 - **Import Modifiers**:
   - Prefer plain `import <Module>`. The project targets Swift 6 with `InternalImportsByDefault`, making `internal import` redundant.
   - Only use `public import <Module>` when types from `<Module>` are part of the target's public API surface or `@inlinable` code. Unused `public import` statements fail compilation under `-warnings-as-errors`.
