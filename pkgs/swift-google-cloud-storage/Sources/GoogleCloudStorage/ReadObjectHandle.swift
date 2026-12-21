@@ -671,6 +671,10 @@ final class ReadObjectCoordinator: Sendable {
     if let existing = snap.watchdog {
       watchdog = existing
     } else {
+      // Cancelling `reader` interrupts only this stream's `pullOne()` with `CancellationError`,
+      // without cancelling the coordinator or caller `Task`. When `watchdog.endPull()` reports a
+      // `.stall`, `throwTimeoutOrElapsed` converts it into a retryable `RequestError.io` so
+      // `nextChunkImpl()` resumes on a new stream; `.globalDeadline` throws a terminal error.
       let created = DownloadStallWatchdog(clock: clock) { reader.cancel() }
       let isCancelled = lock.withLock { s in
         if s.isCancelled { return true }
