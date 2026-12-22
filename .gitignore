@@ -56,6 +56,8 @@ DerivedData/
 # Ignore terraform files.
 .terraform/
 terraform.tfstate
+*.tfvars
+*.tfvars.json
 
 # Ignore code coverage output files.
 cobertura.xml

@@ -28,6 +28,9 @@ operator also needs these permissions in `swift-sdk-testing`:
 - `iam.serviceAccounts.get` (for example, `roles/iam.serviceAccountViewer`) on
   `swift-sdk-testing` to look up `integration-test-runner` (not needed if
   `-var="runner_project_id="` is passed)
+- `roles/secretmanager.secretAccessor` on the `external-account-test-tfvars`
+  secret in `swift-sdk-testing` (when using the shared team `.tfvars` file
+  below)
 
 No billing account is required: live integration tests verify access via
 BigQuery `datasets.list` (`roles/bigquery.metadataViewer`), which works on an
@@ -35,17 +38,28 @@ unbilled project.
 
 ## Usage
 
+For the shared `swift-external-account-joonix` project, fetch the team's
+non-public variable values from the `external-account-test-tfvars` secret in
+`swift-sdk-testing` (container provisioned by
+`ci/gcb/builds/test-resources/external-account.tf`, version populated
+out-of-band via `gcloud secrets versions add`) so all active optional providers
+and grants are preserved consistently across runs:
+
 ```bash
 cd ci/gcb/external-account-test
+TMP_DIR="$(mktemp -d)"
+gcloud secrets versions access latest \
+  --secret=external-account-test-tfvars \
+  --project=swift-sdk-testing > "${TMP_DIR}/external-account-test.tfvars"
 terraform init
 terraform plan \
-  -var="aws_account_id=<12-digit-aws-account-id>" \
-  -var="aws_role_name=swift-sdk-ci-wif-test" \
-  -out /tmp/external-account-test.tplan
-terraform apply /tmp/external-account-test.tplan
+  -var-file="${TMP_DIR}/external-account-test.tfvars" \
+  -out "${TMP_DIR}/external-account-test.tplan"
+terraform apply "${TMP_DIR}/external-account-test.tplan"
+rm -rf "${TMP_DIR}"
 ```
 
-Optional providers and grants can be toggled via variables:
+Alternatively, pass optional providers and grants directly via `-var` flags:
 
 - `aws_account_id` + `aws_role_name`: enables the `aws-idp` provider and grants
   it `roles/bigquery.metadataViewer` and `roles/iam.serviceAccountTokenCreator`
@@ -61,13 +75,13 @@ Optional providers and grants can be toggled via variables:
 > All optional variables (`aws_account_id`, `aws_role_name`,
 > `apple_allowed_audiences`, and `developer_group`) default to empty. Running
 > `terraform plan` or `terraform apply` against the shared state without passing
-> **all** currently active optional variables (for example, via `-var` flags or
-> an untracked `.tfvars` file) will plan to destroy omitted providers and IAM
-> bindings. Destroying a Workload Identity Pool Provider (`aws-idp` or
-> `apple-idp`) triggers GCP's 30-day soft-delete period, causing recreate
-> attempts to fail with `409 Already Exists` until the provider is manually
-> undeleted with `gcloud` and re-imported. Always review the `terraform plan`
-> output for unintended destroys before applying.
+> **all** currently active optional variables (for example, via `-var-file` from
+> Secret Manager or explicit `-var` flags) will plan to destroy omitted
+> providers and IAM bindings. Destroying a Workload Identity Pool Provider
+> (`aws-idp` or `apple-idp`) triggers GCP's 30-day soft-delete period, causing
+> recreate attempts to fail with `409 Already Exists` until the provider is
+> manually undeleted with `gcloud` and re-imported. Always review the
+> `terraform plan` output for unintended destroys before applying.
 
 Print the environment-variable values for `ci/gcb/scripts/integration-tests.sh`
 or local testing:
