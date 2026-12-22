@@ -22,8 +22,8 @@ import struct NIOCore.TimeAmount
 /// Each ``StorageHTTPClientHolder`` slot in the connection pool owns one `ManagedHTTPClient`
 /// generation at a time and swaps in a fresh instance on stall while ARC keeps prior generations
 /// alive until sibling streams finish. See `doc/design/storage_timeouts_design.md` ("Recycling
-/// Sticky Connections") and `doc/design/storage_timeouts_spec.md` (Section 7.1) for details on
-/// how `ManagedHTTPClient`, `StorageHTTPClientHolder`, and the connection pool interact.
+/// Sticky Connections") for details on how `ManagedHTTPClient`, `StorageHTTPClientHolder`, and the
+/// connection pool interact.
 final class ManagedHTTPClient: Sendable {
   private enum Backend: Sendable {
     case live(AsyncHTTPClient.HTTPClient, onShutdown: (@Sendable () -> Void)?)

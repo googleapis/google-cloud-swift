@@ -20,7 +20,7 @@ import Synchronization
 ///
 /// Owns a long-lived reader `Task` capturing `[weak self]` that pulls at most one `ByteBuffer`
 /// per `pullOne()` call (preserving HTTP/2 backpressure) so the coordinator can use `Mutex` and
-/// cancel stalled pulls. See `doc/design/storage_timeouts_spec.md` (Section 5.1) for details.
+/// cancel stalled pulls. See `doc/design/storage_timeouts_design.md` for design context.
 ///
 /// The reader `Task` and external callers (`pullOne()` / `cancel()`) coordinate through
 /// `state` (`Mutex<State>`) using two continuations as a single-item rendezvous:
