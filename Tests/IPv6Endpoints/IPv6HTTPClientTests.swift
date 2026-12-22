@@ -43,11 +43,11 @@ import Testing
       #expect(server.endpoint == "http://[::1]:\(server.port)")
 
       let pathRequest = try await client.newRequest(path: "/v1/items", query: [])
-      let pathResult = await pathRequest.rpc(ResponseType.self, timeout: .seconds(10))
+      let pathResult = try await pathRequest.rpc(ResponseType.self, timeout: .seconds(10))
       #expect(try pathResult.get() == ResponseType(name: "ipv6", value: "ok"))
 
       let uriRequest = try await client.newRequest(uri: server.url("/upload?id=1"))
-      let uriResult = await uriRequest.rpc(ResponseType.self, timeout: .seconds(10))
+      let uriResult = try await uriRequest.rpc(ResponseType.self, timeout: .seconds(10))
       #expect(try uriResult.get() == ResponseType(name: "ipv6", value: "ok"))
 
       let recorded = server.requests
