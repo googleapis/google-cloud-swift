@@ -12,13 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import Foundation
 import AsyncHTTPClient
+import Foundation
 import NIOFoundationCompat
+import NIOHTTP1
 import struct Logging.Logger
 import struct NIOCore.ByteBuffer
 import struct NIOCore.ByteBufferAllocator
-import NIOHTTP1
 
 /// Internal protocol abstracting an HTTP client to support testing and mocking.
 protocol HTTPClientProtocol: Sendable {
@@ -80,6 +80,28 @@ struct SharedHTTPClient: HTTPClientProtocol {
 /// Enforces a maximum response size limit to guard against memory exhaustion and provides
 /// standardized error handling and snake_case JSON decoding.
 struct AuthHTTPClient: Sendable {
+  /// Per-request execution options controlling timeout and response validation.
+  struct RequestOptions: Sendable {
+    /// Optional execution timeout override (defaults to `AuthHTTPClient.defaultTimeout`).
+    var timeout: Duration?
+
+    /// Optional validator invoked on 2xx response headers before collecting the body.
+    var validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)?
+
+    /// Initializes per-request execution options.
+    ///
+    /// - Parameters:
+    ///   - timeout: Optional execution timeout override (defaults to `AuthHTTPClient.defaultTimeout`).
+    ///   - validateResponseHeaders: Optional validator invoked on 2xx response headers before collecting the body.
+    init(
+      timeout: Duration? = nil,
+      validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil
+    ) {
+      self.timeout = timeout
+      self.validateResponseHeaders = validateResponseHeaders
+    }
+  }
+
   /// Maximum permitted HTTP response body size in bytes (1 MB) to guard against memory exhaustion.
   static let maxResponseSize: Int = 1024 * 1024
 
@@ -109,25 +131,19 @@ struct AuthHTTPClient: Sendable {
   /// - Parameters:
   ///   - url: The target URL of the request.
   ///   - headers: HTTP request headers.
-  ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
-  ///   - validateResponseHeaders: Optional validator invoked on 2xx response headers before collecting the body.
+  ///   - options: Per-request execution options (timeout and response header validation).
   /// - Returns: The parsed JSON response structure.
   @concurrent
   func get<T: Decodable>(
     url: URL,
     headers: [String: String] = [:],
-    timeout: Duration? = nil,
-    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil
+    options: RequestOptions = .init()
   ) async throws -> T {
     return try await self.mapError {
       var request = HTTPClientRequest(url: url.absoluteString)
       request.method = .GET
       request.headers = .init(headers.map { ($0.key, $0.value) })
-      let buffer = try await self.executeAndCollectBody(
-        request,
-        timeout: timeout,
-        validateResponseHeaders: validateResponseHeaders
-      )
+      let buffer = try await self.executeAndCollectBody(request, options: options)
 
       do {
         return try self.makeDecoder().decode(T.self, from: Data(buffer: buffer))
@@ -145,23 +161,20 @@ struct AuthHTTPClient: Sendable {
   /// - Parameters:
   ///   - url: The target URL of the request.
   ///   - headers: Optional HTTP request headers.
-  ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
-  ///   - validateResponseHeaders: Optional validator invoked on 2xx response headers before collecting the body.
+  ///   - options: Per-request execution options (timeout and response header validation).
   /// - Returns: The plain-text UTF-8 string returned by the server.
-  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` if invalid UTF-8, or any error thrown by `validateResponseHeaders`.
+  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` if invalid UTF-8, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
   func getString(
     url: URL,
     headers: [String: String] = [:],
-    timeout: Duration? = nil,
-    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil
+    options: RequestOptions = .init()
   ) async throws -> String {
     try await self.executeString(
       method: .GET,
       url: url,
       headers: headers,
-      timeout: timeout,
-      validateResponseHeaders: validateResponseHeaders
+      options: options
     )
   }
 
@@ -173,22 +186,20 @@ struct AuthHTTPClient: Sendable {
   /// - Parameters:
   ///   - url: The target URL of the request.
   ///   - headers: Optional HTTP request headers.
-  ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
+  ///   - options: Per-request execution options (timeout and response header validation).
   /// - Returns: The plain-text UTF-8 string returned by the server.
-  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status or
-  ///   `AuthHTTPError.decodingError` if invalid UTF-8.
+  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` if invalid UTF-8, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
   func putString(
     url: URL,
     headers: [String: String] = [:],
-    timeout: Duration? = nil
+    options: RequestOptions = .init()
   ) async throws -> String {
     try await self.executeString(
       method: .PUT,
       url: url,
       headers: headers,
-      timeout: timeout,
-      validateResponseHeaders: nil
+      options: options
     )
   }
 
@@ -197,18 +208,13 @@ struct AuthHTTPClient: Sendable {
     method: HTTPMethod,
     url: URL,
     headers: [String: String],
-    timeout: Duration?,
-    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)?
+    options: RequestOptions
   ) async throws -> String {
     return try await self.mapError {
       var request = HTTPClientRequest(url: url.absoluteString)
       request.method = method
       request.headers = .init(headers.map { ($0.key, $0.value) })
-      var buffer = try await self.executeAndCollectBody(
-        request,
-        timeout: timeout,
-        validateResponseHeaders: validateResponseHeaders
-      )
+      var buffer = try await self.executeAndCollectBody(request, options: options)
 
       let plainText: String?
       do {
@@ -232,15 +238,15 @@ struct AuthHTTPClient: Sendable {
   ///   - url: The target URL of the request.
   ///   - body: The encodable JSON body structure.
   ///   - headers: Optional HTTP request headers.
-  ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
+  ///   - options: Per-request execution options (timeout and response header validation).
   /// - Returns: The parsed JSON response structure.
-  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, or `AuthHTTPError.decodingError` on parse failure.
+  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` on parse failure, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
   func post<Body: Encodable, Response: Decodable>(
     url: URL,
     body: Body,
     headers: [String: String] = [:],
-    timeout: Duration? = nil
+    options: RequestOptions = .init()
   ) async throws -> Response {
     return try await self.mapError {
       var request = HTTPClientRequest(url: url.absoluteString)
@@ -251,7 +257,7 @@ struct AuthHTTPClient: Sendable {
       let buffer = try encoder.encodeAsByteBuffer(body, allocator: ByteBufferAllocator())
       request.body = .bytes(buffer)
 
-      let recvBuffer = try await self.executeAndCollectBody(request, timeout: timeout)
+      let recvBuffer = try await self.executeAndCollectBody(request, options: options)
 
       do {
         return try self.makeDecoder().decode(Response.self, from: recvBuffer)
@@ -270,16 +276,16 @@ struct AuthHTTPClient: Sendable {
   ///   - bodyData: The raw data to send as the HTTP body.
   ///   - contentType: The `Content-Type` header value (e.g. `application/x-www-form-urlencoded`).
   ///   - headers: Optional HTTP request headers.
-  ///   - timeout: Optional execution timeout override (defaults to `defaultTimeout`).
+  ///   - options: Per-request execution options (timeout and response header validation).
   /// - Returns: The parsed JSON response structure.
-  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, or `AuthHTTPError.decodingError` on parse failure.
+  /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` on parse failure, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
   func postData<Response: Decodable>(
     url: URL,
     bodyData: Data,
     contentType: String,
     headers: [String: String] = [:],
-    timeout: Duration? = nil
+    options: RequestOptions = .init()
   ) async throws -> Response {
     return try await self.mapError {
       var request = HTTPClientRequest(url: url.absoluteString)
@@ -288,7 +294,7 @@ struct AuthHTTPClient: Sendable {
       request.headers.add(name: "Content-Type", value: contentType)
       request.body = .bytes(bodyData)
 
-      let buffer = try await self.executeAndCollectBody(request, timeout: timeout)
+      let buffer = try await self.executeAndCollectBody(request, options: options)
 
       do {
         return try self.makeDecoder().decode(Response.self, from: Data(buffer: buffer))
@@ -323,16 +329,15 @@ struct AuthHTTPClient: Sendable {
   @concurrent
   private func executeAndCollectBody(
     _ request: HTTPClientRequest,
-    timeout: Duration? = nil,
-    validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil
+    options: RequestOptions = .init()
   ) async throws -> ByteBuffer {
-    let effectiveTimeout = timeout ?? Self.defaultTimeout
+    let effectiveTimeout = options.timeout ?? Self.defaultTimeout
     let deadline = ContinuousClock.now.advanced(by: effectiveTimeout)
     let response = try await self.performRequest(request, timeout: effectiveTimeout)
     return try await self.collectBody(
       response,
       deadline: deadline,
-      validateResponseHeaders: validateResponseHeaders
+      validateResponseHeaders: options.validateResponseHeaders
     )
   }
 

@@ -205,7 +205,7 @@ struct MDSAccessTokenProvider: TokenProvider, Sendable {
       let response: TokenResponse = try await self.client.get(
         url: url,
         headers: headers,
-        validateResponseHeaders: Self.validateMetadataFlavorHeader
+        options: .init(validateResponseHeaders: Self.validateMetadataFlavorHeader)
       )
       let expiration = Date().addingTimeInterval(TimeInterval(response.expiresIn))
       return AccessToken(
@@ -293,7 +293,7 @@ struct MDSAccessTokenProvider: TokenProvider, Sendable {
         let response = try await self.client.getString(
           url: url,
           headers: headers,
-          validateResponseHeaders: Self.validateMetadataFlavorHeader
+          options: .init(validateResponseHeaders: Self.validateMetadataFlavorHeader)
         )
         let trimmed = response.trimmingCharacters(in: .whitespacesAndNewlines)
         return _UniverseDomain(nonEmpty: trimmed) ?? .default
