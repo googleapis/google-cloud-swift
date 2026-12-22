@@ -132,7 +132,7 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
   let provider: MDSAccessTokenProvider
 
   /// The token cache handling proactive refresh and jittered expiration management.
-  let cache: TokenCache<ContinuousClock>
+  let cache: TokenCache<AccessToken, ContinuousClock>
 
   /// An optional explicit universe domain override. When `nil`, the metadata server is queried.
   private let universeDomainOverride: _UniverseDomain?
@@ -166,7 +166,8 @@ struct MDSCredentials: CredentialsProvider, AccessTokenProvider, Sendable {
     client: AuthHTTPClient = AuthHTTPClient(),
     fromADC: Bool = false,
     environment: [String: String] = ProcessInfo.processInfo.environment,
-    jitter: TokenCache<ContinuousClock>.JitterGenerator? = TokenCache<ContinuousClock>.defaultJitter
+    jitter: TokenCache<AccessToken, ContinuousClock>.JitterGenerator? =
+      TokenCache<AccessToken, ContinuousClock>.defaultJitter
   ) {
     let provider = MDSAccessTokenProvider(
       endpoint: endpoint,

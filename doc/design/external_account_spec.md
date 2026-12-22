@@ -333,13 +333,13 @@ All external account flows MUST comply with [universe_domain.md](universe_domain
 
 ```swift
 private enum Backend: Sendable {
-  case direct(TokenCache<ContinuousClock>)
+  case direct(TokenCache<AccessToken, ContinuousClock>)
   case impersonated(ImpersonatedCredentials)
 }
 ```
 
 1. **Direct mode (`serviceAccountImpersonation == nil`):**
-   - `ExternalAccountTokenProvider` requests `effectiveScopes` (defaulting to `[ExternalAccountConfig.defaultScope]` when `scopes` is empty) from STS and caches the resulting `AccessToken` in `stsCache` (`TokenCache<ContinuousClock>` configured with `isRetryable: AuthHTTPError.isRetryable` and `shouldCachePermanentError: AuthHTTPError.shouldCachePermanentError`).
+   - `ExternalAccountTokenProvider` requests `effectiveScopes` (defaulting to `[ExternalAccountConfig.defaultScope]` when `scopes` is empty) from STS and caches the resulting `AccessToken` in `stsCache` (`TokenCache<AccessToken, ContinuousClock>` configured with `isRetryable: AuthHTTPError.isRetryable` and `shouldCachePermanentError: AuthHTTPError.shouldCachePermanentError`).
    - `headers()` returns `[("Authorization", "\(token.tokenType) \(token.token)")]`, appending `("x-goog-user-project", project)` if `quotaProjectID` is non-empty.
    - `accessToken()` returns `try await cache.token()`.
 2. **Impersonated mode (`serviceAccountImpersonation != nil`):**
