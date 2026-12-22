@@ -84,8 +84,10 @@ Required checks, in the same pull request as the new API:
 - Docstrings on every public symbol, including protocol conformance members;
   `@Snippet`s that call the symbol they document; DocC articles on mocking,
   error handling, retries, and observability.
-- If the package has a design document in `doc/design/`, update it when the
-  implementation diverges.
+- If the package has a design document in `doc/design/`, keep it concise and
+  high-level (decisions, invariants, and alternatives—not code-in-markdown or
+  exact Swift interface dumps); update it only when a high-level architectural
+  decision or invariant diverges.
 - Comply with `.strictMemorySafety()` across library code, `Snippets/`, and
   `Tests/`: protect mutable state using `Synchronization.Mutex` or
   `Synchronization.Atomic` inside `final class` or `StateBox` reference wrappers

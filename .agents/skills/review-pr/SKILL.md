@@ -103,7 +103,7 @@ Reference rules in [`howto-guide-handwritten-client-api.md`](../../../doc/contri
 - **Correctness & Edge Cases:** Flag genuine logic bugs, data races, task cancellation bugs, resource leaks, and unhandled error paths.
 
 **Documentation, Formatting & Hygiene:**
-- **Docstrings, Snippets & Design Docs (`Doc1`–`Doc7`):** Every public symbol (including protocol conformance members) has docstrings; `@Snippet`s call the symbol they document; DocC articles cover mocking, error handling, retries, and observability for new hand-written clients; design documents in `doc/design/` stay in sync with the implementation.
+- **Docstrings, Snippets & Design Docs (`Doc1`–`Doc7`):** Every public symbol (including protocol conformance members) has docstrings; `@Snippet`s call the symbol they document; DocC articles cover mocking, error handling, retries, and observability for new hand-written clients; design documents in `doc/design/` remain accurate at a high level without drifting into code-in-markdown (flag architectural contradictions as well as PRs that copy internal implementation logic, exhaustive provider/type enumerations, or full Swift interface dumps into `doc/design/`).
 - **License Headers, YAML & Typos:** New source, script, and YAML files include the Apache 2.0 `Copyright <year> Google LLC` header; modified YAML files (excluding `librarian.yaml` and `.spi.yml`) conform to `yamlfmt`; `librarian.yaml` edits are tidied with `librarian tidy`; check for spelling mistakes that would fail `typos` ([`.typos.toml`](../../../.typos.toml)).
 
 **Commits and PR Title/Body (`CONTRIBUTING.md`):**

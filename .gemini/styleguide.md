@@ -34,5 +34,6 @@ Call out, in particular:
   forwarding decorator, failure tests for multi-RPC operations, and tests that
   produce every public error case.
 - Public symbols without docstrings, `@Snippet`s that do not call the symbol
-  they document, and design documents in `doc/design/` that no longer match the
-  implementation.
+  they document, and design documents in `doc/design/` that contradict
+  high-level architectural decisions or mirror implementation logic/signatures
+  in markdown.

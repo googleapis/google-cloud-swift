@@ -538,12 +538,42 @@ When implementing REST veneers or internal wire tests over `GoogleGax` and
 
 ## Design documents
 
-If the package has a design document in `doc/design/`, a change that diverges
-from it updates the document in the same pull request. Any behavior promised in
-the design document (for example, "transactions are rolled back when the closure
-throws") must have a test. If the design document conflicts with this guide, the
-guide wins for new public APIs: update the design document, or record the
-exception and its rationale there.
+Design documents in `doc/design/` record **high-level architectural decisions,
+tradeoffs, and durable invariants ("why")**—not a markdown mirror of the
+implementation ("how"). Keep them concise so routine bug fixes and refactors
+do not require documentation churn.
+
+**What belongs in a design document:**
+
+- Problem statement, goals, and non-goals.
+- High-level architecture, package/layer boundaries, and security or behavioral
+  invariants.
+- Key design decisions, tradeoffs, and **Alternatives Considered** (with
+  rationale).
+- Cross-SDK comparisons, external specifications (AIPs, RFCs), conceptual
+  diagrams, and brief illustrative usage examples.
+
+**What does not belong** (the source code, DocC comments, and tests are the
+authoritative reference):
+
+- Exhaustive enumerations of concrete types, credential providers, or method
+  overrides—describe the category and principle instead (for example, "some
+  credentials are not bound to a universe domain and skip mismatch checks").
+- Full Swift type/signature dumps (`public struct ... { ... }` copies of source
+  files) or internal `@_spi`/private type and helper names.
+- Line-by-line control flow, internal switch branches, lock/synchronization
+  choices, exhaustive error/HTTP-status matrices, or test matrices.
+- Separate exhaustive `*_spec.md` implementation blueprints committed
+  permanently alongside design documents.
+
+**When to update:** Update a design document in `doc/design/` only when a
+**high-level architectural decision, public contract, or durable invariant**
+diverges from it—not for internal refactors, bug fixes within the existing
+design, or adding another concrete instance of an already-documented category.
+Any behavioral invariant promised in a design document (for example,
+"transactions are rolled back when the closure throws") must have a test. If a
+design document conflicts with this guide, the guide wins for new public APIs:
+update the design document, or record the exception and its rationale there.
 
 ## Integrating a new hand-written package
 
@@ -606,7 +636,8 @@ hand-written package:
   cased; `Int` for counts; one level of options (**I1**–**I7**).
 - [ ] Tests **T1**–**T7** (and **T8** when split with an Admin GAPIC) exist.
 - [ ] Documentation **Doc1**–**Doc7** is complete.
-- [ ] The design document matches the implementation.
+- [ ] High-level design documents in `doc/design/` remain accurate and concise
+  (no architectural contradictions or code-in-markdown implementation dumps).
 
 [google swift style guide]: https://google.github.io/swift/
 [swift api design guidelines]: https://www.swift.org/documentation/api-design-guidelines/
