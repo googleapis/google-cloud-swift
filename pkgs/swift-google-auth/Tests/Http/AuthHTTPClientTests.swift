@@ -474,19 +474,20 @@ import Testing
     let client = AuthHTTPClient(mock: mock)
 
     let _: MockTokenResponse = try await client.get(url: targetURL)
-    let _: MockTokenResponse = try await client.get(url: targetURL, timeout: .seconds(2))
-    let _ = try await client.getString(url: targetURL, timeout: .seconds(3))
-    let _ = try await client.putString(url: targetURL, timeout: .seconds(4))
+    let _: MockTokenResponse = try await client.get(
+      url: targetURL, options: .init(timeout: .seconds(2)))
+    let _ = try await client.getString(url: targetURL, options: .init(timeout: .seconds(3)))
+    let _ = try await client.putString(url: targetURL, options: .init(timeout: .seconds(4)))
     let _: MockTokenResponse = try await client.post(
       url: targetURL,
       body: ["grant_type": "refresh_token"],
-      timeout: .seconds(5)
+      options: .init(timeout: .seconds(5))
     )
     let _: MockTokenResponse = try await client.postData(
       url: targetURL,
       bodyData: Data("grant_type=refresh_token".utf8),
       contentType: "application/x-www-form-urlencoded",
-      timeout: .milliseconds(750)
+      options: .init(timeout: .milliseconds(750))
     )
 
     #expect(
@@ -499,6 +500,88 @@ import Testing
         .milliseconds(750),
       ]
     )
+  }
+
+  @Test func clientForwardsValidateResponseHeadersAcrossMethods() async throws {
+    let targetURL = URL(string: "https://oauth2.googleapis.com/token")!
+    let jsonBody = try JSONEncoder().encode(
+      MockTokenResponse(accessToken: "ok", expiresIn: 60)
+    )
+    let makeJSONResponse: MockHTTPClient.Closure = { _ in
+      HTTPClientResponse(
+        version: .http2,
+        status: .ok,
+        headers: .init([("Content-Type", "application/json"), ("X-Expected", "present")]),
+        body: .bytes(.init(data: jsonBody))
+      )
+    }
+    let makeStringResponse: MockHTTPClient.Closure = { _ in
+      HTTPClientResponse(
+        version: .http2,
+        status: .ok,
+        headers: .init([("X-Expected", "present")]),
+        body: .bytes(.init(string: "ok"))
+      )
+    }
+    let makeMissingHeaderResponse: MockHTTPClient.Closure = { _ in
+      HTTPClientResponse(
+        version: .http2,
+        status: .ok,
+        headers: .init([("Content-Type", "application/json")]),
+        body: .bytes(.init(data: jsonBody))
+      )
+    }
+
+    let mock = MockHTTPClient([
+      makeJSONResponse,
+      makeStringResponse,
+      makeStringResponse,
+      makeJSONResponse,
+      makeJSONResponse,
+      makeMissingHeaderResponse,
+    ])
+    let client = AuthHTTPClient(mock: mock)
+    let counter = CallCounter()
+    let options = AuthHTTPClient.RequestOptions(
+      validateResponseHeaders: { headers in
+        _ = counter.increment()
+        guard headers["X-Expected"].first == "present" else {
+          throw CredentialsError.parseError("missing X-Expected header")
+        }
+      }
+    )
+
+    let _: MockTokenResponse = try await client.get(url: targetURL, options: options)
+    let _ = try await client.getString(url: targetURL, options: options)
+    let _ = try await client.putString(url: targetURL, options: options)
+    let _: MockTokenResponse = try await client.post(
+      url: targetURL,
+      body: ["grant_type": "refresh_token"],
+      options: options
+    )
+    let _: MockTokenResponse = try await client.postData(
+      url: targetURL,
+      bodyData: Data("grant_type=refresh_token".utf8),
+      contentType: "application/x-www-form-urlencoded",
+      options: options
+    )
+    #expect(counter.getCount() == 5)
+
+    let validationError = await #expect(throws: CredentialsError.self) {
+      let _: MockTokenResponse = try await client.post(
+        url: targetURL,
+        body: ["grant_type": "refresh_token"],
+        options: options
+      )
+    }
+    guard case let .parseError(message) = validationError else {
+      Issue.record(
+        "Expected CredentialsError.parseError, got \(String(describing: validationError))"
+      )
+      return
+    }
+    #expect(message == "missing X-Expected header")
+    #expect(counter.getCount() == 6)
   }
 
   @Test func clientPropagatesCancellationErrorUnwrapped() async throws {
@@ -533,7 +616,8 @@ import Testing
     let client = AuthHTTPClient(mock: mock)
 
     let requestTask = Task {
-      let _: MockTokenResponse = try await client.get(url: targetURL, timeout: .seconds(10))
+      let _: MockTokenResponse = try await client.get(
+        url: targetURL, options: .init(timeout: .seconds(10)))
     }
 
     var iterator = started.stream.makeAsyncIterator()
@@ -572,7 +656,7 @@ import Testing
     let okError = await #expect(throws: AuthHTTPError.self) {
       let _: MockTokenResponse = try await client.get(
         url: targetURL,
-        timeout: .milliseconds(40)
+        options: .init(timeout: .milliseconds(40))
       )
     }
     #expect(okError?.urlError?.code == .timedOut)
@@ -580,7 +664,7 @@ import Testing
     let non2xxError = await #expect(throws: AuthHTTPError.self) {
       let _: MockTokenResponse = try await client.get(
         url: targetURL,
-        timeout: .milliseconds(40)
+        options: .init(timeout: .milliseconds(40))
       )
     }
     #expect(non2xxError?.statusCode == 503)
@@ -1000,7 +1084,7 @@ import Testing
     let okTimeoutError = await #expect(throws: AuthHTTPError.self) {
       let _: MockTokenResponse = try await client.get(
         url: targetURL,
-        timeout: .milliseconds(10)
+        options: .init(timeout: .milliseconds(10))
       )
     }
     guard case let .transportError(urlError) = okTimeoutError else {
@@ -1013,7 +1097,7 @@ import Testing
     let errTimeoutError = await #expect(throws: AuthHTTPError.self) {
       let _: MockTokenResponse = try await client.get(
         url: targetURL,
-        timeout: .milliseconds(10)
+        options: .init(timeout: .milliseconds(10))
       )
     }
     #expect(errTimeoutError?.statusCode == 503)
@@ -1064,7 +1148,7 @@ import Testing
       let echoAcceptEncoding = try await defaultAuthClient.getString(
         url: mdsURL,
         headers: ["Metadata-Flavor": "Google"],
-        timeout: .seconds(10)
+        options: .init(timeout: .seconds(10))
       )
       #expect(echoAcceptEncoding == "<none>")
 
@@ -1077,7 +1161,7 @@ import Testing
       let tokenResponse: MockTokenResponse = try await injectedAuthClient.post(
         url: tokenURL,
         body: ["grant_type": "refresh_token"],
-        timeout: .seconds(10)
+        options: .init(timeout: .seconds(10))
       )
       #expect(tokenResponse == MockTokenResponse(accessToken: "loopback-token", expiresIn: 3600))
       result = .success(())
@@ -1133,7 +1217,7 @@ import Testing
               "client_secret": "super-secret-client-secret",
               "refresh_token": "super-secret-refresh-token",
             ],
-            timeout: .seconds(10)
+            options: .init(timeout: .seconds(10))
           )
         }
         #expect(oauthError?.statusCode == status.code)
@@ -1148,7 +1232,7 @@ import Testing
             url: stsURL,
             bodyData: Data("subject_token=super-secret-subject-token".utf8),
             contentType: "application/x-www-form-urlencoded",
-            timeout: .seconds(10)
+            options: .init(timeout: .seconds(10))
           )
         }
         #expect(stsError?.statusCode == status.code)
@@ -1189,7 +1273,7 @@ import Testing
           _ = try await defaultClient.getString(
             url: mdsURL,
             headers: ["Metadata-Flavor": "Google"],
-            timeout: .seconds(10)
+            options: .init(timeout: .seconds(10))
           )
         }
         #expect(mdsStringError?.statusCode == status.code)
@@ -1203,7 +1287,7 @@ import Testing
           let _: MockTokenResponse = try await defaultClient.get(
             url: mdsURL,
             headers: ["Metadata-Flavor": "Google"],
-            timeout: .seconds(10)
+            options: .init(timeout: .seconds(10))
           )
         }
         #expect(mdsTokenError?.statusCode == status.code)
@@ -1213,7 +1297,7 @@ import Testing
           _ = try await defaultClient.putString(
             url: mdsURL,
             headers: ["x-aws-ec2-metadata-token-ttl-seconds": "300"],
-            timeout: .seconds(10)
+            options: .init(timeout: .seconds(10))
           )
         }
         #expect(putStringError?.statusCode == status.code)
