@@ -2314,7 +2314,7 @@ private actor CountingSubjectTokenProvider: SubjectTokenProvider {
     #expect(headers["x-goog-user-project"] == nil)
 
     let tokenProvider = ExternalAccountTokenProvider(
-      subjectTokenProvider: provider,
+      subjectTokenSource: .standard(provider),
       tokenURL: targetURL,
       subjectTokenType: .idToken,
       audience: "//iam.googleapis.com/locations/global/workforcePools/wpool/providers/wprov",
@@ -2323,7 +2323,7 @@ private actor CountingSubjectTokenProvider: SubjectTokenProvider {
       httpClient: httpClient
     )
     let token = try await tokenProvider.fetchToken()
-    #expect(token.token == "ya29.sts-token")
+    #expect(token.accessToken.token == "ya29.sts-token")
 
     let workforceConfig = ExternalAccountConfig(
       credentialSource: .programmatic(subjectTokenProvider: provider),

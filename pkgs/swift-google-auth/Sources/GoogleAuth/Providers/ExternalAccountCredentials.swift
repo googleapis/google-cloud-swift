@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import Foundation
+import NIOSSL
 
 /// Adapter registered with `CredentialParserRegistry` to construct `ExternalAccountCredentials`
 /// from raw `"external_account"` ADC JSON `Data`.
@@ -54,8 +55,37 @@ struct ExternalAccountParser: CredentialSourceParser {
 /// - SeeAlso: [RFC 8693: OAuth 2.0 Token Exchange](https://datatracker.ietf.org/doc/html/rfc8693)
 /// - SeeAlso: [AIP-4117: Workforce and Workload Identity Federation](https://google.aip.dev/auth/4117)
 struct ExternalAccountTokenProvider: TokenProvider, Sendable {
-  /// The underlying supplier providing raw third-party subject tokens.
-  private let subjectTokenProvider: any SubjectTokenProvider
+  /// Internal dispatch wrapper separating standard `SubjectTokenProvider` sources from mTLS
+  /// `MTLSSubjectTokenProvider` sources without runtime type checks.
+  enum SubjectTokenSource: Sendable {
+    case standard(any SubjectTokenProvider)
+    case mtls(any MTLSSubjectTokenProvider)
+
+    var subjectTokenProvider: any SubjectTokenProvider {
+      switch self {
+      case let .standard(provider):
+        return provider
+      case let .mtls(provider):
+        return provider
+      }
+    }
+
+    func subjectTokenWithTLSConfiguration() async throws -> (
+      subjectToken: String,
+      tlsConfiguration: TLSConfiguration?
+    ) {
+      switch self {
+      case let .standard(provider):
+        return (subjectToken: try await provider.subjectToken(), tlsConfiguration: nil)
+      case let .mtls(provider):
+        let material = try await provider.subjectTokenWithTLSConfiguration()
+        return (subjectToken: material.subjectToken, tlsConfiguration: material.tlsConfiguration)
+      }
+    }
+  }
+
+  /// The underlying supplier providing raw third-party subject tokens and optional mTLS config.
+  private let subjectTokenSource: SubjectTokenSource
 
   /// The STS client executing the RFC 8693 token exchange HTTP request.
   private let stsHandler: STSHandler
@@ -84,7 +114,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   /// Initializes a new instance of `ExternalAccountTokenProvider`.
   ///
   /// - Parameters:
-  ///   - subjectTokenProvider: Supplier providing third-party subject tokens.
+  ///   - subjectTokenSource: Supplier providing third-party subject tokens (and optional mTLS config).
   ///   - tokenURL: Security Token Service endpoint URL.
   ///   - subjectTokenType: STS token type identifier URI.
   ///   - audience: STS audience resource name.
@@ -94,7 +124,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
   ///   - retryConfiguration: Optional retry configuration.
   ///   - httpClient: HTTP client instance.
   init(
-    subjectTokenProvider: any SubjectTokenProvider,
+    subjectTokenSource: SubjectTokenSource,
     tokenURL: URL,
     subjectTokenType: ExternalAccountConfig.SubjectTokenType,
     audience: String,
@@ -104,7 +134,7 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
     retryConfiguration: RetryConfiguration? = nil,
     httpClient: AuthHTTPClient = AuthHTTPClient()
   ) {
-    self.subjectTokenProvider = subjectTokenProvider
+    self.subjectTokenSource = subjectTokenSource
     self.tokenURL = tokenURL
     self.subjectTokenType = subjectTokenType
     self.audience = audience
@@ -117,13 +147,17 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
 
   /// Fetches a fresh Google Cloud access token by retrieving a subject token and exchanging it via STS.
   ///
-  /// - Returns: A valid `AccessToken` containing the exchanged access token string and expiration date.
+  /// - Returns: A `BoundAccessToken` pairing the exchanged `AccessToken` with any client
+  ///   `TLSConfiguration` presented during the STS exchange.
   /// - Throws: `CredentialsError.cannotFetchToken` if subject token acquisition fails or STS rejects the exchange request.
   @concurrent
-  func fetchToken() async throws -> AccessToken {
+  func fetchToken() async throws -> BoundAccessToken {
     let subjectToken: String
+    let tlsConfiguration: TLSConfiguration?
     do {
-      subjectToken = try await subjectTokenProvider.subjectToken()
+      let material = try await subjectTokenSource.subjectTokenWithTLSConfiguration()
+      subjectToken = material.subjectToken
+      tlsConfiguration = material.tlsConfiguration
     } catch is CancellationError {
       throw CancellationError()
     } catch {
@@ -151,7 +185,8 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
         try await stsHandler.exchangeToken(
           request: request,
           url: tokenURL,
-          encoding: .urlEncoded
+          encoding: .urlEncoded,
+          options: .init(tlsConfiguration: tlsConfiguration)
         )
       }
     } catch is CancellationError {
@@ -164,24 +199,37 @@ struct ExternalAccountTokenProvider: TokenProvider, Sendable {
     }
 
     let expirationDate = Date().addingTimeInterval(Double(response.expiresIn))
-    return AccessToken(
+    let accessToken = AccessToken(
       token: response.accessToken,
       tokenType: response.tokenType,
       expirationDate: expirationDate
     )
+    return BoundAccessToken(accessToken: accessToken, tlsConfiguration: tlsConfiguration)
   }
 }
 
 /// Internal `CredentialsProvider` wrapping a cached STS token for chaining into
 /// `ImpersonatedCredentials`. Emits only `Authorization` (never `x-goog-user-project`) on the
-/// intermediate STS-to-IAM `:generateAccessToken` request.
+/// intermediate STS-to-IAM `:generateAccessToken` request and pairs each cached STS token with
+/// the exact client `TLSConfiguration` that minted it.
 private struct STSCredentialsProvider: CredentialsProvider, Sendable {
-  let cache: TokenCache<AccessToken, ContinuousClock>
+  let cache: TokenCache<BoundAccessToken, ContinuousClock>
   let resolvedUniverseDomain: _UniverseDomain
 
   func headers() async throws -> AuthHeaders {
-    let token = try await cache.token()
-    return [("Authorization", "\(token.tokenType) \(token.token)")]
+    let bound = try await cache.token()
+    return [("Authorization", "\(bound.accessToken.tokenType) \(bound.accessToken.token)")]
+  }
+
+  func headersWithTLSConfiguration() async throws -> (
+    headers: AuthHeaders,
+    tlsConfiguration: TLSConfiguration?
+  ) {
+    let bound = try await cache.token()
+    let headers: AuthHeaders = [
+      ("Authorization", "\(bound.accessToken.tokenType) \(bound.accessToken.token)")
+    ]
+    return (headers: headers, tlsConfiguration: bound.tlsConfiguration)
   }
 
   func universeDomain() async throws -> _UniverseDomain {
@@ -222,7 +270,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   /// Using an enum keeps the two modes mutually exclusive so callers can't accidentally return an
   /// intermediate IAM-scoped STS token when impersonation is configured.
   private enum Backend: Sendable {
-    case direct(TokenCache<AccessToken, ContinuousClock>)
+    case direct(TokenCache<BoundAccessToken, ContinuousClock>)
     case impersonated(ImpersonatedCredentials)
   }
 
@@ -322,18 +370,18 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     retryConfiguration: RetryConfiguration? = nil,
     httpClient: AuthHTTPClient = AuthHTTPClient()
   ) throws {
-    let subjectTokenProvider: any SubjectTokenProvider
+    let subjectTokenSource: ExternalAccountTokenProvider.SubjectTokenSource
     let redactedSubjectTokenProviderDescription: String
     switch credentialSource {
     case let .programmatic(provider):
-      subjectTokenProvider = provider
+      subjectTokenSource = .standard(provider)
       redactedSubjectTokenProviderDescription = "[redacted]"
     case let .file(fileSource):
       let provider = try FileSubjectTokenProvider(
         path: fileSource.path,
         format: fileSource.format
       )
-      subjectTokenProvider = provider
+      subjectTokenSource = .standard(provider)
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
     case let .url(urlSource):
       let provider = try URLSubjectTokenProvider(
@@ -343,7 +391,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
         retryConfiguration: retryConfiguration,
         httpClient: httpClient
       )
-      subjectTokenProvider = provider
+      subjectTokenSource = .standard(provider)
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
     case let .aws(awsSource):
       let provider = try AWSSubjectTokenProvider(
@@ -357,10 +405,46 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
         retryConfiguration: retryConfiguration,
         httpClient: httpClient
       )
-      subjectTokenProvider = provider
+      subjectTokenSource = .standard(provider)
       redactedSubjectTokenProviderDescription = String(reflecting: provider)
     }
 
+    try self.init(
+      subjectTokenSource: subjectTokenSource,
+      redactedSubjectTokenProviderDescription: redactedSubjectTokenProviderDescription,
+      audience: audience,
+      subjectTokenType: subjectTokenType,
+      tokenURL: tokenURL,
+      clientAuthentication: clientAuthentication,
+      quotaProjectID: quotaProjectID,
+      workforcePoolUserProject: workforcePoolUserProject,
+      serviceAccountImpersonation: serviceAccountImpersonation,
+      scopes: scopes,
+      universeDomain: universeDomain,
+      environment: environment,
+      retryConfiguration: retryConfiguration,
+      httpClient: httpClient
+    )
+  }
+
+  /// Internal initializer accepting a pre-constructed `SubjectTokenSource` directly (used by
+  /// `init(credentialSource:...)` and mTLS transport tests without runtime downcasting).
+  init(
+    subjectTokenSource: ExternalAccountTokenProvider.SubjectTokenSource,
+    redactedSubjectTokenProviderDescription: String = "[redacted]",
+    audience: String,
+    subjectTokenType: ExternalAccountConfig.SubjectTokenType,
+    tokenURL: URL? = nil,
+    clientAuthentication: ClientAuthentication? = nil,
+    quotaProjectID: String? = nil,
+    workforcePoolUserProject: String? = nil,
+    serviceAccountImpersonation: ExternalAccountConfig.ServiceAccountImpersonation? = nil,
+    scopes: [String] = [],
+    universeDomain: String? = nil,
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    retryConfiguration: RetryConfiguration? = nil,
+    httpClient: AuthHTTPClient = AuthHTTPClient()
+  ) throws {
     // Validate required configuration fields are not empty
     guard !audience.isEmpty else {
       throw CredentialsError.parseError("audience parameter must not be empty")
@@ -391,7 +475,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
 
     let stsScopes = serviceAccountImpersonation != nil ? [Self.iamScope] : effectiveScopes
     let stsProvider = ExternalAccountTokenProvider(
-      subjectTokenProvider: subjectTokenProvider,
+      subjectTokenSource: subjectTokenSource,
       tokenURL: resolvedTokenURL,
       subjectTokenType: subjectTokenType,
       audience: audience,
@@ -447,7 +531,7 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
       backend = .direct(stsCache)
     }
 
-    self.subjectTokenProvider = subjectTokenProvider
+    self.subjectTokenProvider = subjectTokenSource.subjectTokenProvider
     self.redactedSubjectTokenProviderDescription = redactedSubjectTokenProviderDescription
     self.audience = audience
     self.subjectTokenType = subjectTokenType
@@ -462,10 +546,20 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
     self.backend = backend
   }
 
+  /// Exposed internally for unit tests verifying chained impersonation refresh behavior.
+  var impersonatedTokenProvider: ImpersonatedTokenProvider? {
+    switch backend {
+    case .direct:
+      return nil
+    case let .impersonated(impersonated):
+      return impersonated.provider
+    }
+  }
+
   func accessToken() async throws -> AccessToken {
     switch backend {
     case let .direct(cache):
-      return try await cache.token()
+      return try await cache.token().accessToken
     case let .impersonated(impersonated):
       return try await impersonated.accessToken()
     }
@@ -481,15 +575,35 @@ struct ExternalAccountCredentials: CredentialsProvider, AccessTokenProvider, Sen
   func headers() async throws -> AuthHeaders {
     switch backend {
     case let .direct(cache):
-      let token = try await cache.token()
-      var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
-      if let project = quotaProjectID {
-        headers.append(name: "x-goog-user-project", value: project)
-      }
-      return headers
+      let bound = try await cache.token()
+      return directHeaders(for: bound.accessToken)
     case let .impersonated(impersonated):
       return try await impersonated.headers()
     }
+  }
+
+  func headersWithTLSConfiguration() async throws -> (
+    headers: AuthHeaders,
+    tlsConfiguration: TLSConfiguration?
+  ) {
+    switch backend {
+    case let .direct(cache):
+      let bound = try await cache.token()
+      return (
+        headers: directHeaders(for: bound.accessToken),
+        tlsConfiguration: bound.tlsConfiguration
+      )
+    case let .impersonated(impersonated):
+      return (headers: try await impersonated.headers(), tlsConfiguration: nil)
+    }
+  }
+
+  private func directHeaders(for token: AccessToken) -> AuthHeaders {
+    var headers: AuthHeaders = [("Authorization", "\(token.tokenType) \(token.token)")]
+    if let project = quotaProjectID {
+      headers.append(name: "x-goog-user-project", value: project)
+    }
+    return headers
   }
 
   func universeDomain() async throws -> _UniverseDomain {
