@@ -82,6 +82,20 @@ private func awsIntegrationEnabled() -> Bool {
     && (!(env["AWS_REGION"] ?? "").isEmpty || !(env["AWS_DEFAULT_REGION"] ?? "").isEmpty)
 }
 
+private func awsImpersonationTargetEmail(env: [String: String]) -> String? {
+  if let target = env["EXTERNAL_ACCOUNT_AWS_IMPERSONATION_TARGET_EMAIL"], !target.isEmpty {
+    return target
+  }
+  return nil
+}
+
+private func awsImpersonationModes() -> [Bool] {
+  if awsImpersonationTargetEmail(env: ProcessInfo.processInfo.environment) != nil {
+    return [false, true]
+  }
+  return [false]
+}
+
 @Suite("External Account (BYOID) Integration Tests")
 struct ExternalAccountIntegrationTests {
   private func makeTempFileURL(prefix: String) -> URL {
@@ -586,20 +600,28 @@ struct ExternalAccountIntegrationTests {
 
   @Test(
     "Exchanges AWS environment credentials via SigV4 and live Google STS",
-    .enabled(if: awsIntegrationEnabled())
+    .enabled(if: awsIntegrationEnabled()),
+    arguments: awsImpersonationModes()
   )
-  func testAWSEnvironmentCredentialsWorkloadIdentityFederation() async throws {
+  func testAWSEnvironmentCredentialsWorkloadIdentityFederation(
+    withImpersonation: Bool
+  ) async throws {
     let env = ProcessInfo.processInfo.environment
     let audience = env["GOOGLE_WORKLOAD_IDENTITY_AWS_AUDIENCE"]!
+    let targetEmail: String?
+    if withImpersonation {
+      let email = try #require(awsImpersonationTargetEmail(env: env))
+      targetEmail = email
+    } else {
+      targetEmail = nil
+    }
 
     let config = ExternalAccountConfig(
       credentialSource: .aws(),
       audience: audience,
       subjectTokenType: .aws4Request
     ).with {
-      if let targetEmail = env["EXTERNAL_ACCOUNT_AWS_IMPERSONATION_TARGET_EMAIL"],
-        !targetEmail.isEmpty
-      {
+      if let targetEmail {
         $0.serviceAccountImpersonation = .init(target: .principal(targetEmail))
       }
     }
@@ -613,11 +635,21 @@ struct ExternalAccountIntegrationTests {
 
   @Test(
     "Exchanges AWS IMDSv2 credentials via ADC JSON, SigV4, and live Google STS",
-    .enabled(if: awsIntegrationEnabled())
+    .enabled(if: awsIntegrationEnabled()),
+    arguments: awsImpersonationModes()
   )
-  func testAWSIMDSv2LoopbackADCWorkloadIdentityFederation() async throws {
+  func testAWSIMDSv2LoopbackADCWorkloadIdentityFederation(
+    withImpersonation: Bool
+  ) async throws {
     let env = ProcessInfo.processInfo.environment
     let audience = env["GOOGLE_WORKLOAD_IDENTITY_AWS_AUDIENCE"]!
+    let targetEmail: String?
+    if withImpersonation {
+      let email = try #require(awsImpersonationTargetEmail(env: env))
+      targetEmail = email
+    } else {
+      targetEmail = nil
+    }
     let accessKeyID = env["AWS_ACCESS_KEY_ID"]!
     let secretAccessKey = env["AWS_SECRET_ACCESS_KEY"]!
     let sessionToken = env["AWS_SESSION_TOKEN"]
@@ -695,9 +727,7 @@ struct ExternalAccountIntegrationTests {
             .defaultRegionalCredentialVerificationURLTemplate,
         ],
       ]
-      if let targetEmail = env["EXTERNAL_ACCOUNT_AWS_IMPERSONATION_TARGET_EMAIL"],
-        !targetEmail.isEmpty
-      {
+      if let targetEmail {
         adcJSON["service_account_impersonation_url"] =
           impersonationURL(for: targetEmail)
           .absoluteString
