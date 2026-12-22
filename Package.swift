@@ -333,6 +333,16 @@ let package = Package(
       exclude: ["README.md"],
       swiftSettings: swiftSettings
     ),
+    .testTarget(
+      name: "EndpointConformance",
+      dependencies: [
+        .product(name: "GoogleAuth", package: "swift-google-auth"),
+        .product(name: "GoogleGax", package: "swift-google-gax"),
+      ],
+      path: "Tests/EndpointConformance",
+      resources: [.copy("Fixtures")],
+      swiftSettings: testHelperSwiftSettings
+    ),
   ]
 )
 
