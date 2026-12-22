@@ -585,6 +585,7 @@ final class ReadObjectCoordinator: Sendable {
         state.bodyReader = nil
         return (t, r)
       }
+    taskToCancel?.cancel()
     readerToCancel?.cancel()
   }
 
