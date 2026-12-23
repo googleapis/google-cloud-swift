@@ -558,6 +558,7 @@ public struct WriteObjectOptions: Sendable {
   ///
   /// When `nil` (the default), the operation inherits ``StorageClientOptions/writeObject``'s
   /// `stallTimeout`, or ``defaultStallTimeout`` (`10 MiB/s` over `120` seconds).
+  /// Pass ``TransferStallTimeout/disabled`` to disable stall detection for this write.
   ///
   /// > Note: The default `10 MiB/s` floor targets server and cloud deployments. On slower, edge,
   /// > or heavily multiplexed connections where uploads legitimately sustain lower throughput,
@@ -569,6 +570,8 @@ public struct WriteObjectOptions: Sendable {
   /// > immediately with ``TransferStalledError`` and is **not** retried. Provide
   /// > `ifGenerationMatch`, set `idempotent = true`, or force resumable uploads
   /// > (`resumableUploadThreshold = 0`) if automatic stall recovery is required.
+  ///
+  /// @Snippet(path: "ConfigureTimeouts")
   public var stallTimeout: TransferStallTimeout? = nil
 
   public static var `default`: WriteObjectOptions { WriteObjectOptions() }
