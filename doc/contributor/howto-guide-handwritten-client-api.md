@@ -527,14 +527,14 @@ in library implementations, `Snippets/`, or `Tests/`:
 When implementing REST veneers or internal wire tests over `GoogleGax` and
 `GoogleWKT`:
 
-- `GoogleGax._HTTPClientRequest.rpc(_:timeout:)` returns
-  `Result<R, RequestError>` and wraps non-`RequestError` errors thrown by
-  `execute`—including an in-flight `CancellationError`—into
-  `RequestError.io(CancellationError())` (which `ContinueOnIO` treats as
-  permanent). Operations and async streams that distinguish task cancellation
-  from transport errors must unwrap
-  `case .io(let inner) where inner is CancellationError` alongside
-  `error is CancellationError` before logging terminal errors or rethrowing.
+- `GoogleGax._HTTPClientRequest.rpc(_:timeout:)`, `rpcRaw(timeout:)`, and
+  `_HTTPClientResponse` body helpers (`decode(_:)`, `decodeRaw()`, and
+  `decodeError()`) rethrow `CancellationError` directly rather than wrapping it
+  in `RequestError.io`, while mapping other non-`RequestError` transport errors
+  into `RequestError.io`. Veneer operations that invoke
+  `_HTTPClientRequest.execute` directly must likewise catch and rethrow
+  `CancellationError` before wrapping errors in `RequestError.io` or a package
+  error type.
 - `GoogleGax._HTTPClientResponse.decode(_:)` decodes via
   `GoogleWKT._ProtoJSONDecoder` and maps any decode failure—including a `0`-byte
   HTTP `200 OK` response body when `{}` was expected—to

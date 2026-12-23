@@ -82,4 +82,52 @@ import Testing
     let third = try await source.read(maxBytes: 10)
     #expect(third == nil)
   }
+
+  /// Tests that task cancellation during initial file open propagates CancellationError unwrapped.
+  @Test func readPropagatesCancellationErrorDuringOpen() async throws {
+    let tempDirectory = FileManager.default.temporaryDirectory
+    let fileURL = tempDirectory.appendingPathComponent("test_cancel_open_\(UUID().uuidString).txt")
+    try Data(repeating: 66, count: 64).write(to: fileURL)
+    defer {
+      try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    let openCancelTask = Task { () throws -> ByteChunk? in
+      while !Task.isCancelled {
+        await Task.yield()
+      }
+      var source = FileSource(fileURL: fileURL)
+      return try await source.read(maxBytes: 16)
+    }
+    openCancelTask.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await openCancelTask.value
+    }
+  }
+
+  /// Tests that task cancellation during a subsequent chunk read propagates CancellationError unwrapped.
+  @Test func readPropagatesCancellationErrorDuringChunkRead() async throws {
+    let tempDirectory = FileManager.default.temporaryDirectory
+    let fileURL = tempDirectory.appendingPathComponent("test_cancel_read_\(UUID().uuidString).txt")
+    try Data(repeating: 66, count: 64).write(to: fileURL)
+    defer {
+      try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    var openedSource = FileSource(fileURL: fileURL)
+    let first = try await openedSource.read(maxBytes: 16)
+    #expect(first?.count == 16)
+    let sourceForReadCancel = openedSource
+    let readCancelTask = Task { () throws -> ByteChunk? in
+      while !Task.isCancelled {
+        await Task.yield()
+      }
+      var copy = sourceForReadCancel
+      return try await copy.read(maxBytes: 16)
+    }
+    readCancelTask.cancel()
+    await #expect(throws: CancellationError.self) {
+      _ = try await readCancelTask.value
+    }
+  }
 }
