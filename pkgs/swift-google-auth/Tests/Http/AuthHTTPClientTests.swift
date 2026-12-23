@@ -1054,51 +1054,55 @@ import Testing
     }
   }
 
-  enum JSONRequestMethod: CaseIterable, Sendable {
-    case get
-    case post
-    case postData
+  private struct CancellingDecodable: Decodable, Sendable {
+    init(from decoder: any Decoder) throws {
+      throw CancellationError()
+    }
   }
 
-  @Test(arguments: JSONRequestMethod.allCases)
-  func clientDoesNotWrapCancellationErrorThrownDuringDecoding(method: JSONRequestMethod)
-    async throws
-  {
-    struct CancellingDecodable: Decodable, Sendable {
-      init(from decoder: any Decoder) throws {
-        throw CancellationError()
-      }
-    }
+  private func makeEmptyJSONResponseClient() -> AuthHTTPClient {
+    AuthHTTPClient(
+      mock: MockHTTPClient([
+        { _ in
+          HTTPClientResponse(
+            version: .http2,
+            status: .ok,
+            headers: .init([("Content-Type", "application/json")]),
+            body: .bytes(.init(string: "{}"))
+          )
+        }
+      ])
+    )
+  }
 
+  @Test func getDoesNotWrapCancellationErrorThrownDuringDecoding() async throws {
     let targetURL = URL(string: "https://oauth2.googleapis.com/token")!
-    let mock = MockHTTPClient([
-      { _ in
-        HTTPClientResponse(
-          version: .http2,
-          status: .ok,
-          headers: .init([("Content-Type", "application/json")]),
-          body: .bytes(.init(string: "{}"))
-        )
-      }
-    ])
-    let client = AuthHTTPClient(mock: mock)
-
+    let client = makeEmptyJSONResponseClient()
     await #expect(throws: CancellationError.self) {
-      switch method {
-      case .get:
-        let _: CancellingDecodable = try await client.get(url: targetURL)
-      case .post:
-        let _: CancellingDecodable = try await client.post(
-          url: targetURL,
-          body: ["grant": "test"]
-        )
-      case .postData:
-        let _: CancellingDecodable = try await client.postData(
-          url: targetURL,
-          bodyData: Data("grant=test".utf8),
-          contentType: "application/x-www-form-urlencoded"
-        )
-      }
+      let _: CancellingDecodable = try await client.get(url: targetURL)
+    }
+  }
+
+  @Test func postDoesNotWrapCancellationErrorThrownDuringDecoding() async throws {
+    let targetURL = URL(string: "https://oauth2.googleapis.com/token")!
+    let client = makeEmptyJSONResponseClient()
+    await #expect(throws: CancellationError.self) {
+      let _: CancellingDecodable = try await client.post(
+        url: targetURL,
+        body: ["grant": "test"]
+      )
+    }
+  }
+
+  @Test func postDataDoesNotWrapCancellationErrorThrownDuringDecoding() async throws {
+    let targetURL = URL(string: "https://oauth2.googleapis.com/token")!
+    let client = makeEmptyJSONResponseClient()
+    await #expect(throws: CancellationError.self) {
+      let _: CancellingDecodable = try await client.postData(
+        url: targetURL,
+        bodyData: Data("grant=test".utf8),
+        contentType: "application/x-www-form-urlencoded"
+      )
     }
   }
 
