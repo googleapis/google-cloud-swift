@@ -62,13 +62,14 @@ import Testing
     ),
     ConfigEnabledCase(
       testDescription: "disabled preset is disabled",
-      rate: StallConfig.disabled.minimumRateBytesPerSecond,
-      timeout: StallConfig.disabled.timeout,
+      rate: TransferStallTimeout.disabled.minimumRateBytesPerSecond,
+      timeout: TransferStallTimeout.disabled.timeout,
       expectedEnabled: false
     ),
   ])
   func configIsEnabled(_ testCase: ConfigEnabledCase) {
-    let config = StallConfig(minimumRateBytesPerSecond: testCase.rate, timeout: testCase.timeout)
+    let config = TransferStallTimeout(
+      minimumRateBytesPerSecond: testCase.rate, timeout: testCase.timeout)
     #expect(config.isEnabled == testCase.expectedEnabled)
 
     var detector = StallDetector(config: config)
@@ -85,7 +86,7 @@ import Testing
     let rate = 1_000_000
     let timeout = Duration.seconds(10)
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     // Fast bursts at 10x minimum rate must not bank negative lag credit.
     for _ in 0..<5 {
@@ -102,7 +103,7 @@ import Testing
     #expect(
       stalled
         == .stalled(
-          StallDetails(
+          TransferStalledError(
             minimumRateBytesPerSecond: rate,
             stallTimeout: timeout,
             bytesTransferred: 0,
@@ -114,7 +115,7 @@ import Testing
   func zeroByteBlackholeStallsAtTimeout(rate: Int) {
     let timeout = Duration.seconds(10)
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     #expect(detector.timeUntilStall() == timeout)
     #expect(detector.recordProgress(bytes: 0, elapsed: .seconds(4)) == .healthy)
@@ -126,7 +127,7 @@ import Testing
     #expect(
       result
         == .stalled(
-          StallDetails(
+          TransferStalledError(
             minimumRateBytesPerSecond: rate,
             stallTimeout: timeout,
             bytesTransferred: 0,
@@ -138,7 +139,7 @@ import Testing
     let rate = 1000
     let timeout = Duration.seconds(30)
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     // 1 byte every 10 seconds -> expected is 1ms per step, so lag > 0 on step 1.
     // Step 1: lag = 9.999s, activeStallElapsed = 9.999s.
@@ -158,7 +159,7 @@ import Testing
     #expect(
       result
         == .stalled(
-          StallDetails(
+          TransferStalledError(
             minimumRateBytesPerSecond: rate,
             stallTimeout: timeout,
             bytesTransferred: 4,
@@ -170,7 +171,7 @@ import Testing
     let rate = 1000
     let timeout = Duration.seconds(10)
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     // Sustained 0.9 * R (900 B/s). Naive lag accumulation would take 10 * T (100s);
     // activeStallElapsed stalls on step 11 (~10.1s).
@@ -196,7 +197,7 @@ import Testing
     let rate = 1000
     let timeout = Duration.seconds(10)
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     // Step 1: 0 B in 5s -> lag = 5s, activeStallElapsed = 5s.
     #expect(detector.recordProgress(bytes: 0, elapsed: .seconds(5)) == .healthy)
@@ -211,7 +212,7 @@ import Testing
     #expect(
       result
         == .stalled(
-          StallDetails(
+          TransferStalledError(
             minimumRateBytesPerSecond: rate,
             stallTimeout: timeout,
             bytesTransferred: 2000,
@@ -223,7 +224,7 @@ import Testing
     let rate = 1000
     let timeout = Duration.seconds(10)
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     // Enter stall window: lag = 8s, activeStallElapsed = 8s.
     #expect(detector.recordProgress(bytes: 0, elapsed: .seconds(8)) == .healthy)
@@ -243,7 +244,7 @@ import Testing
     let rate = 1000
     let timeout = Duration.seconds(10)
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     #expect(detector.recordProgress(bytes: -500, elapsed: .seconds(-5)) == .healthy)
     #expect(detector.timeUntilStall() == timeout)
@@ -258,7 +259,7 @@ import Testing
   @Test func overflowClampingOnLargeByteCounts() {
     // Case 1: single Int.max byte count clamps expected duration without crashing.
     var smallRateDetector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1, timeout: .seconds(10)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1, timeout: .seconds(10)))
     #expect(smallRateDetector.recordProgress(bytes: Int.max, elapsed: .seconds(1)) == .healthy)
     #expect(smallRateDetector.timeUntilStall() == .seconds(10))
 
@@ -266,7 +267,7 @@ import Testing
     let rate = Int.max
     let timeout = Duration.seconds(100)
     var saturatingDetector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: rate, timeout: timeout))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: rate, timeout: timeout))
 
     // Enter stall window: 0 B in 1s -> lag = 1s, activeStallElapsed = 1s.
     #expect(saturatingDetector.recordProgress(bytes: 0, elapsed: .seconds(1)) == .healthy)
@@ -279,7 +280,7 @@ import Testing
     #expect(
       result
         == .stalled(
-          StallDetails(
+          TransferStalledError(
             minimumRateBytesPerSecond: rate,
             stallTimeout: timeout,
             bytesTransferred: Int.max,
@@ -289,7 +290,7 @@ import Testing
 
   @Test func resetClearsActiveStallState() {
     var detector = StallDetector(
-      config: StallConfig(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
+      config: TransferStallTimeout(minimumRateBytesPerSecond: 1000, timeout: .seconds(10)))
 
     #expect(detector.recordProgress(bytes: 10, elapsed: .seconds(8)) == .healthy)
     #expect(detector.currentBytesInStallWindow == 10)
