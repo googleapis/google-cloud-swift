@@ -21,7 +21,8 @@ import Synchronization
 /// The `StorageClient` connection pool consists of elements of this type. On stall, each slot
 /// swaps in a fresh ``ManagedHTTPClient`` generation under a cooldown while in-flight sibling
 /// streams retain and drain prior generations via ``RetainingResponseBody``. See
-/// `doc/design/storage_timeouts_design.md` ("Recycling Sticky Connections") for details.
+/// `doc/design/storage_timeouts_design.md` ("Recycling Sticky Connections") and
+/// `doc/design/storage_timeouts_spec.md` ("Connection Recycling Cases").
 ///
 /// Automatic HTTP 3xx redirect following is disabled (`redirectConfiguration: .disallow`) so
 /// sensitive headers and `308 Resume Incomplete` responses stay on the intended origin.

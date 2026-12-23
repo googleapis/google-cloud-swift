@@ -25,7 +25,7 @@ import Synchronization
 /// reference box lets ``AsyncIterator/next()`` release it deterministically on EOF or error even if
 /// the caller has not yet dropped `HTTPClientResponse` (and ARC releases it if the body is dropped
 /// unread or cancelled mid-stream). See `doc/design/storage_timeouts_design.md` ("Recycling Sticky
-/// Connections") for details.
+/// Connections") and `doc/design/storage_timeouts_spec.md` ("Connection Recycling Cases").
 struct RetainingResponseBody: AsyncSequence, Sendable {
   typealias Element = ByteBuffer
 

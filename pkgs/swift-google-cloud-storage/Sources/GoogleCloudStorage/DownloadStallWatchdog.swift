@@ -26,7 +26,8 @@ import Synchronization
 /// 2. `endPull()` clears `inActivePull` without cancelling the sleeping timer; if it fires during
 ///    a consumer pause, the loop parks on `wakeContinuation` (`WakeContinuation`) until the next pull.
 /// 3. `stop()` (also invoked from `deinit`) advances `taskGeneration`, cancels the loop `Task`,
-///    and resumes any parked `wakeContinuation`. See `doc/design/storage_timeouts_design.md`.
+///    and resumes any parked `wakeContinuation`. See `doc/design/storage_timeouts_spec.md`
+///    ("Stall Detection Cases").
 final class DownloadStallWatchdog: Sendable {
   enum TriggerReason: Sendable, Equatable {
     case stall

@@ -38,6 +38,8 @@ Optionally, the federated STS token is passed to the IAM Credentials API to mint
 
 ## Key Design Decisions
 
+For concise observable edge-case, precedence, and error-classification tables, see [external_account_spec.md](external_account_spec.md).
+
 ### Typed Configuration Surface
 
 - **Struct-wrapped credential sources**: Each built-in source wraps its settings in a dedicated config struct (`FileCredentialSource`, `URLCredentialSource`, `AWSCredentialSource`, `ExecutableCredentialSource`) rather than flat enum tuples, keeping future options source-compatible and giving each source a place to enforce redaction and defaults.

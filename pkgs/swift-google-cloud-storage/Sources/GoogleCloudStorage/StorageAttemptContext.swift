@@ -21,7 +21,7 @@ import Synchronization
 /// register its generation-tagged recycle callback without changing `GoogleGax._HTTPClientProtocol`.
 /// If the attempt later stalls or times out during handshake, calling ``reportStall()`` invokes and
 /// clears the registered callbacks once. See `doc/design/storage_timeouts_design.md` ("Recycling
-/// Sticky Connections") for details.
+/// Sticky Connections") and `doc/design/storage_timeouts_spec.md` ("Connection Recycling Cases").
 final class AttemptConnectionReporter: Sendable {
   private let callbacks = Mutex<[@Sendable () -> Void]>([])
 

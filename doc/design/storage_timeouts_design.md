@@ -33,6 +33,8 @@ Prior art in `google-cloud-cpp` (`TransferStallTimeoutOption` at `1 B/s` / `120s
 
 ## Key Design Decisions
 
+For concise timeout precedence, stall edge-case, connection-recycling trigger, and error-mapping tables, see [storage_timeouts_spec.md](storage_timeouts_spec.md).
+
 ### Three-Layer Timeout Model
 
 | Layer                    | Public Configuration                              | Default                                         | What It Bounds                                                                        |
