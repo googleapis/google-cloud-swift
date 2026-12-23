@@ -5,53 +5,94 @@
 
 ## 1. Problem Statement
 
-`StorageClient` executes JSON/REST data-plane requests through `AsyncHTTPClient`, which maintains **at most one active HTTP/2 TCP+TLS connection per remote host** per `HTTPClient` instance. Under high concurrency or large transfers on high-bandwidth Compute Engine VMs (25–100+ Gbps), a single HTTP/2 connection encounters three bottlenecks:
+`StorageClient` executes JSON/REST data-plane requests (`writeObject` and `readObject`) through `GoogleGax._HTTPClient`, which by default delegates to a single `AsyncHTTPClient.HTTPClient` instance (`HTTPClientHolder`).
 
-1. **Stream concurrency cap**: Servers typically advertise `SETTINGS_MAX_CONCURRENT_STREAMS` around 100; additional concurrent transfers queue waiting for a stream ID.
-1. **Per-connection flow control**: A single TCP socket and HTTP/2 flow-control window serialize packet-loss recovery and cap throughput.
-1. **Single-event-loop affinity**: All TLS encryption, frame parsing, and buffer copies for one HTTP/2 connection run on a single NIO `EventLoop` thread, saturating one CPU core.
+Inside `AsyncHTTPClient`'s HTTP/2 state machine (`HTTPConnectionPool+HTTP2StateMachine`), when no explicit event loop affinity (`requiredEventLoop`) is forced, the pool maintains **at most one active HTTP/2 TCP+TLS connection per remote host** (`storage.googleapis.com`). Under high concurrency or large object transfers from Compute Engine VMs with high NIC bandwidth (25–100+ Gbps), a single HTTP/2 connection encounters three bottlenecks:
+
+1. **Stream concurrency cap:** Servers typically advertise `SETTINGS_MAX_CONCURRENT_STREAMS` around 100. Concurrent uploads and downloads above that limit queue inside `AsyncHTTPClient` waiting for an open stream ID.
+2. **Per-connection / stream flow control:** A single TCP socket and 64 KiB initial HTTP/2 window serialize packet loss recovery and cap achievable throughput per connection.
+3. **Single-event-loop affinity:** All TLS encryption, frame parsing, and buffer copies for the single HTTP/2 connection execute on one NIO `EventLoop` thread, saturating one CPU core while other cores remain idle.
 
 ## 2. Architecture Overview
 
-Rather than forcing applications to juggle multiple `StorageClient` instances—which would duplicate OAuth2 token caches, credentials, and retry policies—`GoogleCloudStorage` pools multiple HTTP connections behind a single shared transport layer:
+Rather than creating multiple `StorageClient` instances at the application layer—which would duplicate `GoogleAuth.Credentials` token caches, quota project configuration, and retry policies—we implement connection-pool load balancing inside `GoogleCloudStorage` behind `GoogleGax._HTTPClientProtocol`:
 
 ```text
 StorageClient
-  └─ Shared GAX HTTP client (single Credentials / TokenCache, endpoint, headers, logger)
-       └─ Pooled HTTP transport (Round-Robin or P2C when poolSize > 1; single slot when poolSize == 1)
-            └─ N independent HTTPClient slots (sharing the default EventLoopGroup, redirects disabled)
+  └─ GoogleGax._HTTPClient (shared Credentials/TokenCache, endpoint, headers, logger)
+       └─ _HTTPClientProtocol transport:
+            ├─ RoundRobinHTTPClient (default, when poolSize > 1)
+            ├─ P2CHTTPClient (when poolSize > 1 and loadBalancer == .p2c)
+            └─ clients[0] directly (when poolSize == 1)
+                 └─ StorageHTTPClientHolder[0..<poolSize]
+                      └─ AsyncHTTPClient.HTTPClient (shared defaultEventLoopGroup, redirects disallowed)
 ```
 
 ### Key Design Decisions
 
-- **Shared auth and endpoint validation**: `StorageClient` resolves credentials and validates the target endpoint once before creating pool slots, so all slots share one token cache and invalid endpoints fail fast without allocating connections.
-- **Shared `EventLoopGroup`, independent HTTP/2 pools**: Each slot owns an independent `AsyncHTTPClient.HTTPClient` (opening its own HTTP/2 connection with HTTP 3xx redirects disabled) while reusing the shared `defaultEventLoopGroup` so thread count stays bounded.
-- **Logarithmic default pool sizing**: By default, pool size scales logarithmically with host CPU core count (`max(1, floor(log2(coreCount)))`), avoiding connection explosions on large machines while scaling beyond a single socket on multi-core hosts. Callers can override this via `StorageClientOptions.connectionPoolSize`.
-- **Public strategy selection**: Because load-balancing algorithms trade off median vs. tail latency differently across workloads, `StorageClientOptions` exposes `loadBalancer` (`StorageLoadBalancer`) without leaking `AsyncHTTPClient` types.
+1. **Shared `GoogleGax._HTTPClient` and Authentication:**
+   `StorageClient` resolves `GoogleAuth.Credentials` once (when `options.client.credentials == nil`) and injects the pooled `_HTTPClientProtocol` transport into a single `GoogleGax._HTTPClient`. Every pooled connection slot therefore shares the same OAuth2 `TokenCache` and request header configuration.
+2. **Shared `EventLoopGroup`:**
+   Each `StorageHTTPClientHolder` constructs `AsyncHTTPClient.HTTPClient(configuration: .init(redirectConfiguration: .disallow))`, which reuses `HTTPClient.defaultEventLoopGroup` across all holders while giving each holder an independent `HTTPConnectionPool.Manager` (and thus an independent HTTP/2 connection to `storage.googleapis.com`) with automatic HTTP 3xx redirect following disabled. Each holder shuts down its inner `HTTPClient` asynchronously in `deinit`.
+   Because endpoint validation (`_ResolvedEndpoint.resolve`) runs before allocating the pool holders, invalid endpoints fail fast without spawning temporary `HTTPClient` instances.
+3. **Pool Size Heuristic:**
+   `StorageClientOptions.resolveConnectionPoolSize(_:coreCount:)` computes the number of HTTP client slots as:
+   - Explicit override: `max(1, configured)` when `connectionPoolSize != nil`.
+   - Default (`nil`): `max(1, floor(log2(coreCount)))` based on `NIOCore.System.coreCount` (returning `1` when `coreCount <= 1`, and `Int.bitWidth - 1 - coreCount.leadingZeroBitCount` when `coreCount > 1`), growing slowly with host CPU core count.
+4. **Public Configuration on `StorageClientOptions`:**
+   Because the two load-balancing algorithms exhibit meaningfully different median vs. tail latency
+   tradeoffs across uploads and downloads, `StorageClientOptions` exposes both pool sizing and
+   load-balancer selection publicly without leaking `AsyncHTTPClient` types:
+   - `public var connectionPoolSize: Int? = nil`
+   - `public var loadBalancer: StorageLoadBalancer = .roundRobin`
 
 ## 3. Load Balancing Strategies
 
-When the resolved pool size is `1`, the balancer wrapper is bypassed. For larger pools, two strategies are supported:
+When the resolved pool size is `1`, `StorageClient.makeTransport` bypasses the balancer wrapper and returns the single holder directly. When the pool size is `> 1`, two strategies are supported.
 
-### Round-Robin (Default)
+### 3.1 Round-Robin (`RoundRobinHTTPClient`)
 
-Dispatches requests across slots sequentially using a lock-free atomic counter.
+`RoundRobinHTTPClient` uses a single lock-free `Synchronization.Atomic<UInt64>` counter:
 
-- **Strengths**: Zero lock contention, zero per-response wrapper overhead, and uniform distribution for homogeneous workloads.
-- **Weaknesses**: Blind to in-flight load; under mixed object sizes or heterogeneous transfers, long-lived transfers can pile onto the same slot and increase tail latency.
+```swift
+let index = Int(
+  self.nextIndex.wrappingAdd(1, ordering: .relaxed).oldValue % UInt64(self.clients.count)
+)
+```
 
-### Power of Two Random Choices (P2C)
+- **Strengths:** Zero lock contention, zero per-response wrapper allocation, and uniform request-count distribution under identical request durations.
+- **Weaknesses:** Blind to actual in-flight load. Under mixed object sizes or heterogeneous workloads (such as W1R3 mixed metadata + streaming reads + chunked resumable uploads, or partial cancellation), long-lived transfers stack up on slots that happen to be hit at a stride multiple of `poolSize`, increasing tail latency.
 
-Inspired by `tower::balance::p2c`, P2C samples two distinct slots at random and picks the one with fewer **active in-flight requests (`PendingRequests`)**:
+### 3.2 Power of Two Random Choices (`P2CHTTPClient`)
 
-- **Why `PendingRequests` over latency EWMA**: Active concurrency directly avoids piling onto connections busy with slow or stalled streams without tuning decay windows or mis-measuring header-vs-body latency.
-- **Full response-body lifetime tracking**: Because HTTP `execute` returns as soon as response headers arrive, each slot's in-flight count stays incremented until the response body stream finishes, errors, or is cancelled/dropped—ensuring multi-megabyte streaming downloads are accurately accounted for without leaking counts.
+Inspired by [Tower's P2C load balancer](https://docs.rs/tower/latest/tower/balance/p2c/index.html) (`tower::balance::p2c`), `P2CHTTPClient` balances by **active in-flight requests (`PendingRequests`)**:
 
-## 4. Benchmarking & Default Selection
+1. **Selection (`acquireSlot`):** Inside `Mutex<State>`, sample two distinct indices `a != b` uniformly from `0..<count` using an internal `SplitMix64` PRNG (also seedable in tests):
+   - Sample `a` uniformly in `0..<count`.
+   - Sample `rawB` uniformly in `0..<(count - 1)`, then set `b = rawB >= a ? rawB + 1 : rawB`.
+   - Select the slot with fewer active requests (`inFlightCounts[a] <= inFlightCounts[b] ? a : b`) and increment its count immediately before issuing the request.
+2. **Why `PendingRequests` over `PeakEwma`:**
+   - **Correctness first:** Active concurrency directly prevents piling onto connections already occupied by slow/large reads or stalled HTTP/2 streams without requiring tuning of EWMA decay windows or handling response-body-vs-header timing skew.
+   - **Header-to-body lifecycle:** `HTTPClient.execute` resolves as soon as response headers arrive, **before** the response body stream finishes downloading. Incrementing on `execute` and decrementing when headers return would ignore active multi-megabyte streaming downloads.
 
-Interleaved A/B benchmarks on Compute Engine VMs (`StorageW1R3`, sharing credentials and pool size within the same process to avoid time-of-day or topology bias) showed:
+To track the full lifecycle safely without leaks under cancellation or early drop, `P2CHTTPClient` pairs each acquired slot with a single-release `LoadLease` (`Atomic<Bool>` compare-exchange) wrapped inside `TrackedResponseBody`:
 
-- **`.p2c`** improves median upload latency and tail latency (`p95`/`p99`) for both uploads and downloads.
-- **`.roundRobin`** achieves slightly better median download latency due to zero per-response tracking overhead.
+| Event | When It Occurs | Load Lease Behavior |
+| :--- | :--- | :--- |
+| Pre-header error | `clients[slotIndex].execute` throws before returning headers | `lease.release()` called immediately in `catch` |
+| Stream EOF | `TrackedResponseBody.AsyncIterator.next()` returns `nil` | `lease.release()` called immediately (before outer `HTTPClientResponse` drops) |
+| Mid-stream error | `TrackedResponseBody.AsyncIterator.next()` throws | `lease.release()` called immediately in `catch` |
+| Cancelled / unread body | Caller cancels task or drops `HTTPClientResponse` without draining EOF | `LoadLease.deinit` invokes `lease.release()` once |
 
-Both strategies are therefore retained in `StorageLoadBalancer`, with `.roundRobin` as the default and `.p2c` selectable via `StorageClientOptions`.
+All transitions go through the same atomic idempotent `release()`, guaranteeing each acquired request decrements `inFlightCounts[slotIndex]` **exactly once**.
+
+## 4. Benchmarking & Experimental Results
+
+To determine empirically on real Compute Engine VMs how `P2CHTTPClient`'s `PendingRequests` tracking compares against `RoundRobinHTTPClient`'s lock-free distribution despite the `Mutex` and `TrackedResponseBody` overhead:
+
+1. `StorageW1R3` adds `--load-balancer <p2c|round-robin|random>` (default: `random`) and `--connection-pool-size <N>` (default: SDK default).
+2. In `--load-balancer random` mode, `BenchmarkRunner` lazily creates one pooled `StorageClient` set per strategy (both configured with identical `--connection-pool-size` and shared `Credentials`) and randomly selects `.p2c` or `.roundRobin` independently for each benchmark iteration in the **same process on the same VM**. Running both strategies interleaved avoids time-of-day, network-topology, or cold-VM bias.
+3. Each CSV `Sample` records `lb=p2c` or `lb=round-robin` inside the existing `Details` column (e.g., `lb=p2c;chunkSize=4194304`), preserving backward compatibility with existing BigQuery schemas and ingestion scripts.
+4. Tail latency (`p50`, `p95`, `p99`, `max`) and effective throughput are compared per `(operation, transfer_size, pool_size, lb)` in BigQuery.
+
+In our experiments, the `.p2c` load balancer improves median latency for uploads, and the tail latency for both uploads and downloads, whereas the `.roundRobin` load balancer offers better median latency for downloads. Both strategies are therefore retained in `StorageLoadBalancer`, with `.roundRobin` as the default and `.p2c` selectable via `StorageClientOptions`.

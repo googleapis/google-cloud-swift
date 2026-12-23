@@ -1,60 +1,361 @@
-# GCS Swift Client Library Download API Design
+# Design Document: GCS Swift Client Library Download API
+
+This document outlines the API design for downloading objects using the Google Cloud Storage (GCS) Swift client library.
 
 ## Goal
 
-Provide an idiomatic, memory-safe, high-performance, and resilient Swift API for streaming object downloads from Google Cloud Storage.
+Provide a language-idiomatic, memory-safe, high-performance, and resilient API for reading and downloading object contents from Cloud Storage in Swift.
 
-## 1. Handle + Lazy Async Streaming Interface
+---
 
-`StorageClient.readObject` returns a handle (`ReadObjectHandleProtocol`) rather than a bare `AsyncSequence` or an in-memory `Data` buffer:
+## 1. Client Surface & Async Streaming Interface
 
-- **Metadata before payload**: Awaiting `handle.metadata` resolves initial HTTP response headers (`size`, `generation`, `contentType`, hashes, etc.) before the caller begins iterating `handle.body`.
-- **Lazy, bounded-memory streaming**: `handle.body` streams buffer chunks (`ByteChunk`) on demand as the caller iterates, supporting arbitrarily large objects without buffering them in memory.
-- **Explicit cancellation**: The handle exposes `cancel()` in addition to cooperative Swift `Task` cancellation.
+We want to expose a simple, intuitive client interface for reading object contents while leveraging Swift Concurrency's `AsyncSequence` for streaming data and immediately returning initial object metadata.
+
+### Decision
+The primary client method for downloading object content is `readObject`:
 
 ```swift
-let download = client.readObject(from: "my-bucket", object: "file.txt")
-let metadata = try await download.metadata
-for try await chunk in download.body {
-  // process chunk
+func readObject(
+  from bucket: String,
+  object: String,
+  options: ReadObjectOptions = .init()
+) -> any ReadObjectHandleProtocol
+```
+
+- **Return Protocol (`ReadObjectHandleProtocol`):** `readObject` returns immediately with a `ReadObjectHandleProtocol` handle providing both the object metadata and the streaming body:
+  ```swift
+  public protocol ReadObjectHandleProtocol: Sendable {
+    /// Object metadata populated from response headers upon request initiation.
+    var metadata: ReadObjectMetadata { get async throws }
+
+    /// An asynchronous sequence of `ByteChunk` chunks for the object payload.
+    var body: any AsyncSequence<ByteChunk, any Error> & Sendable { get }
+
+    /// Cancels the ongoing download.
+    func cancel()
+  }
+  ```
+
+- **Immediate Metadata Availability:** Upon awaiting `response.metadata`, response headers (`Content-Length`, `x-goog-generation`, `x-goog-hash`, `Content-Type`, etc.) are parsed and made available before the application consumes the payload stream.
+- **Lazy Payload Consumption:** The `response.body` sequence streams raw data chunks lazily as the caller iterates over it.
+
+### Example Usage
+
+#### Basic download with metadata access:
+
+```swift
+let response = try await client.readObject(from: "my-bucket", object: "file.txt")
+
+print("File Size: \(response.metadata.size) bytes")
+print("Generation: \(response.metadata.generation)")
+print("Content Type: \(response.metadata.contentType ?? "unknown")")
+
+for try await chunk in response.body {
+  // process Data chunk
 }
 ```
 
-## 2. Key Download Capabilities
+#### Custom download options with ranged reads:
 
-- **Target selection & preconditions**: `ReadObjectOptions` supports reading a specific object `generation`, GCS preconditions (generation/metageneration match and non-match), and Customer-Supplied Encryption Keys (CSEK).
-- **Ranged reads**: A dedicated `ReadObjectRange` value type models full-object reads, bounded slices, offsets, prefixes, and suffixes (supporting parallel downloads and footer reads such as Parquet metadata).
-- **Decompressive transcoding**: Enabled by default (`enableDecompressiveTranscoding = true`), matching GCS behavior for `Content-Encoding: gzip` objects. Disabling it requests the raw compressed bytes verbatim.
-- **Checksum validation**: Reuses the same `ChecksumOptions` type as uploads. Full-object downloads validate CRC32C against `x-goog-hash` by default (with optional MD5 validation). Automatic (`.auto`) checksum verification is bypassed for ranged reads and decompressive transcoding, where server hashes describe the full raw object rather than the transferred slice, while caller-supplied expected values (`.value(...)`) remain enforced.
+```swift
+let options = ReadObjectOptions().with {
+  $0.range = .bounded(start: 0, end: 1024)
+}
 
-## 3. Transparent Resumption & Generation Pinning
+let response = try await client.readObject(from: "my-bucket", object: "file.txt", options: options)
 
-Large downloads should survive transient network failures without restarting from byte 0:
+print("Downloaded range size: \(response.metadata.size) bytes")
 
-1. **Offset tracking**: The download stream tracks total bytes delivered to the caller and transparently issues ranged `GET` requests from the next unread offset when permitted by the configured `ResumePolicy` and `BackoffPolicy`.
-1. **Generation pinning**: After receiving the initial response, the client pins the object's `generation` on all resumed requests. If the object is overwritten or soft-deleted mid-transfer, the client continues reading a consistent snapshot of the original generation rather than mixing bytes from two object versions.
-1. **Failure surfacing**: Non-retryable errors, purged generations, or exhausted resume budgets terminate the stream with `ReadObjectError`.
+for try await chunk in response.body {
+  // process Data chunk
+}
+```
 
-See [storage_timeouts_design.md](storage_timeouts_design.md) for handshake timeouts, progress-based stall detection, and connection recycling during downloads.
+---
 
-## 4. Alternatives Considered
+## 2. Target Object & Read Options
 
-### Option A: `AsyncSequence<UInt8>` (Byte-by-Byte Streaming)
+Developers need full control over target object selection, precondition checks, and encryption options.
 
-- **Rejected:** Severe scheduling and context-switching overhead per byte compared to streaming buffer chunks.
+### Key Options in `ReadObjectOptions`
+1. **Target Object Identification:**
+   - `bucket`: Bucket name containing the object.
+   - `object`: Object name/path within the bucket.
+   - `generation`: Optional object generation (`UInt64?`) to read a specific revision of an object.
+2. **Preconditions:**
+   - Leverages `StoragePreconditions` (`ifGenerationMatch`, `ifGenerationNotMatch`, `ifMetagenerationMatch`, `ifMetagenerationNotMatch`) to ensure operations execute only when condition constraints pass.
+3. **Customer-Supplied Encryption Keys (CSEK):**
+   - Leverages `CustomerEncryptionKeyOptions` to send required encryption headers (`x-goog-encryption-algorithm`, `x-goog-encryption-key`, `x-goog-encryption-key-sha256`) when reading customer-encrypted objects.
 
-### Option B: Buffer Entire Object (`readObject(...) -> Data`)
+---
 
-- **Rejected:** Unbounded memory usage on multi-gigabyte objects; callers needing `Data` can trivially accumulate chunks from the stream.
+## 3. Ranged Reads & Byte Ranges
 
-### Option C: Manual Resume Tokens
+To support partial object downloads, parallel chunk downloads, or reading file footers (e.g. Parquet metadata), the API must support flexible ranged reads.
 
-- **Rejected:** Forces boilerplate on every caller; encapsulating transparent resumption behind `ResumePolicy` makes resilience the default while still allowing callers to opt out (`NeverResume`).
+### The `ReadObjectRange` Abstraction
 
-### Option D: Opaque Return Type (`some AsyncSequence`) Directly on `StorageProtocol`
+Ranged reads are configured via the `ReadObjectRange` struct:
 
-- **Rejected:** Opaque return types on protocol requirements restrict mocking flexibility unless paired with `associatedtype` constraints. Returning a handle protocol (`ReadObjectHandleProtocol`) lets applications mock and decorate downloads using only public API.
+```swift
+public struct ReadObjectRange: Sendable, Hashable, Equatable {
+  public static var entire: Self { get }
 
-### Option E: Returning a Stream Directly Without a Metadata Handle
+  public init()
+  public init?(range: ClosedRange<UInt64>)
+  public init?(range: PartialRangeFrom<UInt64>)
+  public init?(range: PartialRangeThrough<UInt64>)
+  public init?(start: UInt64, end: UInt64)
+  public init?(fromOffset: UInt64)
+  public init?(prefix: UInt64)
+  public init?(suffix: UInt64)
+}
+```
 
-- **Rejected:** Prevents callers from inspecting metadata (`size`, `generation`, `contentType`) before starting payload iteration.
+---
+
+## 4. Decompressive Transcoding & Compressed Objects
+
+Objects uploaded to GCS with `Content-Encoding: gzip` are automatically decompressed by GCS during download (decompressive transcoding) unless the client explicitly disables it.
+
+### Decision
+The `ReadObjectOptions` struct provides an `enableDecompressiveTranscoding: Bool` flag (default `true`):
+- When `true` (default): GCS decompresses the object on-the-fly before sending payload bytes to the client.
+- When `false`: The client adds `Accept-Encoding: gzip` to request headers. GCS delivers the raw compressed bytes without decompressing.
+
+---
+
+## 5. Checksum Validation (CRC32C & MD5)
+
+To guarantee data integrity during transfer, Cloud Storage provides CRC32C and MD5 hashes in response headers (`x-goog-hash` or `ETag`).
+
+### Rules & Defaults
+1. **CRC32C (Default Enabled):** When performing full object reads (without ranged bounds or decompressive transcoding), the client automatically accumulates CRC32C checksums of received chunks on-the-fly and compares against `x-goog-hash` upon stream completion.
+2. **MD5 (Optional):** Applications can explicitly enable MD5 validation in `DownloadChecksumOptions`.
+3. **Automatic Bypass:** Checksum validation is automatically skipped when performing partial/ranged reads or when decompressive transcoding is active, because GCS header hashes reflect the entire raw object payload.
+
+### Reusing `ChecksumOptions`
+
+The download API reuses the existing `ChecksumOptions` struct defined in `WriteObjectOptions.swift` to ensure a single, consistent checksum options surface across both uploads and downloads:
+
+```swift
+/// Configuration options for checksum validation (reused from `WriteObjectOptions.swift`).
+public struct ChecksumOptions: Sendable, Hashable {
+  public var crc32c: CRC32CValue?
+  public var md5: MD5Value?
+
+  public enum CRC32CValue: Sendable, Hashable, ExpressibleByStringLiteral, ExpressibleByIntegerLiteral {
+    case auto
+    case value(String)
+
+    public init(stringLiteral value: String)
+    public init(_ intValue: UInt32)
+    public init(integerLiteral value: UInt32)
+  }
+
+  public enum MD5Value: Sendable, Hashable, ExpressibleByStringLiteral {
+    case auto
+    case value(String)
+
+    public init(stringLiteral value: String)
+    public init(_ data: Data)
+  }
+
+  public init(crc32c: CRC32CValue? = .auto, md5: MD5Value? = nil)
+
+  public static var `default`: ChecksumOptions { ChecksumOptions(crc32c: .auto, md5: nil) }
+  public static var off: ChecksumOptions { ChecksumOptions(crc32c: nil, md5: nil) }
+}
+```
+
+When downloading:
+- `checksums.crc32c = .auto` (or `.default`): Automatically validates the received CRC32C stream against `x-goog-hash` upon download completion.
+- `checksums.crc32c = .value("...")` (or `.value(12345)`): Validates the downloaded stream against a specific user-expected CRC32C value.
+- `checksums.md5 = .auto` (or `.value("...")`): Validates MD5 against `x-goog-hash` or a user-provided expected value.
+- `checksums = .off`: Disables client-side checksum validation for the download.
+
+---
+
+## 6. Resumability & Error Handling
+
+Transient network failures during large object downloads should not require restarting the entire transfer from byte 0.
+
+### Resumption Protocol Strategy
+1. **Offset Tracking:** As chunks of `Data` are yielded by the `AsyncIterator`, the iterator tracks total `bytesReceived`.
+2. **Re-connection Range:** On a transient connection drop or socket error, if resumption is permitted by the configured `resumePolicy` (defaulting to `StopOnConsecutiveErrors`), the iterator transparently initiates a new HTTP GET request requesting range `bytes={rangeStart + bytesReceived}-`.
+3. **Generation Pinning (`generation=X`):** Upon receiving the initial HTTP response, the client captures the object's exact `generation` (`X`) from response headers (or `metadata.generation`). If a transient failure occurs and resumption is triggered, all subsequent range requests explicitly set the `generation=X` parameter. This guarantees that even if the object is overwritten, updated, or soft-deleted in GCS mid-download, the client continues downloading the original version `X` seamlessly without encountering `412 Precondition Failed` errors.
+4. **Failure Handling:** If resumption fails (e.g., generation `X` expired/purged, non-retryable status, or policy limits exhausted), a `ReadObjectError.resumeFailed` error is thrown through the stream.
+
+---
+
+## 7. Proposed Swift Interface
+
+Below is the complete proposed public API surface for object downloads in `GoogleCloudStorage`.
+
+### Options & Range Types
+
+```swift
+/// Specifies a byte range for ranged reads.
+public struct ReadObjectRange: Sendable, Hashable, Equatable {
+  public static var entire: Self { get }
+
+  public init()
+  public init?(range: ClosedRange<UInt64>)
+  public init?(range: PartialRangeFrom<UInt64>)
+  public init?(range: PartialRangeThrough<UInt64>)
+  public init?(start: UInt64, end: UInt64)
+  public init?(fromOffset: UInt64)
+  public init?(prefix: UInt64)
+  public init?(suffix: UInt64)
+}
+
+/// Configuration options for object download (`readObject`) requests.
+public struct ReadObjectOptions: Sendable {
+  public var generation: UInt64?
+  public var preconditions: StoragePreconditions?
+  public var customerEncryptionKey: CustomerEncryptionKeyOptions?
+  public var range: ReadObjectRange?
+
+  public var enableDecompressiveTranscoding: Bool?
+  public var checksums: ChecksumOptions?
+  public var resumePolicy: (any ResumePolicy<ReadObjectDetails>)? = nil
+  public var backoffPolicy: (any BackoffPolicy)? = nil
+
+  public static var `default`: ReadObjectOptions { ReadObjectOptions() }
+
+  public init() {}
+
+  public func with(_ config: (inout Self) -> Void) -> Self
+}
+```
+
+### Errors
+
+```swift
+/// Errors thrown by object read and download operations.
+public enum ReadObjectError: Error, Sendable {
+  case checksumMismatch(expected: String, actual: String, algorithm: String)
+  case invalidRangeHeader(String)
+  case resumeFailed(bytesReceived: UInt64, underlyingError: RequestError)
+  case unexpectedServerResponse(statusCode: Int, message: String)
+  case requestError(RequestError)
+}
+```
+
+### Stream Sequence & Response Container
+
+```swift
+/// Metadata attributes for an object returned in response headers during a download.
+public struct ReadObjectMetadata: Sendable, Hashable, Equatable {
+  public var bucket: String = ""
+  public var name: String = ""
+  public var size: UInt64 = 0
+  public var storedContentLength: UInt64?
+  public var generation: Int64 = 0
+  public var metageneration: Int64?
+  public var etag: String?
+  public var checksums: ObjectChecksums? = nil
+  public var contentType: String?
+  public var contentEncoding: String?
+  public var contentDisposition: String?
+  public var storageClass: String?
+  public var updateTime: GoogleWKT.WKTTimestamp? = nil
+
+  public init() {}
+
+  public func with(_ config: (inout Self) -> Void) -> Self {
+    var copy = self
+    config(&copy)
+    return copy
+  }
+}
+
+
+/// An asynchronous sequence of `Data` chunks representing an object payload being downloaded.
+public struct ReadObjectSequence: AsyncSequence, Sendable {
+  public typealias Element = Data
+
+  public let bucket: String
+  public let object: String
+  public let options: ReadObjectOptions
+
+  public struct AsyncIterator: AsyncIteratorProtocol, Sendable {
+    public typealias Element = Data
+    public mutating func next() async throws -> Data?
+  }
+
+  public func makeAsyncIterator() -> AsyncIterator
+}
+
+/// Handle protocol returned by `readObject` providing metadata and the streaming body sequence.
+public protocol ReadObjectHandleProtocol: Sendable {
+  /// Object metadata extracted from initial HTTP response headers.
+  var metadata: ReadObjectMetadata { get async throws }
+
+  /// Asynchronous sequence yielding chunks of binary data payload.
+  var body: any AsyncSequence<ByteChunk, any Error> & Sendable { get }
+
+  /// Cancels the ongoing download.
+  func cancel()
+}
+```
+
+### StorageClient Extensions & Protocols
+
+```swift
+public protocol StorageProtocol {
+  func readObject(
+    from bucket: String,
+    object: String,
+    options: ReadObjectOptions
+  ) -> any ReadObjectHandleProtocol
+}
+
+extension StorageProtocol {
+  public func readObject(
+    from bucket: String,
+    object: String
+  ) -> any ReadObjectHandleProtocol {
+    readObject(from: bucket, object: object, options: .init())
+  }
+}
+
+extension StorageClient {
+  public func readObject(
+    from bucket: String,
+    object: String,
+    options: ReadObjectOptions = .init()
+  ) -> any ReadObjectHandleProtocol {
+    // Return ReadObjectHandle backed by coordinator
+  }
+}
+```
+
+
+---
+
+## 8. Alternatives Considered
+
+### Option A: `AsyncSequence<UInt8>` for Streaming
+- *Description:* Yield byte-by-byte values (`UInt8`) in `AsyncSequence`.
+- *Why Rejected:* **Severe performance overhead.** Technical evaluation confirmed that yielding single bytes over Swift async iteration introduces excessive context-switching and task scheduling overhead. Streaming `Data` chunks (buffer blocks) provides vastly higher throughput.
+
+### Option B: Synchronous Download `readObject(...) -> Data`
+- *Description:* Download the entire object payload into memory and return a single `Data` value.
+- *Why Rejected:* **High memory consumption.** Large GCS objects (e.g. gigabytes in size) would cause memory exhaustion. Callers requiring in-memory data can easily accumulate chunks from `readObject` into `Data` when appropriate.
+
+### Option C: Explicit Resume Token / Manual Handshake
+- *Description:* Require developers to catch errors and manually initiate resume downloads with an offset token.
+- *Why Rejected:* Unnecessary boilerplate for developers. Encapsulating transparent auto-resumption inside `ReadObjectSequence.AsyncIterator` ensures high reliability out of the box while allowing resumption to be disabled via `resumePolicy = NeverResume()`.
+
+### Option D: Opaque Return Type (`some AsyncSequence<Data, any Error> & Sendable`)
+- *Description:* Use Swift 5.7+ opaque return types (`func readObject(...) -> some AsyncSequence<Data, any Error> & Sendable`) instead of exposing `ReadObjectSequence`.
+- *Trade-offs:*
+  - *Pros:* Hides internal implementation details and allows changing the underlying stream implementation in future releases without breaking API signature compatibility.
+  - *Cons:* In Swift protocol declarations (`StorageProtocol`), returning `some` forces all conforming implementations (including test mocks) to use the exact same underlying concrete type, or requires adding an `associatedtype` requirement to the protocol.
+- *Recommendation:* If `StorageProtocol` needs flexibility across different mock implementations without complex protocol generic constraints, returning `ReadObjectSequence` or `any AsyncSequence<Data, any Error> & Sendable` (or an `AsyncThrowingStream<Data, Error>`) is preferable.
+
+### Option E: Returning `ReadObjectSequence` Directly (Without Metadata Container)
+- *Description:* Return `ReadObjectSequence` directly from `readObject` non-asynchronously without an initial handshake, deferring HTTP connection until iteration starts.
+- *Why Rejected:* **Delayed Metadata Access.** Returning `ReadObjectSequence` directly prevents developers from inspecting object metadata (`size`, `generation`, `contentType`, `etag`) before starting payload iteration. Returning `ReadObjectResponse` via `await client.readObject(...)` (matching Rust's `(metadata, stream)` container pattern) performs the initial HTTP response header handshake immediately, allowing callers to inspect `response.metadata` prior to body iteration.
