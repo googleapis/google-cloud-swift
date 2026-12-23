@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-Customers running Swift services outside Google Cloud—on AWS, Azure, Kubernetes, GitHub Actions, or on-premises identity brokers—need to authenticate without exporting long-lived service account keys. Google Cloud provides external account credentials ([AIP-4117](https://google.aip.dev/auth/4117)) to exchange third-party identities for short-lived Google access tokens. Previously, `GoogleAuth` only supported direct programmatic token exchange with caller-supplied callbacks, without `gcloud` JSON loading, ADC discovery, built-in credential sources, or post-STS service account impersonation.
+Customers running Swift services outside Google Cloud (such as on AWS, Azure, Kubernetes, GitHub Actions, or on-premises identity brokers) need to authenticate without exporting long-lived service account keys. Google Cloud provides external account credentials ([AIP-4117](https://google.aip.dev/auth/4117)) to exchange third-party identities for short-lived Google access tokens. Previously, `GoogleAuth` only supported direct programmatic token exchange with caller-supplied callbacks, without `gcloud` JSON loading, ADC discovery, built-in credential sources, or post-STS service account impersonation.
 
 ### Non-Goals
 
@@ -57,7 +57,7 @@ For concise observable edge-case, precedence, and error-classification tables, s
 - **File**: Re-reads from disk on each token refresh (picking up rotated projected tokens such as Kubernetes service account tokens) with a bounded read size.
 - **URL**: Permits both `http` and `https` (required by link-local IMDS endpoints such as Azure), disables HTTP redirects, retries transient HTTP errors, and rejects header control characters. File and URL share plain-text and JSON-field extraction without echoing raw tokens in errors.
 - **AWS (`aws1`)**: Checks standard AWS environment variables before lazily querying EC2 IMDS (reusing a single IMDSv2 session token per refresh when configured). Leaves IMDS URLs unset in programmatic `.aws()` so non-EC2 workloads never probe link-local addresses unexpectedly. Validates metadata URLs structurally (allowing container proxies like `kube2iam` and emulators), signs a regional AWS STS `GetCallerIdentity` request with SigV4 using `swift-crypto`, includes the Google audience in `x-goog-cloud-target-resource`, and sends the signed request envelope as the subject token.
-- **Executable (Pluggable Auth — planned, [#1660](https://github.com/googleapis/google-cloud-swift/issues/1660))**: Security is the primary constraint. The `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1` opt-in gate is enforced **before** reading any cached `output_file` or launching a process so untrusted JSON cannot probe local paths. Valid unexpired `output_file` responses are reused; stale/unsuccessful caches trigger execution; malformed caches fail permanently. Commands are parsed in Swift and launched directly without a shell (`/bin/sh`), off the cooperative thread pool, with bounded stdout/stderr draining, enforced timeout bounds, and process termination on timeout or task cancellation.
+- **Executable (Pluggable Auth; planned, [#1660](https://github.com/googleapis/google-cloud-swift/issues/1660))**: Security is the primary constraint. The `GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES=1` opt-in gate is enforced **before** reading any cached `output_file` or launching a process so untrusted JSON cannot probe local paths. Valid unexpired `output_file` responses are reused; stale/unsuccessful caches trigger execution; malformed caches fail permanently. Commands are parsed in Swift and launched directly without a shell (`/bin/sh`), off the cooperative thread pool, with bounded stdout/stderr draining, enforced timeout bounds, and process termination on timeout or task cancellation.
 
 ### Two-Tier Impersonation & Caching
 
@@ -80,7 +80,7 @@ Following [universe_domain.md](universe_domain.md) and [endpoint_resolution.md](
 
 We keep STS authorization billing and API quota attribution strictly separate (matching Go, Python, Java, and Rust):
 
-- `workforcePoolUserProject` is validated against workforce pool audiences and sent only in the STS request body when OAuth client authentication is absent—never as `x-goog-user-project`.
+- `workforcePoolUserProject` is validated against workforce pool audiences and sent only in the STS request body when OAuth client authentication is absent, never as `x-goog-user-project`.
 - `quotaProjectID` controls the outgoing `x-goog-user-project` header on Google Cloud API requests (with ADC precedence: `GOOGLE_CLOUD_QUOTA_PROJECT` > `ADCConfig.quotaProjectID` > JSON `"quota_project_id"`), and is omitted on the intermediate STS→IAM hop.
 
 ### Error Caching & Secret Hygiene
