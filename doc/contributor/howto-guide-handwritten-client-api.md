@@ -552,6 +552,11 @@ do not require documentation churn.
   rationale).
 - Cross-SDK comparisons, external specifications (AIPs, RFCs), conceptual
   diagrams, and brief illustrative usage examples.
+- For complex subsystems with many non-obvious edge cases, concise **observable
+  behavioral case tables** (condition → expected outcome, precedence rules,
+  retryability/latching invariants)—either inline or in a short companion
+  `*_spec.md` file. Reference companion specs by topic heading rather than
+  numbered sections so edits do not break comments.
 
 **What does not belong** (the source code, DocC comments, and tests are the
 authoritative reference):
@@ -562,8 +567,9 @@ authoritative reference):
 - Full Swift type/signature dumps (`public struct ... { ... }` copies of source
   files) or internal `@_spi`/private type and helper names.
 - Line-by-line control flow, internal switch branches, lock/synchronization
-  choices, exhaustive error/HTTP-status matrices, or test matrices.
-- Separate exhaustive `*_spec.md` implementation blueprints committed
+  choices, or test matrices.
+- Exhaustive `*_spec.md` implementation blueprints (full API signature dumps,
+  internal class/actor mechanics, or test-suite inventories) committed
   permanently alongside design documents.
 
 **When to update:** Update a design document in `doc/design/` only when a
