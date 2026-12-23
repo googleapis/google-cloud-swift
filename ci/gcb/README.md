@@ -50,6 +50,10 @@ The triggers use semantic names decoupled from specific Swift version numbers:
   `swiftlang/swift:nightly-bookworm`).
 - Other builds (`gcb-pr-integration-tests`, `gcb-pr-docs`, `gcb-pr-full`, etc.): run
   `ci/gcb/scripted.yaml` against the latest supported version (6.4).
+  `ci/gcb/integration-tests.yaml` provides an integration-test build config
+  that adds an official AWS CLI (`public.ecr.aws/aws-cli/aws-cli`) pre-step to
+  exchange the runner's Google OIDC token for temporary AWS STS credentials
+  before running `ci/gcb/scripts/integration-tests.sh`.
 
 ### Bumping Swift Versions
 
@@ -61,7 +65,8 @@ does not require re-creating or modifying Terraform triggers:
 2. Update `_SWIFT_VERSION` in `ci/gcb/intermediate-swift.yaml` to the new
    intermediate version.
 3. Update `_SWIFT_VERSION` (and `_SWIFT_IMAGE` if applicable) in
-   `ci/gcb/scripted.yaml` to the new latest version.
+   `ci/gcb/scripted.yaml` and `ci/gcb/integration-tests.yaml` to the new latest
+   version.
 4. Update documentation in `README.md`, `supported-versions.md`, and
    `doc/contributor/howto-guide-set-up-development-environment.md`.
 
