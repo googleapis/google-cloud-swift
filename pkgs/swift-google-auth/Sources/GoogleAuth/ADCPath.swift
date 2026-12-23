@@ -88,3 +88,69 @@ package func resolveWellKnownADCPathPOSIX(
   path.append("application_default_credentials.json")
   return path
 }
+
+/// Resolves the default workload certificate configuration file path (`certificate_config.json`).
+///
+/// Discovery order:
+/// 1. `GOOGLE_API_CERTIFICATE_CONFIG` environment variable, if non-empty.
+/// 2. `$CLOUDSDK_CONFIG/certificate_config.json`, if `CLOUDSDK_CONFIG` is non-empty
+///    (matching `gcloud`, `google-auth-library-java`, and `google-auth-library-nodejs`).
+/// 3. Platform well-known `gcloud` location:
+///    - Windows: `%APPDATA%\gcloud\certificate_config.json`
+///    - POSIX: `$HOME/.config/gcloud/certificate_config.json`
+func resolveWellKnownCertificateConfigPath(
+  environment: [String: String] = ProcessInfo.processInfo.environment
+) -> String? {
+  if let envConfigPath = nonEmpty(environment["GOOGLE_API_CERTIFICATE_CONFIG"]) {
+    return envConfigPath
+  }
+
+  if let cloudSDKConfig = nonEmpty(environment["CLOUDSDK_CONFIG"]) {
+    var path = FilePath(cloudSDKConfig)
+    path.append("certificate_config.json")
+    return path.string
+  }
+
+  #if os(Windows)
+    return resolveWellKnownCertificateConfigPathWindows(environment: environment)?.string
+  #else
+    return resolveWellKnownCertificateConfigPathPOSIX(environment: environment)?.string
+  #endif
+}
+
+/// Resolves the well-known workload certificate configuration file path on Windows.
+///
+/// Expected path: `%APPDATA%\gcloud\certificate_config.json`.
+///
+/// - Parameter environment: The environment variable dictionary containing `%APPDATA%`.
+/// - Returns: The resolved `FilePath`, or `nil` if `APPDATA` is unset or empty.
+func resolveWellKnownCertificateConfigPathWindows(
+  environment: [String: String] = ProcessInfo.processInfo.environment
+) -> FilePath? {
+  guard let appData = nonEmpty(environment["APPDATA"]) else {
+    return nil
+  }
+  var path = FilePath(appData)
+  path.append("gcloud")
+  path.append("certificate_config.json")
+  return path
+}
+
+/// Resolves the well-known workload certificate configuration file path on POSIX platforms.
+///
+/// Expected path: `$HOME/.config/gcloud/certificate_config.json`.
+///
+/// - Parameter environment: The environment variable dictionary containing `$HOME`.
+/// - Returns: The resolved `FilePath`, or `nil` if `HOME` is unset or empty.
+func resolveWellKnownCertificateConfigPathPOSIX(
+  environment: [String: String] = ProcessInfo.processInfo.environment
+) -> FilePath? {
+  guard let home = nonEmpty(environment["HOME"]) else {
+    return nil
+  }
+  var path = FilePath(home)
+  path.append(".config")
+  path.append("gcloud")
+  path.append("certificate_config.json")
+  return path
+}

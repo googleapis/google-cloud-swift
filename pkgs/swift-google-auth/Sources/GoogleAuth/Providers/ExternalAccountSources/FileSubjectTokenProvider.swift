@@ -51,16 +51,34 @@ struct FileSubjectTokenProvider: SubjectTokenProvider {
   }
 
   func subjectToken() async throws -> String {
+    let data = try await Self.readBoundedFileAsync(
+      atPath: path,
+      maxFileSize: maxFileSize,
+      description: "subject token file"
+    )
+    return try SubjectTokenFormatParser.extractToken(from: data, format: format)
+  }
+
+  /// Reads at most `maxFileSize` bytes from a local file off Swift's cooperative thread pool,
+  /// rejecting missing/unreadable files with `CredentialsError.cannotLoadFile` and oversized files
+  /// with `CredentialsError.parseError`.
+  static func readBoundedFileAsync(
+    atPath path: String,
+    maxFileSize: Int,
+    description: String
+  ) async throws -> Data {
     try Task.checkCancellation()
-    let path = self.path
-    let maxFileSize = self.maxFileSize
     let data: Data
     do {
       data = try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.global(qos: .userInitiated).async {
           do {
             continuation.resume(
-              returning: try Self.readBoundedFile(atPath: path, maxFileSize: maxFileSize)
+              returning: try Self.readBoundedFile(
+                atPath: path,
+                maxFileSize: maxFileSize,
+                description: description
+              )
             )
           } catch {
             continuation.resume(throwing: error)
@@ -72,25 +90,30 @@ struct FileSubjectTokenProvider: SubjectTokenProvider {
       throw error
     }
     try Task.checkCancellation()
-    return try SubjectTokenFormatParser.extractToken(from: data, format: format)
+    return data
   }
 
-  private static func readBoundedFile(atPath path: String, maxFileSize: Int) throws -> Data {
+  private static func readBoundedFile(
+    atPath path: String,
+    maxFileSize: Int,
+    description: String
+  ) throws -> Data {
     let handle: FileHandle
     do {
       handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
     } catch {
       throw CredentialsError.cannotLoadFile(
-        message: "Could not open subject token file at '\(path)'",
+        message: "Could not open \(description) at '\(path)'",
         underlyingError: error
       )
     }
     defer { try? handle.close() }
 
+    let readLimit = maxFileSize == .max ? .max : maxFileSize + 1
     var data = Data()
     do {
-      while data.count <= maxFileSize {
-        let remaining = (maxFileSize + 1) - data.count
+      while data.count < readLimit {
+        let remaining = readLimit - data.count
         guard let chunk = try handle.read(upToCount: remaining), !chunk.isEmpty else {
           break
         }
@@ -98,14 +121,14 @@ struct FileSubjectTokenProvider: SubjectTokenProvider {
       }
     } catch {
       throw CredentialsError.cannotLoadFile(
-        message: "Could not read subject token file at '\(path)'",
+        message: "Could not read \(description) at '\(path)'",
         underlyingError: error
       )
     }
 
     if data.count > maxFileSize {
       throw CredentialsError.parseError(
-        "Subject token file '\(path)' exceeds maximum allowed size of \(maxFileSize) bytes"
+        "The \(description) '\(path)' exceeds maximum allowed size of \(maxFileSize) bytes"
       )
     }
     return data
