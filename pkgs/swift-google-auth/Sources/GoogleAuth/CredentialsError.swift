@@ -71,7 +71,7 @@ public enum CredentialsError: Error, Sendable {
   ///   Do not parse it or branch on its contents.
   case cannotFetchToken(message: String, underlyingError: any Error)
 
-  /// Application Default Credentials could not locate any credentials in the environment.
+  /// Credentials could not be located from the environment.
   ///
   /// Unlike ``cannotLoadFile(message:underlyingError:)``, which reports a filesystem failure when
   /// reading an explicitly configured credential file (such as `GOOGLE_APPLICATION_CREDENTIALS`),
@@ -79,14 +79,18 @@ public enum CredentialsError: Error, Sendable {
   ///
   /// ## Troubleshooting
   ///
-  /// This error occurs during Application Default Credentials (ADC) discovery when
-  /// `GOOGLE_APPLICATION_CREDENTIALS` is not set, no well-known `gcloud` credentials file is
-  /// present, and probing the Compute Engine metadata server is disabled via the `NO_GCE_CHECK`
-  /// environment variable.
+  /// This error occurs when:
+  /// - Application Default Credentials (ADC) discovery finds no `GOOGLE_APPLICATION_CREDENTIALS`
+  ///   file, no well-known `gcloud` credentials file, and probing the Compute Engine metadata server
+  ///   is disabled via `NO_GCE_CHECK`.
+  /// - An X.509 certificate external account configured with
+  ///   ``ExternalAccountConfig/CertificateCredentialSource/ConfigurationSource/defaultConfiguration``
+  ///   cannot resolve a certificate configuration path because `GOOGLE_API_CERTIFICATE_CONFIG`,
+  ///   `CLOUDSDK_CONFIG`, and `HOME` (POSIX) or `APPDATA` (Windows) are all unset or empty.
   ///
   /// To set up local credentials, run `gcloud auth application-default login` or set
-  /// `GOOGLE_APPLICATION_CREDENTIALS` to the path of a credential file. More information on how
-  /// to authenticate client libraries can be found at
+  /// `GOOGLE_APPLICATION_CREDENTIALS` (or `GOOGLE_API_CERTIFICATE_CONFIG` for X.509 workload
+  /// certificates). More information on how to authenticate client libraries can be found at
   /// https://cloud.google.com/docs/authentication/client-libraries
   ///
   /// - Important: The associated detail string is intended for humans and may change between

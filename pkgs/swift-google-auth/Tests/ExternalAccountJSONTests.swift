@@ -435,14 +435,74 @@ import Testing
     #expect(urlSource.url.absoluteString == "https://idp.example.com/tok")
   }
 
+  @Test("Parses certificate external_account JSON with default configuration")
+  func parsesDefaultCertificateExternalAccountJSON() throws {
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:mtls",
+        "token_url": "https://sts.mtls.googleapis.com/v1/token",
+        "credential_source": {
+          "certificate": {
+            "use_default_certificate_config": true,
+            "trust_chain_path": "/etc/certs/trust_chain.pem"
+          }
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    #expect(config.subjectTokenType == .mtls)
+    #expect(config.tokenURL?.absoluteString == "https://sts.mtls.googleapis.com/v1/token")
+    guard case let .certificate(certSource) = config.credentialSource else {
+      Issue.record("Expected .certificate credential source")
+      return
+    }
+    #expect(certSource.configurationSource == .defaultConfiguration)
+    #expect(certSource.trustChainPath == "/etc/certs/trust_chain.pem")
+  }
+
+  @Test(
+    "Parses certificate external_account JSON with explicit certificate_config_location",
+    arguments: [false, true]
+  )
+  func parsesExplicitLocationCertificateExternalAccountJSON(
+    includeUseDefaultFalse: Bool
+  ) throws {
+    let useDefaultLine =
+      includeUseDefaultFalse ? #""use_default_certificate_config": false,"# : ""
+    let json = """
+      {
+        "type": "external_account",
+        "audience": "\(Self.workloadAudience)",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:mtls",
+        "token_url": "https://sts.mtls.googleapis.com/v1/token",
+        "credential_source": {
+          "certificate": {
+            \(useDefaultLine)
+            "certificate_config_location": "/etc/certs/certificate_config.json",
+            "trust_chain_path": ""
+          }
+        }
+      }
+      """
+
+    let config = try ExternalAccountConfig(configurationJSON: Data(json.utf8))
+    guard case let .certificate(certSource) = config.credentialSource else {
+      Issue.record("Expected .certificate credential source")
+      return
+    }
+    #expect(certSource.configurationSource == .file("/etc/certs/certificate_config.json"))
+    #expect(certSource.trustChainPath == nil)
+  }
+
   @Test(
     "Rejects unsupported external_account credential sources with notSupported",
     arguments: [
       #"{"environment_id":"aws2"}"#,
       #"{"environment_id":"aws2","url":"http://169.254.169.254/latest/meta-data/iam/security-credentials"}"#,
       #"{"environment_id":"azure1"}"#,
-      #"{"certificate":{"use_default_certificate_config":true}}"#,
-      #"{"certificate":{"use_default_certificate_config":"true","future_field":[1,2,3]}}"#,
     ]
   )
   func rejectsUnsupportedCredentialSources(sourceJSON: String) {
@@ -488,6 +548,13 @@ import Testing
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"url":"https://idp.example.com/tok","headers":{"Authorization":"Bearer bad\r\nX-Evil: 1"}}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"environment_id":"aws1","regional_cred_verification_url":"http://sts.{region}.amazonaws.com"}}"#,
       #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"environment_id":"aws1","region_url":"file:///etc/passwd"}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"certificate":{}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"certificate":{"use_default_certificate_config":false}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"certificate":{"use_default_certificate_config":false,"certificate_config_location":""}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"certificate":{"certificate_config_location":""}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"certificate":{"use_default_certificate_config":true,"certificate_config_location":"/etc/certs/certificate_config.json"}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"certificate":{"use_default_certificate_config":"true"}}}"#,
+      #"{"type":"external_account","audience":"a","subject_token_type":"t","credential_source":{"certificate":"invalid"}}"#,
     ]
   )
   func rejectsInvalidExternalAccountJSON(rawJSON: String) {

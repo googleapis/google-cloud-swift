@@ -96,6 +96,22 @@ private func awsImpersonationModes() -> [Bool] {
   return [false]
 }
 
+private func x509CertificateConfigPath(env: [String: String]) -> String? {
+  if let path = env["EXTERNAL_ACCOUNT_X509_CERTIFICATE_CONFIG"], !path.isEmpty {
+    return path
+  }
+  if let path = env["GOOGLE_API_CERTIFICATE_CONFIG"], !path.isEmpty {
+    return path
+  }
+  return nil
+}
+
+private func x509IntegrationEnabled() -> Bool {
+  let env = ProcessInfo.processInfo.environment
+  return !(env["GOOGLE_WORKLOAD_IDENTITY_X509_AUDIENCE"] ?? "").isEmpty
+    && x509CertificateConfigPath(env: env) != nil
+}
+
 @Suite("External Account (BYOID) Integration Tests")
 struct ExternalAccountIntegrationTests {
   private func makeTempFileURL(prefix: String) -> URL {
@@ -779,5 +795,50 @@ struct ExternalAccountIntegrationTests {
 
     try await verifyAccessTokenHeaders(credentials)
     try await verifyBigQueryDatasetsAccess(credentials, project: project)
+  }
+
+  @Test(
+    "Exchanges X.509 workload certificate over live mTLS STS",
+    .enabled(if: x509IntegrationEnabled())
+  )
+  func testX509CertificateWorkloadIdentityFederation() async throws {
+    let env = ProcessInfo.processInfo.environment
+    let audience = env["GOOGLE_WORKLOAD_IDENTITY_X509_AUDIENCE"]!
+    let certConfigPath = x509CertificateConfigPath(env: env)!
+    let mtlsTokenURL = try #require(URL(string: "https://sts.mtls.googleapis.com/v1/token"))
+
+    let certSource = ExternalAccountConfig.CertificateCredentialSource(
+      configurationSource: .file(certConfigPath)
+    ).with {
+      if let trustChainPath = env["EXTERNAL_ACCOUNT_X509_TRUST_CHAIN_PATH"],
+        !trustChainPath.isEmpty
+      {
+        $0.trustChainPath = trustChainPath
+      }
+    }
+    let config = try ExternalAccountConfig(
+      credentialSource: .certificate(certSource),
+      audience: audience,
+      subjectTokenType: .mtls,
+      tokenURL: mtlsTokenURL
+    ).with {
+      if let targetEmail = env["EXTERNAL_ACCOUNT_X509_IMPERSONATION_TARGET_EMAIL"],
+        !targetEmail.isEmpty
+      {
+        let mtlsImpURL = try #require(
+          URL(
+            string:
+              "https://iamcredentials.mtls.googleapis.com/v1/projects/-/serviceAccounts/\(targetEmail):generateAccessToken"
+          )
+        )
+        $0.serviceAccountImpersonation = .init(target: .url(mtlsImpURL))
+      }
+    }
+    let credentials = try Credentials(configuration: .externalAccount(config))
+
+    try await verifyAccessTokenHeaders(credentials)
+    if let x509Project = env["EXTERNAL_ACCOUNT_X509_PROJECT"], !x509Project.isEmpty {
+      try await verifyBigQueryDatasetsAccess(credentials, project: x509Project)
+    }
   }
 }

@@ -316,9 +316,11 @@ public struct Credentials: Sendable {
   /// this initializer repeatedly inside asynchronous request handlers.
   ///
   /// - Parameter configuration: The configuration describing the credential source and parameters.
-  /// - Throws: A `CredentialsError` if the credentials cannot be loaded or parsed, if the configuration is
-  ///   unsupported, or ``CredentialsError/credentialsNotFound(_:)`` when `.adc()` finds no local credentials and
-  ///   `NO_GCE_CHECK` disables probing the metadata server.
+  /// - Throws: A `CredentialsError` if the credentials cannot be loaded or parsed, if the
+  ///   configuration is unsupported, or ``CredentialsError/credentialsNotFound(_:)`` when `.adc()`
+  ///   finds no local credentials with `NO_GCE_CHECK` enabled or when an X.509 certificate source
+  ///   using ``ExternalAccountConfig/CertificateCredentialSource/ConfigurationSource/defaultConfiguration``
+  ///   cannot resolve a certificate configuration path from the environment.
   public init(configuration: CredentialsConfiguration = .adc()) throws {
     try self.init(
       configuration: configuration,
