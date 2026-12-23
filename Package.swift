@@ -86,6 +86,7 @@ let baseDependencies: [Package.Dependency] = [
   .package(url: "https://github.com/apple/swift-log", from: "1.14.0"),
   .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.5.0"),
   .package(url: "https://github.com/apple/swift-nio", from: "2.101.0"),
+  .package(url: "https://github.com/swift-server/async-http-client.git", from: "1.36.0"),
   // Only used for development.
   .package(url: "https://github.com/apple/swift-docc-plugin", from: "1.0.0"),
 ]
@@ -336,8 +337,10 @@ let package = Package(
     .testTarget(
       name: "EndpointConformance",
       dependencies: [
+        .product(name: "AsyncHTTPClient", package: "async-http-client"),
         .product(name: "GoogleAuth", package: "swift-google-auth"),
         .product(name: "GoogleGax", package: "swift-google-gax"),
+        .product(name: "NIOHTTP1", package: "swift-nio"),
       ],
       path: "Tests/EndpointConformance",
       resources: [.copy("Fixtures")],
