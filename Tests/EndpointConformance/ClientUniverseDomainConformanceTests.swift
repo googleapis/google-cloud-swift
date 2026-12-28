@@ -18,16 +18,36 @@ import Foundation
 import Testing
 
 @Suite struct ClientUniverseDomainConformanceTests {
+  /// A single test case from `client_universe_domain_tests.json`
+  /// (`ClientUniverseDomainTest` in `tests.proto`).
   struct ClientUniverseDomainCase: Decodable, Sendable, CustomTestStringConvertible {
+    /// Language-neutral error category expected when client universe domain resolution fails.
+    enum ExpectedError: String, Decodable, Sendable {
+      /// Explicit empty or whitespace-only universe domain, or conflicting option aliases.
+      case invalidUniverseDomain = "INVALID_UNIVERSE_DOMAIN"
+    }
+
+    /// Stable conformance test vector identifier (for example, `"UD-006"`).
     let id: String
+    /// Human-readable summary of the scenario under test.
     let description: String
+    /// Normative rule identifiers exercised by this vector (for example, `["UD-03"]`).
     let ruleIds: [String]
-    let precedencePolicy: String?
+    /// Precedence policy required for this case, or `nil` when ProtoJSON omits
+    /// `PRECEDENCE_POLICY_UNSPECIFIED` (meaning the outcome applies under every policy).
+    let precedencePolicy: ConformanceFixture.PrecedencePolicy?
+    /// Optional explicit programmatic `universeDomain` option passed to client resolution.
     let configuredUniverseDomain: String?
+    /// Optional second spelling for SDKs whose options accept both `universe_domain` and
+    /// `universeDomain` simultaneously. Skipped in Swift, which exposes a single property.
     let aliasUniverseDomain: String?
+    /// Process environment map injected into pure client resolution (for example,
+    /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN`).
     let environment: [String: String]?
+    /// Expected resolved universe domain string when resolution succeeds.
     let expectedUniverseDomain: String?
-    let expectedError: String?
+    /// Expected error category when resolution must fail.
+    let expectedError: ExpectedError?
 
     var testDescription: String { "\(id): \(description)" }
   }
@@ -42,6 +62,9 @@ import Testing
     return tests.filter { tc in
       // Swift has a single statically typed `universeDomain` property (no dual-case alias).
       guard tc.aliasUniverseDomain == nil else { return false }
+      // ProtoJSON omits enum zero values (`PRECEDENCE_POLICY_UNSPECIFIED`), so `nil` means
+      // the case is policy-independent and applies to every SDK; otherwise it must match Swift's
+      // configured policy.
       return tc.precedencePolicy == nil
         || tc.precedencePolicy == ConformanceFixture.precedencePolicy
     }
@@ -57,10 +80,13 @@ import Testing
       let error = #expect(throws: ClientError.self) {
         _ = try _ServiceEndpoint.service("example").resolve(universeDomain: resolved)
       }
-      if let error {
-        guard case .invalidEndpoint = error else {
-          Issue.record("Expected \(expectedError), got \(error)")
-          return
+      switch expectedError {
+      case .invalidUniverseDomain:
+        if let error {
+          guard case .invalidEndpoint = error else {
+            Issue.record("Expected \(expectedError), got \(error)")
+            return
+          }
         }
       }
       return

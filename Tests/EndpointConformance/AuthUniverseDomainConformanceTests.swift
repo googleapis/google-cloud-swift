@@ -17,13 +17,25 @@ import Foundation
 import Testing
 
 @Suite struct AuthUniverseDomainConformanceTests {
+  /// A single test case from `auth_universe_domain_tests.json`
+  /// (`AuthUniverseDomainTest` in `tests.proto`).
   struct AuthUniverseDomainCase: Decodable, Sendable, CustomTestStringConvertible {
+    /// Stable conformance test vector identifier (for example, `"UD-001"`).
     let id: String
+    /// Human-readable summary of the scenario under test.
     let description: String
+    /// Normative rule identifiers exercised by this vector (for example, `["UD-01", "UD-02"]`).
     let ruleIds: [String]
+    /// Optional explicit `universeDomain` override on `ADCConfig` or `ServiceAccountConfig`.
+    /// Empty string `""` is treated as unset.
     let configuredUniverseDomain: String?
+    /// Optional `"universe_domain"` field inside the credential JSON file (fallback beneath
+    /// `configuredUniverseDomain`; empty string `""` is treated as unset).
     let credentialJsonUniverseDomain: String?
+    /// Optional process environment variables injected into ADC resolution to verify Auth ignores
+    /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN`.
     let environment: [String: String]?
+    /// Expected resolved universe domain string returned by `Credentials.universeDomain()`.
     let expectedUniverseDomain: String
 
     var testDescription: String { "\(id): \(description)" }

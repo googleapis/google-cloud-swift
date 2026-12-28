@@ -15,10 +15,32 @@
 import Foundation
 
 /// Runner policy profile and fixture loader for endpoint computation conformance tests.
+///
+/// Fixture schemas are defined in
+/// `conformance/endpoints/v1/proto/google/cloud/conformance/endpoints/v1/tests.proto`
+/// (https://github.com/googleapis/gapic-showcase/pull/1729). Swift's universe domain and endpoint
+/// resolution semantics are documented in `doc/design/universe_domain.md` and
+/// `doc/design/endpoint_resolution.md`.
 enum ConformanceFixture {
-  static let precedencePolicy = "OPTIONS_FIRST"
-  static let sharedGatewayPolicy = "REWRITE_AUTHORITY"
+  /// Ecosystem precedence policy for resolving `GOOGLE_CLOUD_UNIVERSE_DOMAIN` against a
+  /// programmatic client option (`PrecedencePolicy` in `tests.proto`).
+  ///
+  /// Test cases whose `precedencePolicy` field is omitted (`nil`, representing ProtoJSON
+  /// `PRECEDENCE_POLICY_UNSPECIFIED`) apply to every policy; cases with a specific value run only
+  /// on SDKs matching that policy.
+  enum PrecedencePolicy: String, Decodable, Sendable, Equatable {
+    /// Programmatic client option overrides `GOOGLE_CLOUD_UNIVERSE_DOMAIN`
+    /// (Go, Java, Python, .NET, Node.js, PHP, Ruby, Dart, Swift).
+    case optionsFirst = "OPTIONS_FIRST"
+    /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` overrides a programmatic client option (C++, Rust).
+    case envFirst = "ENV_FIRST"
+  }
 
+  /// Swift resolves an explicit `ClientOptions.universeDomain` before falling back to
+  /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (see `doc/design/universe_domain.md`).
+  static let precedencePolicy: PrecedencePolicy = .optionsFirst
+
+  /// Loads and decodes a JSON fixture bundled under `Tests/EndpointConformance/Fixtures/`.
   static func load<T: Decodable>(_ name: String, as type: T.Type = T.self) -> T {
     guard
       let url = Bundle.module.url(
