@@ -58,7 +58,7 @@ enum SyntheticAuthFixtures {
   static func serviceAccountDictionary(universeDomain: String? = nil) -> [String: Any] {
     var dict: [String: Any] = [
       "type": "service_account",
-      "project_id": "test-project-id",
+      "project_id": "test-project",
       "private_key_id": "test-private-key-id",
       "private_key": pkcs8PEM,
       "client_email": "source@test-project.iam.gserviceaccount.com",
