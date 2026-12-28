@@ -55,9 +55,6 @@ enum SyntheticAuthFixtures {
     -----END PRIVATE KEY-----
     """
 
-  static let defaultImpersonationURL =
-    "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/target@proj.iam.gserviceaccount.com:generateAccessToken"
-
   static func serviceAccountDictionary(universeDomain: String? = nil) -> [String: Any] {
     var dict: [String: Any] = [
       "type": "service_account",
