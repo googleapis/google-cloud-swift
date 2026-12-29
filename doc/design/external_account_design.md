@@ -81,7 +81,7 @@ Following [universe_domain.md](universe_domain.md) and [endpoint_resolution.md](
 We keep STS authorization billing and API quota attribution strictly separate (matching Go, Python, Java, and Rust):
 
 - `workforcePoolUserProject` is validated against workforce pool audiences and sent only in the STS request body when OAuth client authentication is absent, never as `x-goog-user-project`.
-- `quotaProjectID` controls the outgoing `x-goog-user-project` header on Google Cloud API requests (with ADC precedence: `GOOGLE_CLOUD_QUOTA_PROJECT` > `ADCConfig.quotaProjectID` > JSON `"quota_project_id"`), and is omitted on the intermediate STS→IAM hop.
+- `quotaProjectID` controls the outgoing `x-goog-user-project` header on Google Cloud API requests (with ADC precedence: `ADCConfig.quotaProjectID` > `GOOGLE_CLOUD_QUOTA_PROJECT` > JSON `"quota_project_id"`), and is omitted on the intermediate STS→IAM hop.
 
 ### Error Caching & Secret Hygiene
 

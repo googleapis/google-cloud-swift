@@ -40,8 +40,9 @@ enum ADC: Sendable {
   ///    found in Google Cloud runtime environments (GCE, GKE, Cloud Run), unless `NO_GCE_CHECK` is set to `"true"` or `"1"`
   ///    (case-insensitive).
   ///
-  /// **Quota Project Precedence**: If the `GOOGLE_CLOUD_QUOTA_PROJECT` environment variable is set to a non-empty
-  /// value in `environment`, its value takes precedence over any passed `quotaProjectID`.
+  /// **Quota Project Precedence**: A non-empty `quotaProjectID` takes precedence over the
+  /// `GOOGLE_CLOUD_QUOTA_PROJECT` environment variable in `environment`. If neither is set to a non-empty
+  /// value, the `"quota_project_id"` field of the local credential file is used, if any.
   ///
   /// - Parameters:
   ///   - quotaProjectID: An optional project ID used for billing and quota attribution (`x-goog-user-project`).
@@ -61,7 +62,7 @@ enum ADC: Sendable {
   ) throws -> any CredentialsProvider {
     _ = isInitialized
     let quotaProject =
-      nonEmpty(environment["GOOGLE_CLOUD_QUOTA_PROJECT"]) ?? nonEmpty(quotaProjectID)
+      nonEmpty(quotaProjectID) ?? nonEmpty(environment["GOOGLE_CLOUD_QUOTA_PROJECT"])
     let resolvedUniverseDomain = _UniverseDomain(nonEmpty: universeDomain)
 
     let contents = try loadADC(environment: environment)
