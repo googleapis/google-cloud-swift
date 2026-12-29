@@ -687,7 +687,7 @@ extension StorageClient {
       case .unknown:
         throw WriteObjectError.internalError("queryUploadStatus returned unknown status")
       case .done(let object):
-        if checksummedSource.hasDynamicCalculatorMatching(object: object) {
+        if checksummedSource.needsDataToValidate(object: object) {
           try await checksummedSource.hashRemainingBytes()
         }
         try checksummedSource.validate(object: object)
@@ -797,7 +797,7 @@ extension StorageClient {
         }
 
         if case .done(let object) = chunkResult.status {
-          if checksummedSource.hasDynamicCalculatorMatching(object: object) {
+          if checksummedSource.needsDataToValidate(object: object) {
             try await checksummedSource.hashRemainingBytes()
           }
           try checksummedSource.validate(object: object)
@@ -843,7 +843,7 @@ extension StorageClient {
     var cs =
       checksummedSource
       ?? ChecksummedSource(source: source, options: options.checksums ?? .default)
-    if cs.hasDynamicCalculatorMatching(object: object) {
+    if cs.needsDataToValidate(object: object) {
       try await cs.hashRemainingBytes(totalSize: totalSize)
     }
     try cs.validate(object: object)

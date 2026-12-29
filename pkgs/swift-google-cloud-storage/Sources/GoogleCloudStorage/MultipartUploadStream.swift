@@ -110,10 +110,10 @@ struct MultipartUploadStream: AsyncSequence, Sendable {
     var preparedSource: any WriteObjectSource = source
 
     // Only inspect/read the source if automatic checksum computation is needed.
-    let autoCalculators = calculators.filter { !($0 is ProvidedChecksumCalculator) }
+    let needsData = calculators.contains { $0.requiresData }
     do {
       if var seekable = source as? (any SeekableWriteObjectSource) {
-        if !autoCalculators.isEmpty {
+        if needsData {
           while let chunk = try await seekable.read(maxBytes: chunkSize) {
             for i in calculators.indices {
               calculators[i].update(chunk)
@@ -122,7 +122,7 @@ struct MultipartUploadStream: AsyncSequence, Sendable {
         }
         try await seekable.seek(to: 0)
         preparedSource = seekable
-      } else if !autoCalculators.isEmpty {
+      } else if needsData {
         var nonSeekable = source
         var buffer = NIOCore.ByteBuffer()
         while let chunk = try await nonSeekable.read(maxBytes: chunkSize) {

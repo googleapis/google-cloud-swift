@@ -17,16 +17,31 @@ import Foundation
 import NIOCore
 @_spi(GoogleCloudInternal) import struct GoogleGax._CRC32C
 
-/// A protocol for incremental checksum computation.
+/// A protocol for incremental or static checksum calculation and validation.
 protocol ChecksumCalculator: Sendable {
   /// The algorithm name matching the HTTP header tag (e.g. "crc32c", "md5").
   var algorithmName: String { get }
+
+  /// Whether this calculator computes its digest incrementally from payload bytes
+  /// (as opposed to returning a precomputed user-supplied value).
+  var requiresData: Bool { get }
 
   /// Incrementally updates the checksum state from a byte chunk.
   mutating func update(_ buffer: ByteChunk)
 
   /// Finalizes the checksum and returns the Base64-encoded string.
   func finalize() -> String
+
+  /// Returns `true` if this calculator requires hashing payload bytes and `object` reports a
+  /// corresponding server digest to validate against.
+  func needsDataToValidate(object: Object) -> Bool
+
+  /// Returns the replacement calculator after reseeding an upload from a server-reported
+  /// running CRC32C seed, or `nil` if this calculator cannot be safely preserved across a reseed.
+  func reseeded(crc32cSeed: UInt32) -> (any ChecksumCalculator)?
+
+  /// Validates this calculator's digest against the corresponding checksum reported on `object`.
+  func validate(object: Object) throws
 }
 
 extension ChecksumCalculator {
@@ -44,6 +59,7 @@ extension ChecksumCalculator {
 /// CRC32C (Castagnoli) checksum calculator.
 struct CRC32CCalculator: ChecksumCalculator {
   let algorithmName = "crc32c"
+  var requiresData: Bool { true }
   private var crc32c: _CRC32C
 
   init(seed: UInt32? = nil) {
@@ -61,11 +77,32 @@ struct CRC32CCalculator: ChecksumCalculator {
   func finalizeCRC32C() -> UInt32 {
     crc32c.finalize()
   }
+
+  func needsDataToValidate(object: Object) -> Bool {
+    object.checksums?.crc32C != nil
+  }
+
+  func reseeded(crc32cSeed: UInt32) -> (any ChecksumCalculator)? {
+    CRC32CCalculator(seed: crc32cSeed)
+  }
+
+  func validate(object: Object) throws {
+    guard let serverCRC = object.checksums?.crc32C else { return }
+    let computedCRC = finalizeCRC32C()
+    if computedCRC != serverCRC {
+      throw WriteObjectError.unexpectedServerResponse(
+        statusCode: 200,
+        message:
+          "Checksum mismatch: calculated CRC32C \(computedCRC) does not match server returned \(serverCRC)"
+      )
+    }
+  }
 }
 
 /// MD5 checksum calculator.
 struct MD5Calculator: ChecksumCalculator {
   let algorithmName = "md5"
+  var requiresData: Bool { true }
   private var md5 = Insecure.MD5()
 
   init() {}
@@ -83,11 +120,32 @@ struct MD5Calculator: ChecksumCalculator {
   func finalizeMD5() -> Data {
     Data(md5.finalize())
   }
+
+  func needsDataToValidate(object: Object) -> Bool {
+    !(object.checksums?.md5Hash.isEmpty ?? true)
+  }
+
+  func reseeded(crc32cSeed: UInt32) -> (any ChecksumCalculator)? {
+    nil
+  }
+
+  func validate(object: Object) throws {
+    guard let serverMD5 = object.checksums?.md5Hash, !serverMD5.isEmpty else { return }
+    let computedMD5 = finalizeMD5()
+    if computedMD5 != serverMD5 {
+      throw WriteObjectError.unexpectedServerResponse(
+        statusCode: 200,
+        message:
+          "Checksum mismatch: calculated MD5 \(computedMD5.base64EncodedString()) does not match server returned \(serverMD5.base64EncodedString())"
+      )
+    }
+  }
 }
 
 /// A static checksum calculator that returns a user-provided value without computing.
 struct ProvidedChecksumCalculator: ChecksumCalculator {
   let algorithmName: String
+  var requiresData: Bool { false }
   let value: String
 
   init(algorithmName: String, value: String) {
@@ -106,6 +164,39 @@ struct ProvidedChecksumCalculator: ChecksumCalculator {
 
   func finalize() -> String {
     value
+  }
+
+  func needsDataToValidate(object: Object) -> Bool {
+    false
+  }
+
+  func reseeded(crc32cSeed: UInt32) -> (any ChecksumCalculator)? {
+    self
+  }
+
+  func validate(object: Object) throws {
+    switch algorithmName {
+    case "crc32c":
+      guard let serverCRC = object.checksums?.crc32C else { return }
+      if crc32cFromBase64(value) != serverCRC {
+        throw WriteObjectError.unexpectedServerResponse(
+          statusCode: 200,
+          message:
+            "Checksum mismatch: provided CRC32C \(value) does not match server returned \(crc32cBase64(serverCRC))"
+        )
+      }
+    case "md5":
+      guard let serverMD5 = object.checksums?.md5Hash, !serverMD5.isEmpty else { return }
+      if Data(base64Encoded: value) != serverMD5 {
+        throw WriteObjectError.unexpectedServerResponse(
+          statusCode: 200,
+          message:
+            "Checksum mismatch: provided MD5 \(value) does not match server returned \(serverMD5.base64EncodedString())"
+        )
+      }
+    default:
+      break
+    }
   }
 }
 

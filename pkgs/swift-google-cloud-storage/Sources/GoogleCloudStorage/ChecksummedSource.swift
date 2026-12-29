@@ -41,9 +41,9 @@ final class ChecksumTracker: Sendable {
     state.withLock { $0.bytesHashed }
   }
 
-  var hasDynamicCalculators: Bool {
+  var requiresData: Bool {
     state.withLock { s in
-      s.calculators.contains { !($0 is ProvidedChecksumCalculator) }
+      s.calculators.contains { $0.requiresData }
     }
   }
 
@@ -55,16 +55,11 @@ final class ChecksumTracker: Sendable {
     state.withLock { $0.hasReachedEOF = true }
   }
 
-  /// Returns `true` if at least one dynamic (streaming) checksum calculator can be validated
-  /// against a digest reported in `object.checksums`.
-  func hasDynamicCalculatorMatching(object: Object) -> Bool {
-    let hasServerCRC = object.checksums?.crc32C != nil
-    let hasServerMD5 = !(object.checksums?.md5Hash.isEmpty ?? true)
-    return state.withLock { s in
-      s.calculators.contains { calc in
-        (hasServerCRC && calc is CRC32CCalculator)
-          || (hasServerMD5 && calc is MD5Calculator)
-      }
+  /// Returns `true` if at least one active calculator needs payload bytes hashed in order to
+  /// validate against a digest reported in `object.checksums`.
+  func needsDataToValidate(object: Object) -> Bool {
+    state.withLock { s in
+      s.calculators.contains { $0.needsDataToValidate(object: object) }
     }
   }
 
@@ -95,15 +90,7 @@ final class ChecksumTracker: Sendable {
       s.bytesHashed = bytesHashed
       s.finalizedChecksum = nil
       s.hasReachedEOF = false
-      s.calculators = s.calculators.compactMap { calc in
-        if calc is CRC32CCalculator {
-          return CRC32CCalculator(seed: seed)
-        }
-        if calc is ProvidedChecksumCalculator {
-          return calc
-        }
-        return nil
-      }
+      s.calculators = s.calculators.compactMap { $0.reseeded(crc32cSeed: seed) }
     }
   }
 
@@ -119,72 +106,9 @@ final class ChecksumTracker: Sendable {
   }
 
   func validate(object: Object) throws {
-    let snapshot = state.withLock {
-      s -> (
-        computedCRC: UInt32?,
-        computedMD5: Data?,
-        providedCRC: String?,
-        providedMD5: String?
-      ) in
-      var computedCRC: UInt32?
-      var computedMD5: Data?
-      var providedCRC: String?
-      var providedMD5: String?
-      for calc in s.calculators {
-        if let crc = calc as? CRC32CCalculator {
-          computedCRC = crc.finalizeCRC32C()
-        } else if let md5 = calc as? MD5Calculator {
-          computedMD5 = md5.finalizeMD5()
-        } else if let provided = calc as? ProvidedChecksumCalculator {
-          if provided.algorithmName == "crc32c" {
-            providedCRC = provided.value
-          } else if provided.algorithmName == "md5" {
-            providedMD5 = provided.value
-          }
-        }
-      }
-      return (computedCRC, computedMD5, providedCRC, providedMD5)
-    }
-
-    if let computedCRC = snapshot.computedCRC, let serverCRC = object.checksums?.crc32C {
-      if computedCRC != serverCRC {
-        throw WriteObjectError.unexpectedServerResponse(
-          statusCode: 200,
-          message:
-            "Checksum mismatch: calculated CRC32C \(computedCRC) does not match server returned \(serverCRC)"
-        )
-      }
-    }
-    if let providedCRC = snapshot.providedCRC, let serverCRC = object.checksums?.crc32C {
-      if crc32cFromBase64(providedCRC) != serverCRC {
-        throw WriteObjectError.unexpectedServerResponse(
-          statusCode: 200,
-          message:
-            "Checksum mismatch: provided CRC32C \(providedCRC) does not match server returned \(crc32cBase64(serverCRC))"
-        )
-      }
-    }
-    if let computedMD5 = snapshot.computedMD5,
-      let serverMD5 = object.checksums?.md5Hash, !serverMD5.isEmpty
-    {
-      if computedMD5 != serverMD5 {
-        throw WriteObjectError.unexpectedServerResponse(
-          statusCode: 200,
-          message:
-            "Checksum mismatch: calculated MD5 \(computedMD5.base64EncodedString()) does not match server returned \(serverMD5.base64EncodedString())"
-        )
-      }
-    }
-    if let providedMD5 = snapshot.providedMD5,
-      let serverMD5 = object.checksums?.md5Hash, !serverMD5.isEmpty
-    {
-      if Data(base64Encoded: providedMD5) != serverMD5 {
-        throw WriteObjectError.unexpectedServerResponse(
-          statusCode: 200,
-          message:
-            "Checksum mismatch: provided MD5 \(providedMD5) does not match server returned \(serverMD5.base64EncodedString())"
-        )
-      }
+    let calculators = state.withLock { $0.calculators }
+    for calculator in calculators {
+      try calculator.validate(object: object)
     }
   }
 }
@@ -294,8 +218,8 @@ where S: Sendable {
     tracker.finalizeChecksum()
   }
 
-  func hasDynamicCalculatorMatching(object: Object) -> Bool {
-    tracker.hasDynamicCalculatorMatching(object: object)
+  func needsDataToValidate(object: Object) -> Bool {
+    tracker.needsDataToValidate(object: object)
   }
 
   func validate(object: Object) throws {
@@ -347,7 +271,7 @@ where S: Sendable {
   /// (when known) or EOF (when unknown). Returns immediately without I/O when no dynamic
   /// calculators are active or all bytes have already been hashed.
   mutating func hashRemainingBytes() async throws {
-    guard tracker.hasDynamicCalculators else {
+    guard tracker.requiresData else {
       return
     }
     if let totalSize = source.totalSize {
@@ -432,7 +356,7 @@ extension ChecksummedSource where S: SeekableWriteObjectSource {
     nextChunkOffset = offset
     streamBytesRead = 0
 
-    guard offset > tracker.bytesHashed && tracker.hasDynamicCalculators else {
+    guard offset > tracker.bytesHashed && tracker.requiresData else {
       do {
         try await source.seek(to: offset)
       } catch is CancellationError {
@@ -486,7 +410,7 @@ extension ChecksummedSource where S: SeekableWriteObjectSource {
   /// - If `totalSize` is `nil` and EOF has not yet been observed, seeks to `bytesHashed` and
   ///   reads remaining bytes through EOF.
   mutating func hashRemainingBytes(totalSize: UInt64?) async throws {
-    guard tracker.hasDynamicCalculators else {
+    guard tracker.requiresData else {
       return
     }
     if let totalSize {
