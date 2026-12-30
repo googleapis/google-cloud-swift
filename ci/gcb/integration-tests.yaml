@@ -1,0 +1,97 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# Google Cloud Build configuration for integration tests with AWS WIF support.
+#
+# Step 1 exchanges the Cloud Build runner's Google OIDC identity token for
+# short-lived AWS STS credentials via the official AWS CLI container image and
+# writes them to an owner-only file under /workspace. Step 2 runs the Swift
+# integration test script, which loads and immediately deletes that file before
+# executing `swift test`.
+options:
+  dynamic_substitutions: true
+  substitutionOption: 'ALLOW_LOOSE'
+  logging: CLOUD_LOGGING_ONLY
+  env:
+    - GOOGLE_CLOUD_SWIFT_TEST_RUNNING_ON_GCB=1
+    - PROJECT_ID=${PROJECT_ID}
+    - GCB_TRIGGER_NAME=${TRIGGER_NAME}
+    - TRIGGER_NAME=${_TRIGGER_NAME}
+    - AWS_REGION=${_AWS_REGION}
+  workerPool: 'projects/${PROJECT_ID}/locations/${_POOL_REGION}/workerPools/${_POOL_ID}'
+serviceAccount: 'projects/${PROJECT_ID}/serviceAccounts/integration-test-runner@${PROJECT_ID}.iam.gserviceaccount.com'
+availableSecrets:
+  secretManager:
+    - versionName: 'projects/${PROJECT_ID}/secrets/aws-wif-role-arn/versions/latest'
+      env: AWS_ROLE_ARN
+steps:
+  - id: assume-aws-role
+    name: 'public.ecr.aws/aws-cli/aws-cli:${_AWS_CLI_VERSION}'
+    entrypoint: sh
+    secretEnv: ['AWS_ROLE_ARN']
+    args:
+      - -eu
+      - -c
+      - |
+        umask 077
+        creds_file=/workspace/.aws-sts-creds
+        rm -f "$${creds_file}" "$${creds_file}.tmp"
+        trap 'rm -f "$${creds_file}.tmp"' EXIT
+        role_arn="$$(printf '%s' "$${AWS_ROLE_ARN:-}" | tr -d '\r\n')"
+        if [ -z "$${role_arn}" ]; then
+          echo "✗ missing AWS_ROLE_ARN environment variable" >&2
+          exit 1
+        fi
+        token="$$(curl -fsS --retry 3 --retry-delay 2 --max-time 15 \
+          -H 'Metadata-Flavor: Google' \
+          'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=sts.amazonaws.com&format=standard')"
+        if [ -z "$${token}" ]; then
+          echo "✗ GCE metadata server returned an empty OIDC identity token" >&2
+          exit 1
+        fi
+        aws_output="$$(aws sts assume-role-with-web-identity \
+          --region "$${AWS_REGION}" \
+          --role-arn "$${role_arn}" \
+          --role-session-name swift-sdk-gcb \
+          --web-identity-token "$${token}" \
+          --cli-connect-timeout 15 \
+          --cli-read-timeout 15 \
+          --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+          --output text)"
+        IFS="$$(printf '\t')" read -r access_key secret_key session_token extra <<EOF
+        $${aws_output}
+        EOF
+        if [ -z "$${access_key}" ] || [ "$${access_key}" = "None" ] || \
+           [ -z "$${secret_key}" ] || [ "$${secret_key}" = "None" ] || \
+           [ -z "$${session_token}" ] || [ "$${session_token}" = "None" ] || \
+           [ -n "$${extra:-}" ]; then
+          echo "✗ aws sts assume-role-with-web-identity returned incomplete credentials" >&2
+          exit 1
+        fi
+        printf 'AWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\nAWS_SESSION_TOKEN=%s\n' \
+          "$${access_key}" "$${secret_key}" "$${session_token}" > "$${creds_file}.tmp"
+        mv "$${creds_file}.tmp" "$${creds_file}"
+  - id: integration-tests
+    name: 'swift:${_SWIFT_VERSION}-bookworm'
+    args: ['ci/gcb/scripts/integration-tests.sh']
+substitutions:
+  _POOL_REGION: us-central1
+  _POOL_ID: swift-sdk-pool
+  _SWIFT_VERSION: '6.4'
+  _AWS_CLI_VERSION: '2.44.6'
+  _AWS_REGION: us-east-1
+  _TRIGGER_NAME: ''
+# Increase the default timeout. Building all the packages
+# takes about 2h30m, go with 4h for a reasonable margin.
+timeout: 14400s
