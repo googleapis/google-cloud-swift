@@ -115,4 +115,149 @@ struct ADCPathTests {
       ]) == nil
     )
   }
+
+  struct CertificateConfigPathCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    let environment: [String: String]
+    let expected: String?
+
+    var testDescription: String { name }
+  }
+
+  @Test(
+    "Resolves well-known certificate_config.json path with env precedence",
+    arguments: [
+      CertificateConfigPathCase(
+        name: "GOOGLE_API_CERTIFICATE_CONFIG takes precedence verbatim",
+        environment: [
+          "GOOGLE_API_CERTIFICATE_CONFIG": "/etc/custom/certificate_config.json",
+          "CLOUDSDK_CONFIG": "/etc/gcloud",
+          "HOME": "/home/alice",
+          "APPDATA": "/home/alice/appdata",
+        ],
+        expected: "/etc/custom/certificate_config.json"
+      ),
+      CertificateConfigPathCase(
+        name: "GOOGLE_API_CERTIFICATE_CONFIG preserves tilde paths verbatim without expansion",
+        environment: [
+          "GOOGLE_API_CERTIFICATE_CONFIG": "~/custom/certificate_config.json",
+          "HOME": "/home/alice",
+        ],
+        expected: "~/custom/certificate_config.json"
+      ),
+      CertificateConfigPathCase(
+        name: "CLOUDSDK_CONFIG takes precedence when GOOGLE_API_CERTIFICATE_CONFIG is empty",
+        environment: [
+          "GOOGLE_API_CERTIFICATE_CONFIG": "",
+          "CLOUDSDK_CONFIG": "/etc/gcloud-cfg",
+          "HOME": "/home/alice",
+          "APPDATA": "/home/alice/appdata",
+        ],
+        expected: FilePath("/etc/gcloud-cfg").appending("certificate_config.json").string
+      ),
+      CertificateConfigPathCase(
+        name: "empty CLOUDSDK_CONFIG falls back to well-known location",
+        environment: [
+          "GOOGLE_API_CERTIFICATE_CONFIG": "",
+          "CLOUDSDK_CONFIG": "",
+          "HOME": "/home/alice",
+          "APPDATA": "C:/Users/alice",
+        ],
+        expected: {
+          #if os(Windows)
+            var path = FilePath("C:/Users/alice")
+            path.append("gcloud")
+            path.append("certificate_config.json")
+            return path.string
+          #else
+            var path = FilePath("/home/alice")
+            path.append(".config")
+            path.append("gcloud")
+            path.append("certificate_config.json")
+            return path.string
+          #endif
+        }()
+      ),
+      CertificateConfigPathCase(
+        name: "returns nil when all certificate discovery env vars are unset or empty",
+        environment: [
+          "GOOGLE_API_CERTIFICATE_CONFIG": "",
+          "CLOUDSDK_CONFIG": "",
+          "HOME": "",
+          "APPDATA": "",
+        ],
+        expected: nil
+      ),
+    ]
+  )
+  func resolvesWellKnownCertificateConfigPath(testCase: CertificateConfigPathCase) {
+    #expect(
+      resolveWellKnownCertificateConfigPath(environment: testCase.environment) == testCase.expected
+    )
+  }
+
+  @Test(
+    "Resolves well-known Windows certificate_config.json path",
+    arguments: [
+      CertificateConfigPathCase(
+        name: "APPDATA set",
+        environment: ["APPDATA": "C:/Users/alice"],
+        expected: {
+          var path = FilePath("C:/Users/alice")
+          path.append("gcloud")
+          path.append("certificate_config.json")
+          return path.string
+        }()
+      ),
+      CertificateConfigPathCase(
+        name: "APPDATA empty",
+        environment: ["APPDATA": ""],
+        expected: nil
+      ),
+      CertificateConfigPathCase(
+        name: "APPDATA unset",
+        environment: [:],
+        expected: nil
+      ),
+    ]
+  )
+  func resolvesWellKnownCertificateConfigPathWindows(testCase: CertificateConfigPathCase) {
+    #expect(
+      resolveWellKnownCertificateConfigPathWindows(environment: testCase.environment)?.string
+        == testCase.expected
+    )
+  }
+
+  @Test(
+    "Resolves well-known POSIX certificate_config.json path",
+    arguments: [
+      CertificateConfigPathCase(
+        name: "HOME set",
+        environment: ["HOME": "/home/alice"],
+        expected: {
+          var path = FilePath("/home/alice")
+          path.append(".config")
+          path.append("gcloud")
+          path.append("certificate_config.json")
+          return path.string
+        }()
+      ),
+      CertificateConfigPathCase(
+        name: "HOME empty",
+        environment: ["HOME": ""],
+        expected: nil
+      ),
+      CertificateConfigPathCase(
+        name: "HOME unset",
+        environment: [:],
+        expected: nil
+      ),
+    ]
+  )
+  func resolvesWellKnownCertificateConfigPathPOSIX(testCase: CertificateConfigPathCase) {
+    #expect(
+      resolveWellKnownCertificateConfigPathPOSIX(environment: testCase.environment)?.string
+        == testCase.expected
+    )
+  }
 }
