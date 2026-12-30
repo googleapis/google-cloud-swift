@@ -15,9 +15,13 @@
 /// Error reported when a Cloud Storage upload or download stalls below its configured minimum rate.
 ///
 /// When a data-plane transfer exhausts its resume policy after stalling, this error appears as the
-/// underlying error inside `GoogleGax.RequestError.io(_:)` wrapped by
+/// underlying error inside `GoogleGax.RequestError.io(_:)` (or nested inside
+/// `GoogleGax.RequestError.exhausted(.elapsedTime(maximumDuration:underlyingError:))` when
+/// ``ResumePolicy/withTimeLimit(_:)`` is active) wrapped by
 /// ``ReadObjectError/resumeFailed(bytesReceived:underlyingError:)``,
-/// ``ReadObjectError/requestError(_:)``, or ``WriteObjectError/requestError(_:)``.
+/// ``ReadObjectError/requestError(_:)``, or ``WriteObjectError/requestError(_:)``:
+///
+/// @Snippet(path: "ConfigureTimeouts", slice: "errorHandling")
 public struct TransferStalledError: Error, Sendable, Equatable,
   CustomStringConvertible, CustomDebugStringConvertible
 {

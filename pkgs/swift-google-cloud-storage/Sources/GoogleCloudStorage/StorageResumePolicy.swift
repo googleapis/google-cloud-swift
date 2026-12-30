@@ -17,29 +17,31 @@
 /// Evaluates whether an error is considered resumable in Google Cloud Storage.
 ///
 /// In Google Cloud Storage, idempotent data transfers (most uploads and downloads) can be resumed
-/// on transient I/O errors (including transient token-fetch failures), transient HTTP status codes
-/// (408, 429, and 5xx), and transient gRPC/service status codes (`unavailable`,
-/// `resourceExhausted`, `deadlineExceeded`, `internal`). Non-retryable `CredentialsError` failures
-/// (such as invalid configuration, universe domain mismatch, or non-retryable HTTP 4xx rejection)
-/// and `CancellationError` are treated as permanent and are not resumed.
+/// on transient I/O errors (including transient token-fetch failures and ``TransferStalledError``),
+/// transient HTTP status codes (408, 429, and 5xx), and transient gRPC/service status codes
+/// (`unavailable`, `resourceExhausted`, `deadlineExceeded`, `internal`). Non-retryable
+/// `CredentialsError` failures (such as invalid configuration, universe domain mismatch, or
+/// non-retryable HTTP 4xx rejection) and `CancellationError` are treated as permanent and are not
+/// resumed.
 ///
 /// If the transfer operation is not idempotent (some single-shot uploads), errors are treated
 /// as permanent and will not be resumed or retried.
 ///
 /// Use ``defaultPolicy`` for the standard bounded configuration (stopping after 3 consecutive
-/// errors without byte progress), or ``unbounded()`` decorated with ``StopOnConsecutiveErrors``
-/// or ``LimitedTotalResumes`` to configure custom limits:
+/// errors without byte progress), or ``unbounded()`` decorated with ``StopOnConsecutiveErrors``,
+/// ``LimitedTotalResumes``, or ``ResumePolicy/withTimeLimit(_:)`` to configure custom limits:
 /// ```swift
 /// let resumePolicy = StorageResumePolicy<WriteObjectDetails>.unbounded()
 ///   .stopOnConsecutiveErrors(3)
+///   .withTimeLimit(.seconds(300))
 /// ```
 public struct StorageResumePolicy<Details: Sendable>: ResumePolicy, Sendable, Equatable {
   init() {}
 
   /// Creates an unconstrained Cloud Storage resume policy without error or resume count limits.
   ///
-  /// - Warning: Without `.stopOnConsecutiveErrors(_:)` or `.withTotalResumeLimit(_:)` decorators,
-  ///   this policy resumes transient transfer errors indefinitely.
+  /// - Warning: Without `.stopOnConsecutiveErrors(_:)`, `.withTotalResumeLimit(_:)`, or
+  ///   `.withTimeLimit(_:)` decorators, this policy resumes transient transfer errors indefinitely.
   public static func unbounded() -> StorageResumePolicy<Details> {
     StorageResumePolicy()
   }
