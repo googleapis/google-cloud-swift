@@ -28,6 +28,22 @@ public struct LimitedElapsedTime<P: Sendable>: Sendable {
     self.inner = inner
     self.maximumDuration = maximumDuration
   }
+
+  /// The wrapped policy.
+  @_spi(GoogleCloudInternal) public var _inner: P { inner }
+
+  /// The maximum elapsed duration permitted by this decorator.
+  @_spi(GoogleCloudInternal) public var _maximumDuration: Duration { maximumDuration }
+
+  /// Creates a new `LimitedElapsedTime` decorator.
+  ///
+  /// - Parameters:
+  ///   - _inner: The underlying policy to decorate.
+  ///   - maximumDuration: The maximum elapsed duration allowed by this decorator.
+  @_spi(GoogleCloudInternal) public init(_inner: P, maximumDuration: Duration) {
+    self.inner = _inner
+    self.maximumDuration = maximumDuration
+  }
 }
 
 extension LimitedElapsedTime: Equatable where P: Equatable {}
