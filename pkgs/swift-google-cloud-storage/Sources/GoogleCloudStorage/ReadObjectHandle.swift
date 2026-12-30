@@ -216,7 +216,7 @@ final class ReadObjectCoordinator: Sendable {
   let resumeLoop: _ResumeLoop<ReadObjectDetails>
 
   let attemptTimeout: Duration?
-  let stallConfig: StallConfig
+  let stallConfig: TransferStallTimeout
   let clock: any StorageClock
 
   private struct State: Sendable {
@@ -239,7 +239,7 @@ final class ReadObjectCoordinator: Sendable {
     var md5Calculator: MD5Calculator?
     var hasValidatedChecksums: Bool = false
 
-    init(options: ReadObjectOptions, stallConfig: StallConfig, clock: any StorageClock) {
+    init(options: ReadObjectOptions, stallConfig: TransferStallTimeout, clock: any StorageClock) {
       let initialTotalBytes: UInt64? = options.range?.isZeroBytes == true ? 0 : nil
       self.resumeState = ResumeState(
         details: ReadObjectDetails(totalBytes: initialTotalBytes), start: clock.now())
@@ -258,7 +258,8 @@ final class ReadObjectCoordinator: Sendable {
   init(
     bucket: String, object: String, options: ReadObjectOptions, httpClient: GoogleGax._HTTPClient,
     resumeLoop: _ResumeLoop<ReadObjectDetails>, attemptTimeout: Duration? = nil,
-    stallConfig: StallConfig = StallConfig(), clock: any StorageClock = SystemStorageClock()
+    stallConfig: TransferStallTimeout = TransferStallTimeout(),
+    clock: any StorageClock = SystemStorageClock()
   ) {
     self.bucket = bucket; self.object = object; self.options = options
     self.httpClient = httpClient; self.resumeLoop = resumeLoop
@@ -629,7 +630,7 @@ final class ReadObjectCoordinator: Sendable {
       || (remainingTime.map { clock.now() - pullStart >= $0 } ?? false)
     if expired { throw elapsedError(bytes) }
     let stallError = lock.withLock { s in
-      StallDetails(
+      TransferStalledError(
         minimumRateBytesPerSecond: s.stallDetector.config.minimumRateBytesPerSecond,
         stallTimeout: s.stallDetector.config.timeout,
         bytesTransferred: s.stallDetector.currentBytesInStallWindow,
@@ -717,7 +718,9 @@ final class ReadObjectCoordinator: Sendable {
       watchdog.stop(); lock.withLock { $0.bodyWatchdog = nil }; return nil
     }
     let storage = ByteChunk(buffer)
-    enum StepCheck { case ok, stall(StallDetails), timedOut(DownloadStallWatchdog.TriggerReason) }
+    enum StepCheck {
+      case ok, stall(TransferStalledError), timedOut(DownloadStallWatchdog.TriggerReason)
+    }
     let check = lock.withLock { s -> StepCheck in
       let total = s.resumeState.details.totalBytes
       let isComplete = total.map { s.bytesReceived + UInt64(storage.count) == $0 } ?? false
