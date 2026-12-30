@@ -1120,6 +1120,7 @@ import Testing
   }
 
   @Test func customHTTPClientInjectionAndLoopbackExecution() async throws {
+    LoopbackHTTPServer.warmUpHTTPPipelineMetadata()
     let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
     let bootstrap = ServerBootstrap(group: group)
       .serverChannelOption(.backlog, value: 4)
