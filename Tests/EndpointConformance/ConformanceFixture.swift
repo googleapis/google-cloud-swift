@@ -40,6 +40,15 @@ enum ConformanceFixture {
   /// `GOOGLE_CLOUD_UNIVERSE_DOMAIN` (see `doc/design/universe_domain.md`).
   static let precedencePolicy: PrecedencePolicy = .optionsFirst
 
+  /// Client transport profile governing scheme omission and base-path handling
+  /// (`TransportProfile` in `tests.proto`).
+  enum TransportProfile: String, Decodable, Sendable, Equatable {
+    /// Explicit `http://` or `https://` scheme required; non-root base paths are preserved.
+    case http = "HTTP"
+    /// Bare `host[:port]` accepted (defaults to `https`); non-root base paths are rejected.
+    case grpc = "GRPC"
+  }
+
   /// Loads and decodes a JSON fixture bundled under `Tests/EndpointConformance/Fixtures/`.
   static func load<T: Decodable>(_ name: String, as type: T.Type = T.self) -> T {
     guard
