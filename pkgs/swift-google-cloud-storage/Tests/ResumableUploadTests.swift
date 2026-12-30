@@ -4098,6 +4098,601 @@ import Testing
     }
     #expect(registry.recordedRequests().isEmpty)
   }
+
+  /// Verifies that a default streaming seekable upload (`chunkSize == nil`, `crc32c == .auto`)
+  /// validates the object's CRC32C when a transient error occurs after the server commits the
+  /// final bytes and completion is recovered via `queryUploadStatus` (`200 OK`).
+  @Test(arguments: [true, false])
+  func resumableUploadStreamingStatusRecoveryValidatesCRC32C(matching: Bool) async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "streaming-recovery-crc32c-\(matching)"
+    let dataSize = 10 * 1024 * 1024
+    let data = Data((0..<dataSize).map { UInt8($0 % 251) })
+    let source = BytesSource(data: data)
+    let fullCRC = _CRC32C.compute(data)
+    let serverCRC = matching ? fullCRC : (fullCRC ^ 1)
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=streaming-recovery-crc-\(matching)")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // Streaming PUT fails transiently after bytes are transmitted.
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    // Status recovery query returns 200 OK with finalized object metadata.
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: dataSize, crc32c: "\(serverCRC)"),
+        headers: nil),
+      for: sessionUrl)
+
+    let fastBackoff = try ExponentialBackoff(
+      initialDelay: .milliseconds(1), maximumDelay: .milliseconds(2))
+    let options = WriteObjectOptions().with {
+      $0.backoffPolicy = fastBackoff
+    }
+    let client = try makeClient(registry: registry)
+
+    if matching {
+      let object = try await client.writeObject(
+        source, to: bucket, as: objectName, options: options)
+      #expect(object.name == objectName)
+    } else {
+      let error = await expectUploadError {
+        try await client.writeObject(source, to: bucket, as: objectName, options: options)
+      }
+      if case .unexpectedServerResponse(let statusCode, let message) = error {
+        #expect(statusCode == 200)
+        #expect(message.contains("Checksum mismatch"))
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+        )
+      }
+    }
+    let requests = registry.recordedRequests()
+    #expect(requests.count == 3)
+    #expect(requests[2].value(forHTTPHeaderField: "Content-Range") == "bytes */*")
+  }
+
+  /// Verifies that a streaming seekable upload configured with `md5: .auto` validates the
+  /// server's MD5 digest when completion is recovered via `queryUploadStatus`.
+  @Test(arguments: [true, false])
+  func resumableUploadStreamingStatusRecoveryValidatesMD5(matching: Bool) async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "streaming-recovery-md5-\(matching)"
+    let dataSize = 10 * 1024 * 1024
+    let data = Data((0..<dataSize).map { UInt8($0 % 251) })
+    let source = BytesSource(data: data)
+    let fullMD5 = Data(Insecure.MD5.hash(data: data)).base64EncodedString()
+    let wrongMD5 = Data(repeating: 0xAA, count: 16).base64EncodedString()
+    let serverMD5 = matching ? fullMD5 : wrongMD5
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=streaming-recovery-md5-\(matching)")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: dataSize, md5Hash: serverMD5),
+        headers: nil),
+      for: sessionUrl)
+
+    let fastBackoff = try ExponentialBackoff(
+      initialDelay: .milliseconds(1), maximumDelay: .milliseconds(2))
+    let options = WriteObjectOptions().with {
+      $0.checksums = ChecksumOptions(crc32c: nil, md5: .auto)
+      $0.backoffPolicy = fastBackoff
+    }
+    let client = try makeClient(registry: registry)
+
+    if matching {
+      let object = try await client.writeObject(
+        source, to: bucket, as: objectName, options: options)
+      #expect(object.name == objectName)
+    } else {
+      let error = await expectUploadError {
+        try await client.writeObject(source, to: bucket, as: objectName, options: options)
+      }
+      if case .unexpectedServerResponse(let statusCode, let message) = error {
+        #expect(statusCode == 200)
+        #expect(message.contains("Checksum mismatch"))
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+        )
+      }
+    }
+    #expect(registry.recordedRequests().count == 3)
+  }
+
+  /// Verifies CRC32C validation on status-recovery completion after an earlier mid-stream
+  /// interruption reseeded CRC32C from `x-goog-running-hash`.
+  @Test(arguments: [true, false])
+  func resumableUploadStreamingStatusRecoveryAfterMidStreamSeedValidatesCRC32C(
+    matching: Bool
+  ) async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "streaming-seeded-recovery-\(matching)"
+    let dataSize = 10 * 1024 * 1024
+    let data = Data((0..<dataSize).map { UInt8($0 % 251) })
+    let source = BytesSource(data: data)
+    let committedBytes = 2 * 1024 * 1024
+    let committedCRC = _CRC32C.compute(data.prefix(committedBytes))
+    let fullCRC = _CRC32C.compute(data)
+    let serverCRC = matching ? fullCRC : (fullCRC ^ 1)
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=streaming-seeded-recovery-\(matching)")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // 1. Initial streaming PUT fails with 503.
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    // 2. Status query reports 2MiB committed with running CRC32C seed.
+    registry.register(
+      response: .success(
+        statusCode: 308, data: Data(),
+        headers: [
+          "Range": "bytes=0-\(committedBytes - 1)",
+          "x-goog-running-hash": "crc32c=\(crc32cBase64(committedCRC))",
+        ]),
+      for: sessionUrl)
+    // 3. Resumed streaming PUT hits an I/O interruption after the server commits final bytes.
+    registry.register(
+      response: .failure(URLError(.networkConnectionLost)),
+      for: sessionUrl)
+    // 4. Status recovery returns 200 OK with finalized object metadata.
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: dataSize, crc32c: "\(serverCRC)"),
+        headers: nil),
+      for: sessionUrl)
+
+    let fastBackoff = try ExponentialBackoff(
+      initialDelay: .milliseconds(1), maximumDelay: .milliseconds(2))
+    let options = WriteObjectOptions().with {
+      $0.backoffPolicy = fastBackoff
+    }
+    let client = try makeClient(registry: registry)
+
+    if matching {
+      let object = try await client.writeObject(
+        source, to: bucket, as: objectName, options: options)
+      #expect(object.name == objectName)
+    } else {
+      let error = await expectUploadError {
+        try await client.writeObject(source, to: bucket, as: objectName, options: options)
+      }
+      if case .unexpectedServerResponse(let statusCode, let message) = error {
+        #expect(statusCode == 200)
+        #expect(message.contains("Checksum mismatch"))
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+        )
+      }
+    }
+    #expect(registry.recordedRequests().count == 5)
+  }
+
+  /// Verifies that status-recovery completion skips checksum validation when `checksums == .off`.
+  @Test func resumableUploadStreamingStatusRecoverySkipsValidationWhenChecksumsOff() async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "streaming-recovery-checksums-off"
+    let dataSize = 10 * 1024 * 1024
+    let data = Data((0..<dataSize).map { UInt8($0 % 251) })
+    let source = BytesSource(data: data)
+    let wrongCRC = _CRC32C.compute(data) ^ 1
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=streaming-recovery-off")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: dataSize, crc32c: "\(wrongCRC)"),
+        headers: nil),
+      for: sessionUrl)
+
+    let fastBackoff = try ExponentialBackoff(
+      initialDelay: .milliseconds(1), maximumDelay: .milliseconds(2))
+    let options = WriteObjectOptions().with {
+      $0.checksums = .off
+      $0.backoffPolicy = fastBackoff
+    }
+    let client = try makeClient(registry: registry)
+    let object = try await client.writeObject(
+      source, to: bucket, as: objectName, options: options)
+
+    #expect(object.name == objectName)
+    #expect(registry.recordedRequests().count == 3)
+  }
+
+  /// Verifies that when status recovery returns `.done(object)` while only a prefix of a seekable
+  /// source has been hashed (`bytesHashed < totalSize`), the client hashes the remaining tail
+  /// before validating—catching truncated server objects and accepting full-object matches.
+  @Test(arguments: [true, false])
+  func resumableUploadStatusRecoveryCatchesUpPartialHash(fullObjectMatch: Bool) async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "partial-hash-recovery-\(fullObjectMatch)"
+    let chunkSize = 256 * 1024
+    let data = Data((0..<(chunkSize * 2)).map { UInt8($0 % 251) })
+    let source = BytesSource(data: data)
+    let partialCRC = _CRC32C.compute(data.prefix(chunkSize))
+    let fullCRC = _CRC32C.compute(data)
+    let serverCRC = fullObjectMatch ? fullCRC : partialCRC
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=partial-hash-recovery-\(fullObjectMatch)")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // Chunk 1 (only first 256 KiB hashed) fails transiently.
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    // Status query returns 200 OK with either the full-object CRC32C or the truncated chunk-1 CRC32C.
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: data.count, crc32c: "\(serverCRC)"),
+        headers: nil),
+      for: sessionUrl)
+
+    let fastBackoff = try ExponentialBackoff(
+      initialDelay: .milliseconds(1), maximumDelay: .milliseconds(2))
+    let options = WriteObjectOptions().with {
+      $0.chunkSize = chunkSize
+      $0.backoffPolicy = fastBackoff
+    }
+    let client = try makeClient(registry: registry, uploadThreshold: 0)
+
+    if fullObjectMatch {
+      let object = try await client.writeObject(
+        source, to: bucket, as: objectName, options: options)
+      #expect(object.name == objectName)
+    } else {
+      let error = await expectUploadError {
+        try await client.writeObject(source, to: bucket, as: objectName, options: options)
+      }
+      if case .unexpectedServerResponse(let statusCode, let message) = error {
+        #expect(statusCode == 200)
+        #expect(message.contains("Checksum mismatch"))
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+        )
+      }
+    }
+    #expect(registry.recordedRequests().count == 3)
+  }
+
+  /// Verifies that `resumeWriteObject` validates auto CRC32C against the local source when the
+  /// server immediately reports `.done(object)` on the initial status query.
+  @Test(arguments: [true, false])
+  func resumeWriteObjectAlreadyCompletedValidatesAutoCRC32C(matching: Bool) async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "resume-done-crc32c-\(matching)"
+    let data = Data((0..<(512 * 1024)).map { UInt8($0 % 251) })
+    let source = BytesSource(data: data)
+    let fullCRC = _CRC32C.compute(data)
+    let serverCRC = matching ? fullCRC : (fullCRC ^ 1)
+
+    let queryUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=already-done-crc-\(matching)")
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: data.count, crc32c: "\(serverCRC)"),
+        headers: nil),
+      for: queryUrl)
+
+    let client = try makeClient(registry: registry)
+    if matching {
+      let object = try await client.resumeWriteObject(
+        source, uploadId: queryUrl.absoluteString)
+      #expect(object.name == objectName)
+    } else {
+      let error = await expectUploadError {
+        try await client.resumeWriteObject(source, uploadId: queryUrl.absoluteString)
+      }
+      if case .unexpectedServerResponse(let statusCode, let message) = error {
+        #expect(statusCode == 200)
+        #expect(message.contains("Checksum mismatch"))
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+        )
+      }
+    }
+    #expect(registry.recordedRequests().count == 1)
+  }
+
+  /// Verifies that `resumeWriteObject` with a precomputed `.value(...)` checksum rejects a
+  /// mismatched server digest on an already-completed session without seeking or reading `source`.
+  @Test func resumeWriteObjectAlreadyCompletedRejectsMismatchedProvidedCRC32CWithoutReadingSource()
+    async throws
+  {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "resume-done-provided-mismatch"
+    let source = MockUploadSource(
+      totalSize: 1024,
+      read: [
+        { _ in
+          Issue.record("Source must not be read when only precomputed checksums are configured")
+          return nil
+        }
+      ],
+      seek: [
+        { _ in
+          Issue.record("Source must not be sought when only precomputed checksums are configured")
+        }
+      ]
+    )
+
+    let queryUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=already-done-provided-mismatch")
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: 1024, crc32c: "\(UInt32(0x1234_5678))"),
+        headers: nil),
+      for: queryUrl)
+
+    let options = WriteObjectOptions().with {
+      $0.checksums = ChecksumOptions(crc32c: 0xDEAD_BEEF)
+    }
+    let client = try makeClient(registry: registry)
+    let error = await expectUploadError {
+      try await client.resumeWriteObject(
+        source, uploadId: queryUrl.absoluteString, options: options)
+    }
+    if case .unexpectedServerResponse(let statusCode, let message) = error {
+      #expect(statusCode == 200)
+      #expect(message.contains("Checksum mismatch"))
+    } else {
+      Issue.record(
+        "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+      )
+    }
+    #expect(registry.recordedRequests().count == 1)
+  }
+
+  /// Verifies that non-seekable chunked uploads validate checksums when final-chunk status
+  /// recovery returns `.done(object)`.
+  @Test(arguments: [true, false])
+  func resumableNonSeekableUploadStatusRecoveryValidatesCRC32C(matching: Bool) async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "non-seekable-recovery-crc-\(matching)"
+    let chunkSize = 256 * 1024
+    let source = DynamicComputationSource(
+      chunkSize: chunkSize, totalChunks: 1, totalSize: UInt64(chunkSize))
+    let expectedCRC = _CRC32C.compute(Data(repeating: 1, count: chunkSize))
+    let serverCRC = matching ? expectedCRC : (expectedCRC ^ 1)
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=non-seekable-recovery-\(matching)")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // Final chunk PUT fails transiently after being transmitted.
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    // Status query returns 200 OK with either a matching or mismatched CRC32C.
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: chunkSize, crc32c: "\(serverCRC)"),
+        headers: nil),
+      for: sessionUrl)
+
+    let fastBackoff = try ExponentialBackoff(
+      initialDelay: .milliseconds(1), maximumDelay: .milliseconds(2))
+    let options = WriteObjectOptions().with {
+      $0.chunkSize = chunkSize
+      $0.backoffPolicy = fastBackoff
+    }
+    let client = try makeClient(registry: registry, uploadThreshold: 0)
+    if matching {
+      let object = try await client.writeObject(
+        source, to: bucket, as: objectName, options: options)
+      #expect(object.name == objectName)
+    } else {
+      let error = await expectUploadError {
+        try await client.writeObject(source, to: bucket, as: objectName, options: options)
+      }
+      if case .unexpectedServerResponse(let statusCode, let message) = error {
+        #expect(statusCode == 200)
+        #expect(message.contains("Checksum mismatch"))
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+        )
+      }
+    }
+    #expect(registry.recordedRequests().count == 3)
+  }
+
+  /// Verifies that non-seekable chunked uploads catch up buffered lookahead and remaining stream
+  /// bytes before validating when the server prematurely returns `.done(object)` on a non-final
+  /// chunk (catching truncated objects and accepting full-object matches).
+  @Test(arguments: [true, false])
+  func resumableNonSeekableUploadPrematureDoneCatchesUpAndValidatesCRC32C(
+    fullObjectMatch: Bool
+  ) async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "non-seekable-premature-done-\(fullObjectMatch)"
+    let chunkSize = 256 * 1024
+    let source = DynamicComputationSource(chunkSize: chunkSize, totalChunks: 3, totalSize: nil)
+    let chunk1Data = Data(repeating: 1, count: chunkSize)
+    let fullData =
+      chunk1Data + Data(repeating: 2, count: chunkSize) + Data(repeating: 3, count: chunkSize)
+    let serverCRC =
+      fullObjectMatch ? _CRC32C.compute(fullData) : _CRC32C.compute(chunk1Data)
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=non-seekable-premature-\(fullObjectMatch)")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // Chunk 1 fails transiently before chunks 2 and 3 are uploaded.
+    registry.register(
+      response: .success(statusCode: 503, data: Data("Unavailable".utf8), headers: [:]),
+      for: sessionUrl)
+    // Status recovery returns 200 OK prematurely.
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: fullData.count, crc32c: "\(serverCRC)"),
+        headers: nil),
+      for: sessionUrl)
+
+    let fastBackoff = try ExponentialBackoff(
+      initialDelay: .milliseconds(1), maximumDelay: .milliseconds(2))
+    let options = WriteObjectOptions().with {
+      $0.chunkSize = chunkSize
+      $0.backoffPolicy = fastBackoff
+    }
+    let client = try makeClient(registry: registry, uploadThreshold: 0)
+    if fullObjectMatch {
+      let object = try await client.writeObject(
+        source, to: bucket, as: objectName, options: options)
+      #expect(object.name == objectName)
+    } else {
+      let error = await expectUploadError {
+        try await client.writeObject(source, to: bucket, as: objectName, options: options)
+      }
+      if case .unexpectedServerResponse(let statusCode, let message) = error {
+        #expect(statusCode == 200)
+        #expect(message.contains("Checksum mismatch"))
+      } else {
+        Issue.record(
+          "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+        )
+      }
+    }
+    #expect(registry.recordedRequests().count == 3)
+  }
+
+  /// Verifies that non-seekable chunked uploads reject a mismatched precomputed `.value(...)`
+  /// CRC32C when the server prematurely returns `.done(object)` on a non-final chunk.
+  @Test func resumableNonSeekableUploadPrematureDoneRejectsMismatchedProvidedCRC32C() async throws {
+    let registry = MockRegistry.create()
+    let bucket = "test-bucket"
+    let objectName = "non-seekable-premature-provided-mismatch"
+    let chunkSize = 256 * 1024
+    let source = DynamicComputationSource(
+      chunkSize: chunkSize, totalChunks: 2, totalSize: UInt64(chunkSize * 2))
+
+    let startUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?uploadType=resumable&name=\(objectName)")
+    let sessionUrl = registry.url(
+      "/upload/storage/v1/b/\(bucket)/o?upload_id=non-seekable-premature-provided")
+
+    registry.register(
+      response: .success(
+        statusCode: 200, data: Data(),
+        headers: ["Location": sessionUrl.absoluteString]),
+      for: startUrl)
+    // Chunk 1 directly receives a premature 200 OK with a mismatched CRC32C.
+    registry.register(
+      response: .success(
+        statusCode: 200,
+        data: makeObjectJSON(
+          name: objectName, bucket: bucket, size: chunkSize * 2,
+          crc32c: "\(UInt32(0x1234_5678))"),
+        headers: nil),
+      for: sessionUrl)
+
+    let options = WriteObjectOptions().with {
+      $0.chunkSize = chunkSize
+      $0.checksums = ChecksumOptions(crc32c: 0xDEAD_BEEF)
+    }
+    let client = try makeClient(registry: registry, uploadThreshold: 0)
+    let error = await expectUploadError {
+      try await client.writeObject(source, to: bucket, as: objectName, options: options)
+    }
+    if case .unexpectedServerResponse(let statusCode, let message) = error {
+      #expect(statusCode == 200)
+      #expect(message.contains("Checksum mismatch"))
+    } else {
+      Issue.record(
+        "Expected WriteObjectError.unexpectedServerResponse(200), got \(String(describing: error))"
+      )
+    }
+    #expect(registry.recordedRequests().count == 2)
+  }
 }
 
 // MARK: - Test Helper Sources
