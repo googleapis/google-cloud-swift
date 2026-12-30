@@ -16,25 +16,32 @@ import AsyncHTTPClient
 import Foundation
 import NIOFoundationCompat
 import NIOHTTP1
+import NIOPosix
+import NIOSSL
 import struct Logging.Logger
 import struct NIOCore.ByteBuffer
 import struct NIOCore.ByteBufferAllocator
 
 /// Internal protocol abstracting an HTTP client to support testing and mocking.
 protocol HTTPClientProtocol: Sendable {
-  /// Executes an HTTP request with a specified timeout and logger.
+  /// Executes an HTTP request (honoring any per-request `request.tlsConfiguration`) and passes the
+  /// streaming response to `body`, keeping any request-scoped transport resources alive until
+  /// `body` returns.
   ///
   /// - Parameters:
   ///   - request: The HTTP request to dispatch.
   ///   - timeout: Execution timeout duration.
   ///   - logger: Optional logger for diagnostic messages.
-  /// - Returns: The HTTP response.
+  ///   - body: Closure that consumes the streaming HTTP response while transport resources remain
+  ///     active.
+  /// - Returns: The value returned by `body`.
   @concurrent
-  func execute(
+  func execute<T: Sendable>(
     request: HTTPClientRequest,
     timeout: Duration,
-    logger: Logger?
-  ) async throws -> HTTPClientResponse
+    logger: Logger?,
+    body: @Sendable (HTTPClientResponse) async throws -> T
+  ) async throws -> T
 }
 
 /// Adapts a shared `AsyncHTTPClient.HTTPClient` to `HTTPClientProtocol`.
@@ -61,12 +68,81 @@ struct SharedHTTPClient: HTTPClientProtocol {
   }
 
   @concurrent
-  func execute(
+  func execute<T: Sendable>(
     request: HTTPClientRequest,
     timeout: Duration,
-    logger: Logger?
-  ) async throws -> HTTPClientResponse {
-    try await self.inner.execute(request, timeout: .init(timeout), logger: logger)
+    logger: Logger?,
+    body: @Sendable (HTTPClientResponse) async throws -> T
+  ) async throws -> T {
+    guard let tlsConfiguration = request.tlsConfiguration else {
+      let response = try await self.inner.execute(request, timeout: .init(timeout), logger: logger)
+      return try await body(response)
+    }
+    var ephemeralRequest = request
+    ephemeralRequest.tlsConfiguration = nil
+    return try await self.executeEphemeralMTLSRequest(
+      ephemeralRequest,
+      tlsConfiguration: tlsConfiguration,
+      timeout: timeout,
+      logger: logger,
+      body: body
+    )
+  }
+
+  /// Executes a single mTLS request on a request-scoped `HTTPClient` backed by
+  /// `MultiThreadedEventLoopGroup.singleton` (NIOSSL/BoringSSL).
+  ///
+  /// Using an ephemeral NIOSSL client ensures client certificates work identically on Linux and
+  /// macOS (avoiding `NIOTransportServices`' `preconditionFailure` on client certificates),
+  /// prevents retaining rotated client keys or connection pools, disables pool-level connection
+  /// retries so `RetryEngine` remains the single retry layer, and avoids blocking completion,
+  /// timeouts, or cancellation on post-response TLS teardown during shutdown.
+  @concurrent
+  private func executeEphemeralMTLSRequest<T: Sendable>(
+    _ request: HTTPClientRequest,
+    tlsConfiguration: TLSConfiguration,
+    timeout: Duration,
+    logger: Logger?,
+    body: @Sendable (HTTPClientResponse) async throws -> T
+  ) async throws -> T {
+    try Task.checkCancellation()
+    guard URL(string: request.url)?.scheme?.lowercased() == "https" else {
+      throw URLError(.unsupportedURL)
+    }
+    guard timeout > .zero else {
+      throw URLError(.timedOut)
+    }
+
+    let connectTimeout = min(Duration.seconds(10), timeout)
+    var connectionPool = HTTPClient.Configuration.ConnectionPool()
+    connectionPool.retryConnectionEstablishment = false
+
+    let ephemeralClient = HTTPClient(
+      eventLoopGroup: MultiThreadedEventLoopGroup.singleton,
+      configuration: .init(
+        tlsConfiguration: tlsConfiguration,
+        redirectConfiguration: .disallow,
+        timeout: .init(connect: .init(connectTimeout), read: .init(timeout)),
+        connectionPool: connectionPool
+      )
+    )
+    defer {
+      // AsyncHTTPClient cannot abort an in-flight `.starting` TCP/TLS connect during shutdown,
+      // and NIOSSL waits up to 5 seconds for a stalled peer's TLS `close_notify` reply on
+      // failed, timed-out, or `Connection: close` sockets. Shut down asynchronously on a
+      // detached task so requests, timeouts, and cancellations never stall on TLS teardown
+      // while still retaining `ephemeralClient` until shutdown finishes cleanly.
+      Task.detached {
+        try? await ephemeralClient.shutdown()
+      }
+    }
+
+    let response = try await ephemeralClient.execute(
+      request,
+      timeout: .init(timeout),
+      logger: logger
+    )
+    return try await body(response)
   }
 }
 
@@ -80,10 +156,13 @@ struct SharedHTTPClient: HTTPClientProtocol {
 /// Enforces a maximum response size limit to guard against memory exhaustion and provides
 /// standardized error handling and snake_case JSON decoding.
 struct AuthHTTPClient: Sendable {
-  /// Per-request execution options controlling timeout and response validation.
-  struct RequestOptions: Sendable {
+  /// Per-request execution options controlling timeout, TLS configuration, and response validation.
+  struct RequestOptions: Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     /// Optional execution timeout override (defaults to `AuthHTTPClient.defaultTimeout`).
     var timeout: Duration?
+
+    /// Optional per-request `TLSConfiguration` (for example, mTLS client certificates).
+    var tlsConfiguration: TLSConfiguration?
 
     /// Optional validator invoked on 2xx response headers before collecting the body.
     var validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)?
@@ -92,13 +171,27 @@ struct AuthHTTPClient: Sendable {
     ///
     /// - Parameters:
     ///   - timeout: Optional execution timeout override (defaults to `AuthHTTPClient.defaultTimeout`).
+    ///   - tlsConfiguration: Optional per-request `TLSConfiguration` (for example, mTLS client
+    ///     certificates).
     ///   - validateResponseHeaders: Optional validator invoked on 2xx response headers before collecting the body.
     init(
       timeout: Duration? = nil,
+      tlsConfiguration: TLSConfiguration? = nil,
       validateResponseHeaders: (@Sendable (HTTPHeaders) throws -> Void)? = nil
     ) {
       self.timeout = timeout
+      self.tlsConfiguration = tlsConfiguration
       self.validateResponseHeaders = validateResponseHeaders
+    }
+
+    var description: String {
+      debugDescription
+    }
+
+    var debugDescription: String {
+      "AuthHTTPClient.RequestOptions(timeout: \(String(describing: timeout)), "
+        + "hasTLSConfiguration: \(tlsConfiguration != nil), "
+        + "hasResponseHeaderValidator: \(validateResponseHeaders != nil))"
     }
   }
 
@@ -113,8 +206,13 @@ struct AuthHTTPClient: Sendable {
 
   /// Initializes the client with an `AsyncHTTPClient.HTTPClient` (defaulting to the shared pool).
   ///
-  /// - Parameter httpClient: The underlying `HTTPClient` used to execute requests. When a custom
-  ///   instance is supplied, the caller remains responsible for calling `shutdown()` on it.
+  /// Requests carrying a per-request `TLSConfiguration` (such as mTLS token exchanges) bypass
+  /// `httpClient` and execute on a request-scoped `MultiThreadedEventLoopGroup.singleton`-backed
+  /// `HTTPClient` (NIOSSL) so client certificates work consistently across platforms without
+  /// retaining rotated keys or connection pools.
+  ///
+  /// - Parameter httpClient: The underlying `HTTPClient` used to execute non-mTLS requests. When a
+  ///   custom instance is supplied, the caller remains responsible for calling `shutdown()` on it.
   init(_ httpClient: HTTPClient = SharedHTTPClient.defaultClient) {
     self.inner = SharedHTTPClient(httpClient)
   }
@@ -131,7 +229,7 @@ struct AuthHTTPClient: Sendable {
   /// - Parameters:
   ///   - url: The target URL of the request.
   ///   - headers: HTTP request headers.
-  ///   - options: Per-request execution options (timeout and response header validation).
+  ///   - options: Per-request execution options (timeout, TLS configuration, and response header validation).
   /// - Returns: The parsed JSON response structure.
   @concurrent
   func get<T: Decodable>(
@@ -161,7 +259,7 @@ struct AuthHTTPClient: Sendable {
   /// - Parameters:
   ///   - url: The target URL of the request.
   ///   - headers: Optional HTTP request headers.
-  ///   - options: Per-request execution options (timeout and response header validation).
+  ///   - options: Per-request execution options (timeout, TLS configuration, and response header validation).
   /// - Returns: The plain-text UTF-8 string returned by the server.
   /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` if invalid UTF-8, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
@@ -186,7 +284,7 @@ struct AuthHTTPClient: Sendable {
   /// - Parameters:
   ///   - url: The target URL of the request.
   ///   - headers: Optional HTTP request headers.
-  ///   - options: Per-request execution options (timeout and response header validation).
+  ///   - options: Per-request execution options (timeout, TLS configuration, and response header validation).
   /// - Returns: The plain-text UTF-8 string returned by the server.
   /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` if invalid UTF-8, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
@@ -238,7 +336,7 @@ struct AuthHTTPClient: Sendable {
   ///   - url: The target URL of the request.
   ///   - body: The encodable JSON body structure.
   ///   - headers: Optional HTTP request headers.
-  ///   - options: Per-request execution options (timeout and response header validation).
+  ///   - options: Per-request execution options (timeout, TLS configuration, and response header validation).
   /// - Returns: The parsed JSON response structure.
   /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` on parse failure, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
@@ -276,7 +374,7 @@ struct AuthHTTPClient: Sendable {
   ///   - bodyData: The raw data to send as the HTTP body.
   ///   - contentType: The `Content-Type` header value (e.g. `application/x-www-form-urlencoded`).
   ///   - headers: Optional HTTP request headers.
-  ///   - options: Per-request execution options (timeout and response header validation).
+  ///   - options: Per-request execution options (timeout, TLS configuration, and response header validation).
   /// - Returns: The parsed JSON response structure.
   /// - Throws: `AuthHTTPError.unsuccessfulResponse` on non-2xx status, `AuthHTTPError.decodingError` on parse failure, or any error thrown by `options.validateResponseHeaders`.
   @concurrent
@@ -331,22 +429,24 @@ struct AuthHTTPClient: Sendable {
     _ request: HTTPClientRequest,
     options: RequestOptions = .init()
   ) async throws -> ByteBuffer {
+    var outgoingRequest = request
+    if let tlsConfiguration = options.tlsConfiguration {
+      outgoingRequest.tlsConfiguration = tlsConfiguration
+    }
     let effectiveTimeout = options.timeout ?? Self.defaultTimeout
     let deadline = ContinuousClock.now.advanced(by: effectiveTimeout)
-    let response = try await self.performRequest(request, timeout: effectiveTimeout)
-    return try await self.collectBody(
-      response,
-      deadline: deadline,
-      validateResponseHeaders: options.validateResponseHeaders
-    )
-  }
 
-  @concurrent
-  private func performRequest(
-    _ request: HTTPClientRequest,
-    timeout: Duration
-  ) async throws -> HTTPClientResponse {
-    return try await inner.execute(request: request, timeout: timeout, logger: nil)
+    return try await inner.execute(
+      request: outgoingRequest,
+      timeout: effectiveTimeout,
+      logger: nil
+    ) { response in
+      try await self.collectBody(
+        response,
+        deadline: deadline,
+        validateResponseHeaders: options.validateResponseHeaders
+      )
+    }
   }
 
   /// Collects `response.body` up to `Self.maxResponseSize` within the remaining `deadline`.

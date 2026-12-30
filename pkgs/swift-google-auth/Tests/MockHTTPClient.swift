@@ -40,13 +40,18 @@ final class MockHTTPClient: HTTPClientProtocol {
     #expect(responses.withLock { $0.isEmpty })
   }
 
-  public func execute(request: HTTPClientRequest, timeout: Duration, logger: Logger?) async throws
-    -> HTTPClientResponse
-  {
+  @concurrent
+  func execute<T: Sendable>(
+    request: HTTPClientRequest,
+    timeout: Duration,
+    logger: Logger?,
+    body: @Sendable (HTTPClientResponse) async throws -> T
+  ) async throws -> T {
     self.timeouts.withLock { $0.append(timeout) }
     guard let closure = self.responses.withLock({ $0.popFirst() }) else {
       throw MockError.empty
     }
-    return try await closure(request)
+    let response = try await closure(request)
+    return try await body(response)
   }
 }

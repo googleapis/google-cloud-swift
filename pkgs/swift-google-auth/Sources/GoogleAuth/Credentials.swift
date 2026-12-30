@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import Foundation
+import NIOSSL
 
 func nonEmpty(_ value: String?) -> String? {
   guard let value = value, !value.isEmpty else {
@@ -216,6 +217,15 @@ protocol CredentialsProvider: Sendable {
   /// - Returns: The HTTP header fields to apply to the request.
   func headers() async throws -> AuthHeaders
 
+  /// Asynchronously retrieves authentication headers paired with any client `TLSConfiguration`
+  /// bound to the returned token (or `nil` when no mTLS client certificate applies).
+  ///
+  /// - Returns: The HTTP header fields and optional client `TLSConfiguration`.
+  func headersWithTLSConfiguration() async throws -> (
+    headers: AuthHeaders,
+    tlsConfiguration: TLSConfiguration?
+  )
+
   /// Asynchronously retrieves the Google Cloud universe domain associated with these credentials.
   ///
   /// - Returns: The normalized universe domain (defaults to `.default`).
@@ -229,6 +239,13 @@ protocol CredentialsProvider: Sendable {
 }
 
 extension CredentialsProvider {
+  func headersWithTLSConfiguration() async throws -> (
+    headers: AuthHeaders,
+    tlsConfiguration: TLSConfiguration?
+  ) {
+    (headers: try await self.headers(), tlsConfiguration: nil)
+  }
+
   func universeDomain() async throws -> _UniverseDomain {
     return .default
   }

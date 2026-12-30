@@ -113,12 +113,14 @@ struct STSHandler: Sendable {
   ///   - request: The exchange request parameters.
   ///   - url: The STS endpoint URL (typically `https://sts.googleapis.com/v1/token`).
   ///   - encoding: The request body serialization format (default `.urlEncoded`).
+  ///   - options: Per-request execution options (such as mTLS `TLSConfiguration` or timeout).
   /// - Returns: A `TokenResponse` containing the exchanged access token.
   @concurrent
   func exchangeToken(
     request: ExchangeTokenRequest,
     url: URL,
-    encoding: STSBodyEncoding = .urlEncoded
+    encoding: STSBodyEncoding = .urlEncoded,
+    options: AuthHTTPClient.RequestOptions = .init()
   ) async throws -> TokenResponse {
     var params = [
       "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
@@ -166,7 +168,8 @@ struct STSHandler: Sendable {
       url: url,
       bodyData: bodyData,
       contentType: contentType,
-      headers: headers
+      headers: headers,
+      options: options
     )
   }
 }
