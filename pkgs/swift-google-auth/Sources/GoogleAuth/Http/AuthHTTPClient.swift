@@ -19,6 +19,9 @@ import NIOHTTP1
 import struct Logging.Logger
 import struct NIOCore.ByteBuffer
 import struct NIOCore.ByteBufferAllocator
+#if !canImport(ObjectiveC)
+  import class NIOCore.ByteToMessageHandler
+#endif
 
 /// Internal protocol abstracting an HTTP client to support testing and mocking.
 protocol HTTPClientProtocol: Sendable {
@@ -37,6 +40,30 @@ protocol HTTPClientProtocol: Sendable {
   ) async throws -> HTTPClientResponse
 }
 
+#if !canImport(ObjectiveC)
+  // Workaround for https://github.com/swiftlang/swift/issues/95174:
+  // On Linux toolchains without https://github.com/swiftlang/swift/pull/95206 (including
+  // Swift 6.4.4), concurrent first instantiation of `ByteToMessageHandler<HTTPResponseDecoder>`
+  // across NIO event loops can dereference a null superclass pointer in
+  // `getSuperclassForMaybeIncompleteMetadata`. Constructing the handler once behind a single
+  // process-wide `swift_once` token completes its metadata on one thread before any HTTP/1.1
+  // client or loopback test server uses it.
+  private enum NIOHTTPClientMetadataWarmup {
+    static let warmedUp: Void = {
+      _ = ByteToMessageHandler(HTTPResponseDecoder())
+    }()
+  }
+#endif
+
+/// Pre-warms `ByteToMessageHandler<HTTPResponseDecoder>` metadata on non-Objective-C platforms
+/// using a single process-wide `swift_once` token.
+@_spi(GoogleCloudInternal)
+public func _warmUpNIOHTTPClientMetadata() {
+  #if !canImport(ObjectiveC)
+    _ = NIOHTTPClientMetadataWarmup.warmedUp
+  #endif
+}
+
 /// Adapts a shared `AsyncHTTPClient.HTTPClient` to `HTTPClientProtocol`.
 struct SharedHTTPClient: HTTPClientProtocol {
   /// Process-wide shared `HTTPClient` for authentication requests.
@@ -47,16 +74,20 @@ struct SharedHTTPClient: HTTPClientProtocol {
   /// `.singletonConfiguration` and follows HTTP redirects by default). Disabling redirects
   /// prevents OAuth 2.0 / STS `POST` credential bodies and GCE Metadata Server headers from being
   /// forwarded to unvalidated redirect targets or downgraded across schemes.
-  static let defaultClient = HTTPClient(
-    configuration: .init(
-      redirectConfiguration: .disallow,
-      timeout: .init(connect: .seconds(10), read: .seconds(30))
+  static let defaultClient: HTTPClient = {
+    _warmUpNIOHTTPClientMetadata()
+    return HTTPClient(
+      configuration: .init(
+        redirectConfiguration: .disallow,
+        timeout: .init(connect: .seconds(10), read: .seconds(30))
+      )
     )
-  )
+  }()
 
   let inner: HTTPClient
 
   init(_ inner: HTTPClient = SharedHTTPClient.defaultClient) {
+    _warmUpNIOHTTPClientMetadata()
     self.inner = inner
   }
 

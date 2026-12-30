@@ -50,6 +50,7 @@ final class ShowcaseHTTPClient: _HTTPClientProtocol, Sendable {
   /// key-exchange `curves` (leaving `curves` `nil` preserves the platform TLS stack's default
   /// curve list).
   init(caCertPEM: String, curves: [NIOTLSCurve]? = nil) throws {
+    GoogleGax._warmUpNIOHTTPClientMetadata()
     let certs = try NIOSSLCertificate.fromPEMBytes(Array(caCertPEM.utf8))
     var tlsConfiguration = TLSConfiguration.makeClientConfiguration()
     tlsConfiguration.trustRoots = .certificates(certs)

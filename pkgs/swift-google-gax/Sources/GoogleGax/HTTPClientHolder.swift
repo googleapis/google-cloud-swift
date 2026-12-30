@@ -15,7 +15,15 @@
 import class AsyncHTTPClient.HTTPClient
 import struct AsyncHTTPClient.HTTPClientRequest
 import struct AsyncHTTPClient.HTTPClientResponse
+@_spi(GoogleCloudInternal) import GoogleAuth
 import struct NIOCore.TimeAmount
+
+/// Pre-warms `ByteToMessageHandler<HTTPResponseDecoder>` metadata on non-Objective-C platforms
+/// using the process-wide `GoogleAuth` `swift_once` token.
+@_spi(GoogleCloudInternal)
+public func _warmUpNIOHTTPClientMetadata() {
+  GoogleAuth._warmUpNIOHTTPClientMetadata()
+}
 
 /// Automatically call shutdown() on a HTTPClient.
 ///
@@ -33,9 +41,14 @@ import struct NIOCore.TimeAmount
 /// while the HTTP request is in progress. By the time `deinit` starts, starting a call requires
 /// having a reference to the object, so shutdown is safe.
 final class HTTPClientHolder: _HTTPClientProtocol {
-  let inner = AsyncHTTPClient.HTTPClient(
-    configuration: .init(redirectConfiguration: .disallow)
-  )
+  let inner: AsyncHTTPClient.HTTPClient
+
+  init() {
+    GoogleAuth._warmUpNIOHTTPClientMetadata()
+    self.inner = AsyncHTTPClient.HTTPClient(
+      configuration: .init(redirectConfiguration: .disallow)
+    )
+  }
   deinit {
     // Use a background task to shutdown the inner client. In most cases, the application will
     // continue running and the HTTPClient is shutdown "eventually". Except for (maybe) some false

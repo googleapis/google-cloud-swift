@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import Foundation
+@_spi(GoogleCloudInternal) import GoogleAuth
 import NIOCore
 import NIOFoundationCompat
 import NIOHTTP1
@@ -82,11 +83,32 @@ final class LoopbackHTTPServer: Sendable {
     self.recorder.snapshot()
   }
 
+  #if !canImport(ObjectiveC)
+    // Workaround for https://github.com/swiftlang/swift/issues/95174:
+    // On Linux toolchains without https://github.com/swiftlang/swift/pull/95206 (including
+    // Swift 6.4.4), concurrent first instantiation of `ByteToMessageHandler<HTTPRequestDecoder>`
+    // across NIO event loops can dereference a null superclass pointer in
+    // `getSuperclassForMaybeIncompleteMetadata`. Constructing the handler once via `static let`
+    // (`swift_once`) completes its metadata on a single thread before any event loop accepts
+    // connections.
+    private static let httpServerPipelineMetadataWarmedUp: Void = {
+      _ = ByteToMessageHandler(HTTPRequestDecoder())
+    }()
+  #endif
+
+  static func warmUpHTTPPipelineMetadata() {
+    GoogleAuth._warmUpNIOHTTPClientMetadata()
+    #if !canImport(ObjectiveC)
+      _ = Self.httpServerPipelineMetadataWarmedUp
+    #endif
+  }
+
   static func withServer<T>(
     maxContentLength: Int = 1 << 16,
     handler: @escaping Handler,
     body: (LoopbackHTTPServer) async throws -> T
   ) async throws -> T {
+    Self.warmUpHTTPPipelineMetadata()
     let recorder = LoopbackRequestRecorder()
     let bootstrap = ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
       .serverChannelOption(.backlog, value: 4)

@@ -36,6 +36,7 @@ final class ManagedHTTPClient: Sendable {
   ///
   /// - Parameter onShutdown: Optional testing hook invoked after `client.shutdown()` completes.
   init(onShutdown: (@Sendable () -> Void)? = nil) {
+    GoogleGax._warmUpNIOHTTPClientMetadata()
     // Keep the default `.system` DNS resolver: `.randomized` eagerly instantiates
     // `NIORandomizedDNSResolver`/`GetaddrinfoResolver` promises that leak and fatal-error on
     // IP-literal endpoints in `async-http-client` 1.36.0 / `swift-nio` 2.101.0.
