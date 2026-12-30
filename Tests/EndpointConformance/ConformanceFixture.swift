@@ -49,6 +49,23 @@ enum ConformanceFixture {
     case grpc = "GRPC"
   }
 
+  /// Policy for direct shared-gateway endpoint overrides (`private.<ud>`, `restricted.<ud>`,
+  /// `www.<ud>`, and `<ep>.p.<ud>`; `SharedGatewayPolicy` in `tests.proto`).
+  ///
+  /// Test cases whose `sharedGatewayPolicy` field is omitted (`nil`, representing ProtoJSON
+  /// `SHARED_GATEWAY_POLICY_UNSPECIFIED`) apply under every policy; cases with a specific value
+  /// run only on SDKs matching that policy.
+  enum SharedGatewayPolicy: String, Decodable, Sendable, Equatable {
+    /// Dial the shared gateway while sending the logical `<service>.<ud>` `Host` / `:authority`.
+    case rewriteAuthority = "REWRITE_AUTHORITY"
+    /// Legacy DNS-only posture: preserve the gateway authority verbatim and pin the exact origin.
+    case verbatimPassthrough = "VERBATIM_PASSTHROUGH"
+  }
+
+  /// Swift rewrites `Host` / `:authority` to `<service>.<universeDomain>` when dialing a shared
+  /// gateway (see `doc/design/endpoint_resolution.md`).
+  static let sharedGatewayPolicy: SharedGatewayPolicy = .rewriteAuthority
+
   /// Loads and decodes a JSON fixture bundled under `Tests/EndpointConformance/Fixtures/`.
   static func load<T: Decodable>(_ name: String, as type: T.Type = T.self) -> T {
     guard
