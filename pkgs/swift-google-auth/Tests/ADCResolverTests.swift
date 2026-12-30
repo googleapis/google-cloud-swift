@@ -94,8 +94,12 @@ struct ADCResolverTests {
     let env = ["GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project"]
     let creds = try ADC.resolve(quotaProjectID: "test-quota-project", environment: env)
 
-    // Validate it fell back to MDS with the correct quota project ID from the environment overriding the config
+    // Validate it fell back to MDS with the quota project ID from the config overriding the environment
     let mdsCreds = try #require(creds as? MDSCredentials)
-    #expect(mdsCreds.quotaProjectID == "env-quota-project")
+    #expect(mdsCreds.quotaProjectID == "test-quota-project")
+
+    // Without a quota project ID in the config, the environment is used
+    let envCreds = try #require(try ADC.resolve(environment: env) as? MDSCredentials)
+    #expect(envCreds.quotaProjectID == "env-quota-project")
   }
 }

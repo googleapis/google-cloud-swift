@@ -55,11 +55,19 @@ import Testing
     #expect(try await credentials.universeDomain() == "custom.universe.com")
     try await credentials.validateUniverseDomain("custom.universe.com")
 
-    let envPrecedenceCredentials = try Credentials(
+    let configPrecedenceCredentials = try Credentials(
       configuration: .adc(config),
       environment: ["GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project"]
     )
-    let envMDS = try #require(envPrecedenceCredentials.credentialsProvider as? MDSCredentials)
+    let configMDS = try #require(
+      configPrecedenceCredentials.credentialsProvider as? MDSCredentials)
+    #expect(configMDS.quotaProjectID == "my-adc-quota-project")
+
+    let envCredentials = try Credentials(
+      configuration: .adc(),
+      environment: ["GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project"]
+    )
+    let envMDS = try #require(envCredentials.credentialsProvider as? MDSCredentials)
     #expect(envMDS.quotaProjectID == "env-quota-project")
   }
 

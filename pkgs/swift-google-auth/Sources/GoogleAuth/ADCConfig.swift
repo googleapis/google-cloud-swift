@@ -33,8 +33,10 @@ public struct ADCConfig: Sendable {
   ///
   /// Requires `serviceusage.services.use` permission on the project.
   ///
-  /// **Important Precedence**: If the `GOOGLE_CLOUD_QUOTA_PROJECT` environment variable is set to a
-  /// non-empty value, its value takes precedence over this property.
+  /// **Important Precedence**: A non-empty value takes precedence over the
+  /// `GOOGLE_CLOUD_QUOTA_PROJECT` environment variable. When `nil` or empty, the environment variable
+  /// is used if it is set to a non-empty value, and then the `"quota_project_id"` field of the local
+  /// credential file.
   public var quotaProjectID: String? = nil
 
   /// Optional [Google Cloud universe domain](https://docs.cloud.google.com/docs/overview#universes_regions_and_zones) override.

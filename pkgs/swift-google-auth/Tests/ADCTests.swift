@@ -244,8 +244,18 @@ import Testing
     let fromParameterHeaders = try await fromParameter.headers()
     #expect(fromParameterHeaders.values(for: "x-goog-user-project") == ["config-quota-project"])
 
-    let fromEnv = try ADC.resolve(
+    let fromParameterAndEnv = try ADC.resolve(
       quotaProjectID: "config-quota-project",
+      environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": tempFile.path,
+        "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project",
+      ]
+    )
+    let fromParameterAndEnvHeaders = try await fromParameterAndEnv.headers()
+    #expect(
+      fromParameterAndEnvHeaders.values(for: "x-goog-user-project") == ["config-quota-project"])
+
+    let fromEnv = try ADC.resolve(
       environment: [
         "GOOGLE_APPLICATION_CREDENTIALS": tempFile.path,
         "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project",
@@ -253,6 +263,17 @@ import Testing
     )
     let fromEnvHeaders = try await fromEnv.headers()
     #expect(fromEnvHeaders.values(for: "x-goog-user-project") == ["env-quota-project"])
+
+    let fromEnvWithEmptyParameter = try ADC.resolve(
+      quotaProjectID: "",
+      environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": tempFile.path,
+        "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project",
+      ]
+    )
+    let fromEnvWithEmptyParameterHeaders = try await fromEnvWithEmptyParameter.headers()
+    #expect(
+      fromEnvWithEmptyParameterHeaders.values(for: "x-goog-user-project") == ["env-quota-project"])
 
     let fromEmptyEnvWithParameter = try ADC.resolve(
       quotaProjectID: "config-quota-project",
@@ -329,7 +350,7 @@ import Testing
       ) as? UserCredentials)
     #expect(fromParameter.quotaProjectID == "config-quota-project")
 
-    let fromEnv = try #require(
+    let fromParameterAndEnv = try #require(
       try ADC.resolve(
         quotaProjectID: "config-quota-project",
         environment: [
@@ -337,7 +358,26 @@ import Testing
           "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project",
         ]
       ) as? UserCredentials)
+    #expect(fromParameterAndEnv.quotaProjectID == "config-quota-project")
+
+    let fromEnv = try #require(
+      try ADC.resolve(
+        environment: [
+          "GOOGLE_APPLICATION_CREDENTIALS": tempFile.path,
+          "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project",
+        ]
+      ) as? UserCredentials)
     #expect(fromEnv.quotaProjectID == "env-quota-project")
+
+    let fromEnvWithEmptyParameter = try #require(
+      try ADC.resolve(
+        quotaProjectID: "",
+        environment: [
+          "GOOGLE_APPLICATION_CREDENTIALS": tempFile.path,
+          "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project",
+        ]
+      ) as? UserCredentials)
+    #expect(fromEnvWithEmptyParameter.quotaProjectID == "env-quota-project")
 
     let fromEmptyEnvWithParameter = try #require(
       try ADC.resolve(
@@ -506,12 +546,21 @@ import Testing
       Issue.record("Expected ImpersonatedCredentials, got \(type(of: provider))")
       return
     }
-    #expect(impersonated.quotaProjectID == "env-quota-proj")
+    #expect(impersonated.quotaProjectID == "explicit-quota-proj")
     #expect(try await impersonated.universeDomain().rawValue == "my-universe.com")
     #expect(impersonated.provider.sourceCredentials is ServiceAccountCredentials)
     let sourceHeaders = try await impersonated.provider.sourceCredentials.headers()
     #expect(sourceHeaders["Authorization"]?.hasPrefix("Bearer ") == true)
     #expect(sourceHeaders.values(for: "x-goog-user-project") == ["source-quota-proj"])
+
+    let envQuotaProvider = try ADC.resolve(
+      environment: [
+        "GOOGLE_APPLICATION_CREDENTIALS": tempFile.path,
+        "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-proj",
+      ]
+    )
+    let envQuotaImpersonated = try #require(envQuotaProvider as? ImpersonatedCredentials)
+    #expect(envQuotaImpersonated.quotaProjectID == "env-quota-proj")
 
     let noOuterQuotaProvider = try ADC.resolve(
       environment: ["GOOGLE_APPLICATION_CREDENTIALS": tempFile.path]
@@ -1039,10 +1088,23 @@ import Testing
         expectedScopes: ["https://www.googleapis.com/auth/cloud-platform"]
       ),
       ExternalAccountADCPrecedenceCase(
-        name: "GOOGLE_CLOUD_QUOTA_PROJECT wins and empty ADC universeDomain falls back to JSON",
+        name:
+          "ADC quotaProjectID wins over GOOGLE_CLOUD_QUOTA_PROJECT and empty ADC universeDomain falls back to JSON",
         scopes: [],
         quotaProjectID: "adc-quota-project",
         universeDomain: "",
+        extraEnvironment: [
+          "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project"
+        ],
+        expectedQuotaProjectID: "adc-quota-project",
+        expectedUniverseDomain: "json-universe.goog",
+        expectedScopes: ["https://www.googleapis.com/auth/cloud-platform"]
+      ),
+      ExternalAccountADCPrecedenceCase(
+        name: "GOOGLE_CLOUD_QUOTA_PROJECT overrides JSON when ADC quotaProjectID is empty",
+        scopes: [],
+        quotaProjectID: "",
+        universeDomain: nil,
         extraEnvironment: [
           "GOOGLE_CLOUD_QUOTA_PROJECT": "env-quota-project"
         ],
