@@ -21,12 +21,8 @@
 /// where high bandwidth is expected. Callers on slower, edge, or heavily multiplexed links should
 /// configure ``minimumRateBytesPerSecond`` and ``timeout`` for their workload, or pass ``disabled``
 /// to opt out:
-/// ```swift
-/// let stallTimeout = TransferStallTimeout(
-///   minimumRateBytesPerSecond: 512 * 1024,
-///   timeout: .seconds(60)
-/// )
-/// ```
+///
+/// @Snippet(path: "ConfigureTimeouts")
 public struct TransferStallTimeout: Sendable, Hashable {
   /// Default minimum sustained transfer rate (`10 MiB/s`, `10 * 1024 * 1024` bytes/second).
   ///
