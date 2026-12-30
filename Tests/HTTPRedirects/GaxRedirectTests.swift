@@ -53,7 +53,7 @@ import Testing
         )
 
         let getRequest = try await client.newRequest(path: "/v1/items", query: [])
-        let getResult = await getRequest.rpc(TestPayload.self, timeout: .seconds(10))
+        let getResult = try await getRequest.rpc(TestPayload.self, timeout: .seconds(10))
         guard case .failure(let getError) = getResult,
           case .http(let getDetails) = getError
         else {
@@ -74,7 +74,7 @@ import Testing
         var postRequest = try await client.newRequest(path: "/v1/items", query: [])
         postRequest.setMethod(.POST)
         try postRequest.setBody(json: TestPayload(message: "secret-request-body"))
-        let postResult = await postRequest.rpc(TestPayload.self, timeout: .seconds(10))
+        let postResult = try await postRequest.rpc(TestPayload.self, timeout: .seconds(10))
         guard case .failure(let postError) = postResult,
           case .http(let postDetails) = postError
         else {

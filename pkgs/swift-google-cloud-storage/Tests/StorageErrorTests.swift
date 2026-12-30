@@ -156,9 +156,9 @@ import Testing
     #expect(error.description == "Source error: custom source failure")
   }
 
-  @Test func fromSourceError() {
+  @Test func fromSourceError() throws {
     let writeError = WriteObjectError.internalError("already write error")
-    let resolved = WriteObjectError.fromSourceError(writeError)
+    let resolved = try WriteObjectError.fromSourceError(writeError)
     switch resolved {
     case .internalError(let msg):
       #expect(msg == "already write error")
@@ -167,12 +167,41 @@ import Testing
     }
 
     struct GenericErr: Error {}
-    let fromGeneric = WriteObjectError.fromSourceError(GenericErr())
+    let fromGeneric = try WriteObjectError.fromSourceError(GenericErr())
     switch fromGeneric {
     case .sourceError(let err):
       #expect(err is GenericErr)
     default:
       Issue.record("Expected sourceError")
+    }
+  }
+
+  enum CancellationSourceInput: CaseIterable, Sendable {
+    case directCancellation
+    case readFailedWrappingCancellation
+    case sourceErrorWrappingCancellation
+    case sourceErrorWrappingReadFailedCancellation
+
+    var error: any Error {
+      switch self {
+      case .directCancellation:
+        CancellationError()
+      case .readFailedWrappingCancellation:
+        WriteObjectSourceError.readFailed(underlyingError: CancellationError())
+      case .sourceErrorWrappingCancellation:
+        WriteObjectError.sourceError(CancellationError())
+      case .sourceErrorWrappingReadFailedCancellation:
+        WriteObjectError.sourceError(
+          WriteObjectSourceError.readFailed(underlyingError: CancellationError())
+        )
+      }
+    }
+  }
+
+  @Test(arguments: CancellationSourceInput.allCases)
+  func fromSourceErrorRethrowsCancellation(_ input: CancellationSourceInput) {
+    #expect(throws: CancellationError.self) {
+      _ = try WriteObjectError.fromSourceError(input.error)
     }
   }
 }
